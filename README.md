@@ -1,6 +1,6 @@
 # Sprinkler X
 
-**Domain:** https://sprinklerx.psr.fyi/ (not yet activated)
+**Live:** https://sprinklerx.psr.fyi/
 
 Pour one pot of tez across a garden of creators — anywhere from one to 100 — in a
 single batched transaction. Pick your people, choose how to split, connect a
