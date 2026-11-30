@@ -1,0 +1,43 @@
+# SprinklerTz — pays a list of Tezos recipients exact amounts in one call.
+#
+#   %split : list (pair address mutez)
+#
+# The attached tez (AMOUNT) is the pot. The client computes every share; the
+# contract only enforces conservation:
+#   - the list is non-empty and has at most 100 entries
+#   - every amount is > 0
+#   - the amounts sum to exactly AMOUNT   (so nothing is kept, nothing is lost)
+# Any failure (bad recipient, mismatch) reverts the whole operation.
+# No storage, no admin, no other entrypoint.
+parameter (list %split (pair address mutez));
+storage unit;
+code {
+  CAR;                                      # l
+  # --- size guards
+  DUP; SIZE;                                # n l
+  DUP; PUSH nat 0; COMPARE; EQ;             # (n=0) n l
+  IF { PUSH string "EMPTY"; FAILWITH } {};
+  PUSH nat 100; SWAP; COMPARE; GT;          # (n>100) l
+  IF { PUSH string "TOO_MANY"; FAILWITH } {};
+  # --- pay everyone, summing as we go
+  NIL operation;                            # ops l
+  PUSH mutez 0;                             # acc ops l
+  DIG 2;                                    # l acc ops
+  ITER {                                    # (addr, amt) acc ops
+    UNPAIR;                                 # addr amt acc ops
+    DUP 2; PUSH mutez 0; COMPARE; EQ;       # (amt=0) addr amt acc ops
+    IF { PUSH string "ZERO_AMOUNT"; FAILWITH } {};
+    DIG 2;                                  # acc addr amt ops
+    DUP 3; ADD;                             # acc' addr amt ops
+    DUG 2;                                  # addr amt acc' ops
+    CONTRACT unit;                          # c? amt acc' ops
+    IF_NONE { PUSH string "BAD_RECIPIENT"; FAILWITH } {};
+    SWAP; UNIT; TRANSFER_TOKENS;            # op acc' ops
+    DIG 2; SWAP; CONS;                      # ops' acc'
+    SWAP;                                   # acc' ops'
+  };                                        # acc ops
+  # --- conservation: shares must add up to exactly the pot
+  AMOUNT; COMPARE; EQ;                      # (acc=AMOUNT) ops
+  IF {} { PUSH string "SUM_MISMATCH"; FAILWITH };
+  UNIT; SWAP; PAIR
+}

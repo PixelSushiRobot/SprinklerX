@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!--
+    script-src is the load-bearing directive here: with no inline scripts left
+    in this page, 'self' + esm.sh (the wallet SDK CDN) is all it needs, and it
+    directly blocks the injected onerror="…"/<script> payloads described in
+    SECURITY_AUDIT.md finding #1 from executing even if the underlying
+    innerHTML injection isn't caught somewhere new.
+
+    connect-src/img-src are left at the https:/wss: scheme level rather than
+    an exact host allowlist — Octez Connect's wallet-pairing relay endpoints
+    aren't documented anywhere this could be verified against a live network
+    trace, and avatar/logo URLs are deliberately open (any objkt/hack.tez/
+    Teztree profile can point at its own image host). Narrow both to the
+    exact hosts once a real deploy's console shows what's actually used.
+
+    No frame-ancestors here: a <meta> CSP can't carry it (browsers silently
+    ignore it in that context — confirmed against Chromium while testing this
+    change) — it only works as a real HTTP response header, which a plain
+    GitHub Pages static site can't set. Move to a host that lets you add
+    response headers (Cloudflare Pages, Netlify, etc.) to get clickjacking
+    protection.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https: wss:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Sprinkler X</title>
+  <meta name="description" content="Pour one pot of tez across your favorite creators in a single Tezos transaction.">
+
+  <!-- link previews (X, Farcaster, Bluesky, Discord, Telegram, iMessage…). Static on
+       purpose: crawlers don't run JS, so every link — garden ?to= links too — gets this -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sprinkler X">
+  <meta property="og:title" content="Sprinkler X">
+  <meta property="og:description" content="Pour one pot of tez across your favorite creators in a single Tezos transaction.">
+  <meta property="og:url" content="https://sprinklerx.psr.fyi/">
+  <meta property="og:image" content="https://sprinklerx.psr.fyi/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Sprinkler X wordmark">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Sprinkler X">
+  <meta name="twitter:description" content="Pour one pot of tez across your favorite creators in a single Tezos transaction.">
+  <meta name="twitter:image" content="https://sprinklerx.psr.fyi/og-image.png">
+
+  <!-- 1. The Main Icon -->
+  <link rel="icon" type="image/svg+xml" sizes="any" href="icon.svg">
+
+  <!-- 2. Google Search & Fallback (Using the resized 48x48 file) -->
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
+
+  <!-- 3. Apple Home Screen Icon (Using the resized 180x180 file) -->
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+
+  <!-- 4. Android & PWA Manifest -->
+  <link rel="manifest" href="site.webmanifest">
+
+  <!-- browser chrome follows the theme -->
+  <meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)">
+
+  <!-- saved theme applied before first paint (before the stylesheet, on purpose) -->
+  <script src="js/theme-init.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+  <div class="wrap">
+
+    <header>
+      <div class="head-l">
+        <h1>Sprinkler X</h1>
+        <p class="sub">You know who you want to support, but your math is not mathing. Pick your people, choose a vibe, and let Sprinkler X handle the rest.</p>
+      </div>
+      <div class="seg" role="group" aria-label="Theme" id="themeToggle">
+        <button type="button" data-theme-set="light" aria-label="Light theme" title="Light" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
+          </svg></button>
+        <button type="button" data-theme-set="dark" aria-label="Dark theme" title="Dark" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+          </svg></button>
+        <button type="button" data-theme-set="system" aria-label="Follow system theme" title="Follow system" class="on" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="12" rx="1.5" />
+            <path d="M8 20h8M12 16v4" />
+          </svg></button>
+      </div>
+    </header>
+
+    <div class="pcols">
+      <div class="col col-left">
+        <section class="panel">
+          <h2 class="phead"><span class="step">01</span>Pick your people</h2>
+          <p class="slead">Search a name, paste a Tezos wallet, or drop in a whole list. One person or a hundred. Twelve or fewer make a little garden; past that it becomes a list.</p>
+          <div class="searchwrap">
+            <input id="search" placeholder="search a name, paste a wallet, or browse campaigns" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list" aria-label="Search creators or browse campaigns">
+            <div class="results" id="results" role="listbox" aria-label="Results"></div>
+          </div>
+          <div class="err" id="addErr"></div>
+        </section>
+
+        <section class="panel">
+          <h2 class="phead"><span class="step">02</span>Pick a pot</h2>
+          <div class="amount">
+            <div class="presets" id="presets">
+              <button type="button" class="preset" data-amt="9">9</button>
+              <button type="button" class="preset" data-amt="90">90</button>
+              <button type="button" class="preset" data-amt="900">900</button>
+              <button type="button" class="preset" data-amt="custom">Custom</button>
+            </div>
+            <div class="field"><input id="amount" type="number" min="1" step="1" value="90"><span>XTZ</span></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2 class="phead"><span class="step">03</span>How to sprinkle</h2>
+          <p class="slead">Same garden, five ways to make it rain.</p>
+          <div class="methodbar" id="methodbar"></div>
+          <div class="hint" id="mdesc"></div>
+          <div class="yolobar" id="yolobar" style="display:none"></div>
+        </section>
+      </div>
+
+      <div class="col col-right">
+        <section class="panel">
+          <h2 class="phead"><span class="step">04</span>Your garden<span class="count"
+              id="count">0 / 100</span><button class="hclear" id="clearBtn" type="button" hidden>clear</button></h2>
+          <div class="gridwrap">
+            <div class="grid" id="grid"></div>
+            <div class="numlayer" id="numlayer"></div>
+          </div>
+          <div class="splitfoot" id="splitfoot"></div>
+          <button class="btn" id="sprinkleBtn" style="margin-top:16px;width:100%" disabled>sprinkle it</button>
+          <div class="actrow" id="actRow">
+            <button class="btn ghost" id="saveListBtn" type="button" disabled>save list</button>
+            <button class="btn ghost" id="shareListBtn" type="button" disabled>copy link</button>
+          </div>
+          <div class="savename" id="saveName" style="display:none">
+            <input id="listName" type="text" placeholder="name this list" maxlength="40" autocomplete="off" spellcheck="false" aria-label="List name">
+            <button class="mbtn" id="saveNameOk" type="button">save</button>
+            <button class="mbtn" id="saveNameCancel" type="button">cancel</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlay">
+      <div class="dialog">
+        <button class="ov-close" id="ovClose" title="close" aria-label="close">×</button>
+        <div id="confirmPane">
+          <h3>Ready to sprinkle?</h3>
+          <div class="rcpt">
+            <div class="rcpt-row" id="netRow" style="display:none"><span class="k">Network</span><span class="v"><span class="seg" id="netTog"><button type="button" data-net="shadownet">Shadownet</button><button type="button" data-net="mainnet">Mainnet</button></span></span></div>
+            <div class="rcpt-row" id="walletRow"><span class="k" id="walletK">Wallet</span><span class="v" id="walletVal"></span></div>
+            <div class="rcpt-row"><span class="k">Sprinkling</span><span class="v" id="rcptAmt">1000 XTZ</span></div>
+            <div class="rcpt-row"><span class="k">Across</span><span class="v" id="rcptAcross">9 creators · one transaction</span></div>
+          </div>
+          <div class="ov-scroll"><table class="ov-table" id="confirmTable"></table></div>
+          <p class="note" id="confirmWarn" style="display:none"></p>
+          <button class="btn" id="confirmBtn" style="width:100%" disabled>sprinkle 1000 XTZ</button>
+          <p class="note" id="confirmNote">Your wallet has the final say.</p>
+          <p class="note err" id="sprinkleErr"></p>
+        </div>
+        <div id="successPane" style="display:none">
+          <canvas id="gardenCanvas" width="1080" height="1080"></canvas>
+          <p class="cardcap" id="cardHint" aria-live="polite"></p>
+          <div class="success-head">Garden watered ✓</div>
+          <p class="ov-lead" id="successLead"></p>
+          <a class="txlink" id="txLink" target="_blank" rel="noopener">view on tzkt ↗</a>
+          <div class="share-main">
+            <a class="btn" id="shareX" target="_blank" rel="noopener">Share on X</a>
+            <div class="share-row">
+              <a class="sbtn" id="shareFc" target="_blank" rel="noopener">Farcaster</a>
+              <a class="sbtn" id="shareBs" target="_blank" rel="noopener">Bluesky</a>
+            </div>
+            <div class="share-row">
+              <button class="sbtn" id="shareImg" type="button" hidden>Share card</button>
+              <button class="sbtn" id="dlBtn" type="button">↓ Download card</button>
+            </div>
+          </div>
+          <div class="share-foot" id="shareFoot">
+            <button class="flink" id="copyListAfter" type="button">copy list link</button>
+            <span aria-hidden="true">·</span>
+            <button class="flink" id="saveAfterBtn" type="button">save as list</button>
+          </div>
+          <div class="share-foot-pane" id="saveAfter" style="display:none">
+            <div class="savename">
+              <input id="saveAfterName" type="text" placeholder="name this list" maxlength="40" autocomplete="off" spellcheck="false" aria-label="List name">
+              <button class="mbtn" id="saveAfterOk" type="button">save</button>
+              <button class="mbtn" id="saveAfterCancel" type="button">cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <span class="foot">your wallet signs. we never hold the funds.
+      <span class="sub2">names &amp; avatars resolve live via TzKT, objkt, hack.tez &amp; teztree</span>
+      <span class="sub2" id="netLabel"></span>
+    </span>
+
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+
+</html>
