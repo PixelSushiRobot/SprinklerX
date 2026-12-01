@@ -1,0 +1,20 @@
+# Secrets: spike and deploy keys never get committed
+keys.json
+*.key
+.env
+.env.*
+!.env.example
+
+# Origination scripts write the new contract address next to the source
+contracts/*.addr
+
+# Tooling output
+node_modules/
+dist/
+coverage/
+*.log
+
+# OS and editor files
+.DS_Store
+.vscode/
+.idea/
