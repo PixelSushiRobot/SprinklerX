@@ -111,10 +111,93 @@ accounts, which is the worst case.
 paying each `0x` with one `%call_evm`) works and is cheap, with no sign of the "large
 cost gap" that would justify a two-contract design.
 
+## Step 3 results: wallet smoke test (Temple and Kukai web done)
+
+Run 30 Nov 2026 with a throwaway page (Octez Connect from esm.sh, not in the repo),
+against Previewnet. **Temple** and **Kukai web** have been tried. Kukai mobile and Umami are
+still untested.
+
+| Test | Result |
+|---|---|
+| Connect with network `{ type: 'tezosx-previewnet' }` | **Failed in Temple:** `PARAMETERS_INVALID_ERROR`. This is the encoding `docs/MVP.md` assumed. |
+| Connect with network `{ type: 'custom', name: 'tezosx-previewnet' }` | **Worked.** The account came back with network `custom / tezosx-previewnet` and scopes `operation_request`, `sign`. |
+| Send 1 mutez to a `tz1` through the wallet | **Applied.** Operations: reveal + transaction, both `applied`. |
+| Mixed call through the wallet (1 mutez to a `tz1` + 1 mutez to a `0x`, via the step 2 prototype contract) | **Applied.** TzKT shows the transaction to the prototype, the `call_evm` to the gateway, and the `tz1` transfer, all `applied`. The `0x` recipient's EVM balance rose by exactly 10^12 wei (1 mutez), checked against the balance from step 2. |
+
+- **The network encoding is wallet-dependent.** The typed `tezosx-previewnet` encoding was
+  rejected at connect and the `custom` encoding with that name worked. I saw this once, in
+  one wallet, and did not retry the typed encoding, so the cause is not confirmed.
+  Kukai's own code accepts either form, according to its source, but that is also
+  untested here.
+- A wallet-signed, wallet-injected operation (not a local key) paid a `tz1` and a `0x`
+  correctly from one call, so the mixed route works end to end with a real wallet.
+- Fees on these two operations were about 1.2k to 1.4k mutez, with gas used of 2.1k and
+  1.2k + 5.1k + 2.1k. These are what TzKT reports, not estimates.
+- The throwaway page logged an uncaught `metrics not found` error from the SDK on
+  connect in a headless browser. It did not stop the Temple flow. Not investigated.
+
+### Kukai web: fails with Octez Connect 5.0.5
+
+| Test | Result |
+|---|---|
+| Connect with `{ type: 'tezosx-previewnet' }` | **Failed:** `NETWORK_NOT_SUPPORTED` |
+| Connect with `{ type: 'custom', name: 'tezosx-previewnet' }` | **Failed:** `NETWORK_NOT_SUPPORTED` |
+
+**Cause (observed in a headless browser, same flow as the manual test):** the SDK opens
+`https://wallet.kukai.app?type=tzip10&data=…` for Kukai's "Use Browser", in both 5.0.5 and
+5.0.6-rc.1 and with the typed network. `wallet.kukai.app` is the mainnet wallet. In the SDK
+source the web link is looked up as `links[networkType]` with a fallback to `links.mainnet`,
+and Kukai's entry only has `mainnet` and `shadownet`.
+
+**The correct Kukai host is `https://previewnet.tezosx.kukai.app`** (given by the project
+owner). It resolves to the same Cloudflare addresses and serves the same bundle
+(`main.197a410a3068cbaf.js`) as `tezosx-previewnet.kukai.app`, and a different bundle from
+`wallet.kukai.app`.
+
+**5.0.6-rc.1 does not fix this.** The Tezos Agora post of 27 Nov says 5.0.6 covers "Tezos X
+Previewnet compatibility", but in rc.1 the Kukai wallet-list entry is unchanged
+(`mainnet` and `shadownet` only), and the only Previewnet change since 5.0.5 that I found
+is commit #64, which maps the Previewnet network type to its genesis id in `core`. The
+post's schedule is rc.2 on 3 Dec and the final 5.0.6 on 9 Dec, with "the remaining fixes"
+in rc.2. I don't know whether those include a Kukai link, so recheck rc.2 and 5.0.6.
+
+### Kukai web: works with the link rewritten
+
+Rewriting the SDK's `window.open` target from `wallet.kukai.app` to
+`previewnet.tezosx.kukai.app` (a switch on the throwaway page, not in the app) made Kukai
+web connect and sign. The wallet was a `tz2` account, so this also covers a second key
+curve. The SDK version is not recorded in the log; the page defaults to 5.0.5.
+
+| Test | Result |
+|---|---|
+| Connect with `{ type: 'tezosx-previewnet' }` | **Worked.** Account came back with network `tezosx-previewnet`, scopes `operation_request`, `sign`, wallet name "Kukai Wallet". |
+| Connect with `{ type: 'custom', name: 'tezosx-previewnet' }` | **Worked.** Account came back with network `custom / tezosx-previewnet`. |
+| Send 1 mutez to a `tz1`, typed encoding, funded wallet | **Applied** (reveal + transaction), checked on TzKT. |
+| Mixed call (1 mutez to a `tz1` + 1 mutez to a `0x`), typed encoding | **Applied.** TzKT shows the call into the prototype, the `call_evm` to the gateway, and the `tz1` transfer, all `applied`. The `0x` recipient's EVM balance rose by exactly 10^12 wei. |
+| Send 1 mutez to a `tz1`, `custom` encoding, funded wallet | **Applied**, checked on TzKT. |
+| Mixed call, `custom` encoding, funded wallet | **Applied**, same three operations as above. The `0x` recipient's balance rose by exactly 10^12 wei again. |
+
+- **`PARAMETERS_INVALID_ERROR` on a send came from an unfunded wallet.** Every send attempted
+  before the wallet was funded failed with it, in both encodings. After funding, the same
+  calls worked. I infer the cause from that sequence, not from an error message that says
+  so. Temple's earlier `PARAMETERS_INVALID_ERROR` was at **connect**, not at send, so this
+  does not explain it. The app should check the balance first and say so plainly, rather
+  than pass this error through.
+- **The encoding that works depends on the wallet, and `custom` is the one that worked in
+  both.** Temple rejected the typed encoding at connect and accepted `custom`. Kukai web
+  accepted both and completed sends with both. Each result was seen once, and the reason
+  for Temple's rejection is unknown. So `{ type: 'custom', name: 'tezosx-previewnet' }` is
+  the safe default for the app, with no fallback logic needed for the wallets tried so far.
+- **The link rewrite is the only thing keeping Kukai working.** Without it the SDK opens
+  `wallet.kukai.app` and fails with `NETWORK_NOT_SUPPORTED`. Remove the rewrite once the SDK's
+  Kukai entry has a Previewnet link.
+
 ## Not yet tested
 
-- Octez Connect 5.0.5 with `tezosx-previewnet` on Kukai, Temple and Umami (needs real
-  wallets).
+- Octez Connect with `tezosx-previewnet` on Kukai mobile and **Umami**. Temple works, and
+  Kukai web works with the link rewrite, see above.
+- Octez Connect 5.0.6-rc.2 and the final 5.0.6 (planned 3 and 9 Dec): check whether
+  Kukai's wallet-list entry gets a Previewnet link.
 - Mixed gardens from an EVM wallet (EVM → Michelson → EVM), and anything on the EVM
   wallet routes, which are parked.
 - A `0x` smart-contract wallet that does accept tez, and a `0x` recipient whose receive
