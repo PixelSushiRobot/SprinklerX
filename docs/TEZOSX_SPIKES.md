@@ -192,6 +192,54 @@ curve. The SDK version is not recorded in the log; the page defaults to 5.0.5.
   `wallet.kukai.app` and fails with `NETWORK_NOT_SUPPORTED`. Remove the rewrite once the SDK's
   Kukai entry has a Previewnet link.
 
+## Step 4 results: SprinklerTz v1
+
+`contracts/sprinkler_tz.tz` now has the `0x` leg: `%split : list (pair (or (address %tz)
+(string %evm)) mutez)`. It is the step 2 prototype plus the size cap and a `0x`-aware
+header comment, and no other behaviour. It is deployed on Previewnet at
+`KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK` (`contracts/deployments.json`), with code hash
+`sha256:164a64ee…2409` pinned and re-checked against the on-chain script by
+`npm run deploy -- previewnet --verify`. The earlier `KT1VecUStuwjLaUjmhzWCMfNxCaGfb6QctzT`
+(v0, `tz` recipients only) and the step 2 prototype are no longer the contract to use.
+
+`npm test` in `contracts/` passed 19 of 19 on 1 Dec 2026: the pin check, six real sends,
+eleven refused calls and the zero-balance check. The real sends were all `tz`, mixed, all `0x`,
+1 mutez to a `0x`, one `tz`, and 100 mixed recipients. Each one checks that every recipient
+got exactly its share and the contract's balance did not change.
+
+**What the gateway accepts as an EVM address.** Probed with `estimate.transfer` (simulation,
+so nothing was sent), 15 inputs:
+
+| Input | Result |
+|---|---|
+| lowercase `0x` + 40 hex | accepted |
+| uppercase hex | accepted |
+| valid EIP-55 mixed case | accepted |
+| mixed case with a **wrong checksum** | **accepted** |
+| 39 or 41 hex characters, a non-hex character | rejected (`Invalid EVM address`) |
+| no `0x` prefix | **accepted** |
+| `0X` prefix (capital X) | rejected |
+| empty string | rejected (`Missing address`) |
+| trailing space | rejected (`invalid uri character`) |
+| a `tz1` or `KT1` address in the EVM slot | rejected |
+| the gateway precompile `0xff…07` | rejected (`invalid input encoding`) |
+| the zero address | **accepted** |
+
+So the chain does not check the EIP-55 checksum, it does accept an address with no `0x`, and
+it will pay the zero address. The contract does not add any check of its own. **The client
+must validate the checksum, reject a missing `0x`, and decide what to do about the zero
+address.**
+
+**Limits of these tests.**
+- The refused-call cases run in simulation, so they show the call is rejected before it is
+  sent. They do not show an injected operation failing on chain.
+- I did not mutation-test the suite (for example, by removing the sum check and confirming
+  a test fails). An attempt to build a mutant did not produce one, so there is no evidence
+  yet that the tests would catch a broken contract.
+- `0x` recipients were fresh random EOAs. A `0x` contract that accepts tez was not tested.
+- Nothing was run through a browser wallet against v1, and the EVM-wallet route has not been
+  re-run on v1.
+
 ## Not yet tested
 
 - Octez Connect with `tezosx-previewnet` on Kukai mobile and **Umami**. Temple works, and

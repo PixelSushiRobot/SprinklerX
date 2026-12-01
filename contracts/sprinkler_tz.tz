@@ -1,15 +1,26 @@
-# SprinklerTz — pays a list of Tezos recipients exact amounts in one call.
+# SprinklerTz v1: pays a list of Tezos and EVM recipients exact amounts in one call.
 #
-#   %split : list (pair address mutez)
+#   %split : list (pair (or (address %tz) (string %evm)) mutez)
+#
+#   Left  address  a Tezos account, paid with a plain transfer
+#   Right string   an EVM address ("0x" + 40 hex), paid with one %call_evm on the
+#                  Tezos X gateway (empty method signature, empty params, the share
+#                  attached), which credits the recipient's EVM balance. No alias
+#                  is needed.
 #
 # The attached tez (AMOUNT) is the pot. The client computes every share; the
 # contract only enforces conservation:
 #   - the list is non-empty and has at most 100 entries
 #   - every amount is > 0
 #   - the amounts sum to exactly AMOUNT   (so nothing is kept, nothing is lost)
-# Any failure (bad recipient, mismatch) reverts the whole operation.
-# No storage, no admin, no other entrypoint.
-parameter (list %split (pair address mutez));
+# Any failure (bad recipient, failing EVM recipient, wrong total) reverts the
+# whole operation. No storage, no admin, no other entrypoint.
+#
+# What the contract does NOT check: the format of the EVM string. The gateway
+# rejects wrong lengths and non-hex characters, but accepts a missing "0x", any
+# letter case and a wrong EIP-55 checksum, and it will pay the zero address. The
+# client must validate the checksum before building the call.
+parameter (list %split (pair (or (address %tz) (string %evm)) mutez));
 storage unit;
 code {
   CAR;                                      # l
@@ -23,18 +34,24 @@ code {
   NIL operation;                            # ops l
   PUSH mutez 0;                             # acc ops l
   DIG 2;                                    # l acc ops
-  ITER {                                    # (addr, amt) acc ops
-    UNPAIR;                                 # addr amt acc ops
-    DUP 2; PUSH mutez 0; COMPARE; EQ;       # (amt=0) addr amt acc ops
+  ITER {                                    # elem acc ops
+    UNPAIR;                                 # target amt acc ops
+    DUP 2; PUSH mutez 0; COMPARE; EQ;       # (amt=0) target amt acc ops
     IF { PUSH string "ZERO_AMOUNT"; FAILWITH } {};
-    DIG 2;                                  # acc addr amt ops
-    DUP 3; ADD;                             # acc' addr amt ops
-    DUG 2;                                  # addr amt acc' ops
-    CONTRACT unit;                          # c? amt acc' ops
-    IF_NONE { PUSH string "BAD_RECIPIENT"; FAILWITH } {};
-    SWAP; UNIT; TRANSFER_TOKENS;            # op acc' ops
-    DIG 2; SWAP; CONS;                      # ops' acc'
-    SWAP;                                   # acc' ops'
+    DIG 2; DUP 3; ADD; DUG 2;               # target amt acc' ops
+    IF_LEFT
+      { CONTRACT unit;                      # c? amt acc' ops
+        IF_NONE { PUSH string "BAD_RECIPIENT"; FAILWITH } {};
+        SWAP; UNIT; TRANSFER_TOKENS }       # op acc' ops
+      { NONE (contract bytes); PUSH bytes 0x; PAIR;
+        PUSH string ""; PAIR;
+        SWAP; PAIR;                         # param amt acc' ops
+        PUSH address "KT18oDJJKXMKhfE1bSuAPGp92pYcwVDiqsPw";   # Tezos X gateway
+        CONTRACT %call_evm (pair string (pair string (pair bytes (option (contract bytes)))));
+        IF_NONE { PUSH string "NO_GATEWAY"; FAILWITH } {};     # gw param amt acc' ops
+        SWAP; DIG 2; SWAP;                  # param amt gw acc' ops
+        TRANSFER_TOKENS };                  # op acc' ops
+    DIG 2; SWAP; CONS; SWAP                 # acc' ops'
   };                                        # acc ops
   # --- conservation: shares must add up to exactly the pot
   AMOUNT; COMPARE; EQ;                      # (acc=AMOUNT) ops

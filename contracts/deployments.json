@@ -1,0 +1,11 @@
+{
+  "contract": "SprinklerTz",
+  "codeHash": "sha256:164a64ee975aabf8087a61972d831eb9a1cb91e2892dcb4ee31eb2711f652409",
+  "networks": {
+    "previewnet": {
+      "address": "KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK",
+      "operation": "oooLvEwyNyiAuakW4rFY9oYw952XWFWG178FSR9XdjeNYHCz55E",
+      "deployedAt": "2026-12-01T08:03:28.480Z"
+    }
+  }
+}

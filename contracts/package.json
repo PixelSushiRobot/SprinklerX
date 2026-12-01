@@ -1,0 +1,18 @@
+{
+  "name": "sprinklerx-contracts",
+  "private": true,
+  "type": "module",
+  "description": "Deploy, hash-pin and test SprinklerTz. Dev tooling only: the site itself has no build step and ships none of this.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "hash": "node hash.mjs",
+    "deploy": "node deploy.mjs",
+    "test": "node test.mjs"
+  },
+  "devDependencies": {
+    "@taquito/michel-codec": "25.1.3",
+    "@taquito/signer": "25.1.3",
+    "@taquito/taquito": "25.1.3",
+    "@taquito/utils": "25.1.3"
+  }
+}

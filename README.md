@@ -29,28 +29,39 @@ Tezos wallet, `tz` recipients, one batched transfer on Tezos L1 (or Shadownet).
 
 **Done**
 - Rebrand to Sprinkler X (names, storage keys, events, domain).
-- `contracts/sprinkler_tz.tz`: a Michelson contract with one entrypoint, `%split`, taking a
-  list of `(address, mutez)`. The attached tez is the pot. It fails unless the amounts sum
-  to the pot exactly, so it keeps nothing. No storage, no admin, 1 to 100 recipients, no
-  zero amounts. Tested on Previewnet (test deployment `KT1VecUStuwjLaUjmhzWCMfNxCaGfb6QctzT`).
-- Spikes on Previewnet, written up in [`docs/TEZOSX_SPIKES.md`](docs/TEZOSX_SPIKES.md). What
-  they showed, using throwaway accounts and scripts, not browser wallets:
-  - An EVM transaction to the NAC gateway, with the pot attached, ran the contract and paid
-    every `tz` recipient the exact amount.
-  - A Michelson contract can pay a `0x` address through the gateway's `%call_evm`; the
-    recipient needs no alias.
-  - A wrong total, or a failing recipient, reverts the whole transaction.
+- `contracts/sprinkler_tz.tz` (SprinklerTz v1): a Michelson contract with one entrypoint,
+  `%split`, taking a list of `(tz address or 0x string, mutez)`. `tz` recipients get a plain
+  transfer; `0x` recipients get one `%call_evm` on the Tezos X gateway, with no alias needed.
+  The attached tez is the pot. It fails unless the amounts sum to the pot exactly, so it keeps
+  nothing. No storage, no admin, 1 to 100 recipients, no zero amounts. A failing recipient
+  reverts the whole call.
+- Deployed on Previewnet at `KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK` (see
+  `contracts/deployments.json`). The deploy script refuses to deploy unless the source matches
+  a pinned code hash, and `npm run deploy -- previewnet --verify` checks a deployment against it.
+  `contracts/test.mjs` passes 19 cases against it: real sends (all `tz`, mixed, all `0x`, 100
+  recipients) and refused calls (wrong total, zero amount, empty list, 101 recipients, a
+  failing `0x`, malformed `0x`). The refused calls are checked in simulation, so they show the
+  call is rejected before sending, not that an injected operation fails on chain.
+- Spikes on Previewnet, written up in [`docs/TEZOSX_SPIKES.md`](docs/TEZOSX_SPIKES.md), using
+  throwaway accounts:
+  - An EVM transaction to the NAC gateway, with the pot attached, ran the earlier `tz`-only
+    version of the contract and paid every recipient the exact amount. Not re-run on v1.
+  - A mixed `tz` + `0x` operation of 100 recipients worked.
+  - Temple and Kukai web connected and signed on Previewnet through Octez Connect 5.0.5.
+    Temple needs `{ type: 'custom', name: 'tezosx-previewnet' }`. Kukai web works with either,
+    but only if the SDK's Kukai link is rewritten to `previewnet.tezosx.kukai.app`.
 
 **Not done**
 - The amounts are computed by the client, so the contract proves the shares add up to the pot
   but not that the split is fair. The client-side rounding rule (`plan.js`) is not written.
-- Solidity splitter (for `0x` recipients and EVM to EVM).
-- Formal verification of the contracts. Nothing is verified yet; the 100-recipient cap has
-  not been exercised with 101.
-- Client modules: plan, Micheline encoder, EVM wallet (EIP-6963), route picker, `0x`
-  validation and EVM name lookup.
-- Wallet tests: Kukai, Temple and Umami on `tezosx-previewnet` with Octez Connect.
-- One operation that pays `tz` and `0x` recipients together, and anything on Etherlink mainnet.
+- The contract does not check the `0x` string beyond what the gateway enforces. The gateway
+  accepts a missing `0x`, any letter case and a wrong checksum, so the client must validate it.
+- Solidity splitter (for EVM to EVM).
+- Formal verification of the contracts. Nothing is verified yet.
+- Client modules: plan, Micheline encoder, route picker, `0x` validation, and the wallet
+  changes (the `custom` network, the Kukai link rewrite).
+- Wallet tests: Kukai mobile and Umami.
+- Anything on Etherlink mainnet.
 
 **Known limits**
 - EVM wallet to `tz` recipients stopped working at 85 brand-new recipients (gas estimation
@@ -62,7 +73,13 @@ Tezos wallet, `tz` recipients, one batched transfer on Tezos L1 (or Shadownet).
 index.html        markup only
 css/style.css      all styles
 contracts/
-  sprinkler_tz.tz  Michelson splitter: pays (address, mutez) pairs, keeps nothing
+  sprinkler_tz.tz  Michelson splitter: pays tz and 0x recipients exact amounts, keeps nothing
+  deployments.json pinned code hash and the deployed address per network
+  hash.mjs         print or pin the contract's code hash
+  deploy.mjs       originate it (needs SPRINKLERX_TZ_KEY), or --verify a deployment
+  test.mjs         the test runner; cases.mjs holds the cases
+  lib.mjs          shared helpers (networks, hashing, retrying RPC reads)
+  package.json     dev tooling only: Taquito, pinned. The site ships none of this
 docs/
   TEZOSX_SPIKES.md measured Tezos X Previewnet results and open questions
 js/
