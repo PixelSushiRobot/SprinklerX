@@ -51,15 +51,29 @@ Tezos wallet, `tz` recipients, one batched transfer on Tezos L1 (or Shadownet).
     Temple needs `{ type: 'custom', name: 'tezosx-previewnet' }`. Kukai web works with either,
     but only if the SDK's Kukai link is rewritten to `previewnet.tezosx.kukai.app`.
 
+- Client modules for the Tezos X route, in `js/`, **written and tested but not used by the
+  app yet** (nothing imports them except each other and the tests):
+  - `plan.js`: the frozen payout plan, with exact BigInt mutez and cumulative-flooring rounding.
+  - `micheline.js`: builds the `%split` operation for the wallet, and checks it against the
+    plan before signing.
+  - `route.js`: all-`tz` gardens go to the existing L1 route, anything with a `0x` goes to
+    SprinklerTz, and a `KT1` mixed with `0x` is refused with a reason.
+  - `evm-address.js` and `keccak.js`: EIP-55 checksum validation, and the rules the chain does
+    not enforce (a wrong checksum, a missing `0x` and the zero address are all refused).
+  - `state.js` has a `kind` on each creator and a `makeEvmCreator()` that nothing calls yet.
+- `test/` has 43 unit tests (`npm test` in that folder) that check these modules against
+  reference libraries, and `node test/mutate.mjs` breaks the code 20 ways on purpose to confirm
+  the tests catch it. `npm run shape` in `contracts/` asks the node whether an operation built by
+  the app's own modules is accepted by the deployed contract (5 of 5 passed).
+
 **Not done**
 - The amounts are computed by the client, so the contract proves the shares add up to the pot
-  but not that the split is fair. The client-side rounding rule (`plan.js`) is not written.
-- The contract does not check the `0x` string beyond what the gateway enforces. The gateway
-  accepts a missing `0x`, any letter case and a wrong checksum, so the client must validate it.
+  but not that the split is fair. The split math is tested for exactness, not for fairness.
 - Solidity splitter (for EVM to EVM).
 - Formal verification of the contracts. Nothing is verified yet.
-- Client modules: plan, Micheline encoder, route picker, `0x` validation, and the wallet
-  changes (the `custom` network, the Kukai link rewrite).
+- Everything in the UI: pasting a `0x` address, the "Paying on" line, the confirm and success
+  screens for the Tezos X route, the balance check, and a `previewnet` profile in `config.js`.
+  The wallet changes also wait for that step (the `custom` network, the Kukai link rewrite).
 - Wallet tests: Kukai mobile and Umami.
 - Anything on Etherlink mainnet.
 
@@ -78,11 +92,18 @@ contracts/
   hash.mjs         print or pin the contract's code hash
   deploy.mjs       originate it (needs SPRINKLERX_TZ_KEY), or --verify a deployment
   test.mjs         the test runner; cases.mjs holds the cases
+  shape.mjs        checks the app's own operation against the deployed contract (simulation)
   lib.mjs          shared helpers (networks, hashing, retrying RPC reads)
   package.json     dev tooling only: Taquito, pinned. The site ships none of this
+test/              unit tests for the js/ modules above (dev tooling only, like contracts/)
 docs/
   TEZOSX_SPIKES.md measured Tezos X Previewnet results and open questions
 js/
+  plan.js          payout plan: exact mutez shares, frozen (not used by the app yet)
+  micheline.js     builds and checks the SprinklerTz operation (not used by the app yet)
+  route.js         L1 vs Tezos X, with the reason when blocked (not used by the app yet)
+  evm-address.js   0x validation: EIP-55 checksum, zero address, missing 0x
+  keccak.js        small Keccak-256, only for the EIP-55 checksum
   config.js        network config (Shadownet / Mainnet), active payout network
   theme-init.js    applies the saved theme before first paint (classic script in <head>)
   theme.js         the light / dark / system toggle

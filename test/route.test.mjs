@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chooseRoute, routeLabel } from '../js/route.js';
+
+const KT_SPRINKLER = 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK';
+const on = { enabled: true, contract: KT_SPRINKLER };
+const tz = (name = 'a') => ({ kind: 'tz', addr: 'tz1burnburnburnburnburnburnburjAYjjX', name });
+const evm = () => ({ kind: 'evm', addr: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', name: '0xd8dA…6045' });
+const kt1 = () => ({ kind: 'tz', addr: 'KT18oDJJKXMKhfE1bSuAPGp92pYcwVDiqsPw', name: 'a DAO' });
+
+test('all tz goes to the existing L1 route, whatever the Tezos X config says', () => {
+  for (const cfg of [on, { enabled: false }, undefined, null]) {
+    assert.deepEqual(chooseRoute([tz(), tz()], cfg), { route: 'l1' });
+  }
+});
+
+test('a creator with no kind is treated as tz (older saved gardens)', () => {
+  assert.deepEqual(chooseRoute([{ addr: 'tz1abc', name: 'x' }], on), { route: 'l1' });
+});
+
+test('any 0x sends the garden through SprinklerTz', () => {
+  assert.deepEqual(chooseRoute([evm()], on), { route: 'tezosx', contract: KT_SPRINKLER });
+  assert.deepEqual(chooseRoute([tz(), evm(), tz()], on), { route: 'tezosx', contract: KT_SPRINKLER });
+});
+
+test('0x with Tezos X unavailable is blocked, with a reason', () => {
+  for (const cfg of [{ enabled: false, contract: KT_SPRINKLER }, undefined, null]) {
+    const r = chooseRoute([evm()], cfg);
+    assert.equal(r.route, null);
+    assert.match(r.blocked, /not available/);
+  }
+});
+
+test('0x with no contract deployed is blocked, with a reason', () => {
+  const r = chooseRoute([evm()], { enabled: true, contract: null });
+  assert.equal(r.route, null);
+  assert.match(r.blocked, /not deployed/);
+});
+
+test('a KT1 contract cannot ride along with 0x recipients, and the reason names it', () => {
+  const r = chooseRoute([tz(), evm(), kt1()], on);
+  assert.equal(r.route, null);
+  assert.match(r.blocked, /a DAO/);
+  assert.match(r.blocked, /KT1/);
+});
+
+test('a KT1 in an all-tz garden is not this module\'s concern (the L1 route handles it)', () => {
+  assert.deepEqual(chooseRoute([tz(), kt1()], on), { route: 'l1' });
+});
+
+test('routeLabel never names a wallet brand', () => {
+  assert.equal(routeLabel('tezosx'), 'Tezos X (test network)');
+  assert.equal(routeLabel('l1'), 'Tezos');
+  assert.equal(routeLabel(null), '');
+  for (const r of ['tezosx', 'l1']) assert.doesNotMatch(routeLabel(r), /metamask|temple|kukai|umami/i);
+});

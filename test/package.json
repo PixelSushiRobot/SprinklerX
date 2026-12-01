@@ -1,0 +1,15 @@
+{
+  "name": "sprinklerx-tests",
+  "private": true,
+  "type": "module",
+  "description": "Unit tests for the browser modules in js/. Dev tooling only: the site itself has no build step and ships none of this. The reference libraries here exist only to check our own code against.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@taquito/michel-codec": "25.1.3",
+    "@taquito/utils": "25.1.3",
+    "ethers": "6.17.0"
+  }
+}

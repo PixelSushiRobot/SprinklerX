@@ -1,4 +1,27 @@
 /* model — the garden's creators, the split method, and the split math */
+import { checkEvmAddress } from './evm-address.js';
+
+/* A 0x recipient. Not called anywhere yet: pasting a 0x address into the garden is wired
+   in with the UI (MVP step 6), and api.js's enrichCreator must skip its Tezos lookups for
+   kind 'evm' at the same time. Returns { creator } or { error } so the caller can show why
+   an address was refused (a bad checksum is a typo; the chain would have paid it anyway). */
+export function makeEvmCreator(input) {
+  const r = checkEvmAddress(input);
+  if (!r.ok) return { error: r.reason };
+  return {
+    creator: {
+      id: r.address.toLowerCase(),
+      kind: 'evm',
+      name: r.address.slice(0, 6) + '…' + r.address.slice(-4),
+      addr: r.address,                     // EIP-55 form
+      checksummed: r.checksummed,          // false = all one case, so a typo could not be detected
+      avatar: null,
+      activity: 50, received: 50,
+      _yolo: Math.random(), _isJackpotWinner: false,
+      _input: input.trim(), _isAddr: true, _loading: false, _err: null
+    }
+  };
+}
 
 export function makeCreator(input) {
   input = input.trim();
@@ -8,6 +31,7 @@ export function makeCreator(input) {
   const seed = input.toLowerCase();
   return {
     id: seed,
+    kind: 'tz',                          // 'tz' | 'evm'. Only tz creators can be made here until 0x paste is wired in
     name: isName ? seed : input.slice(0, 6) + '…' + input.slice(-4),
     addr: isAddr ? input : null,        // .tez names resolve asynchronously
     avatar: null,

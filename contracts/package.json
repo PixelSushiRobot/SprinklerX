@@ -7,7 +7,8 @@
   "scripts": {
     "hash": "node hash.mjs",
     "deploy": "node deploy.mjs",
-    "test": "node test.mjs"
+    "test": "node test.mjs",
+    "shape": "node shape.mjs"
   },
   "devDependencies": {
     "@taquito/michel-codec": "25.1.3",

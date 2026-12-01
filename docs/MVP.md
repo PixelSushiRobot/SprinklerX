@@ -14,7 +14,7 @@ A Tezos wallet can pay a garden that includes `0x` recipients (mixed or all `0x`
 | Rounding       | Cumulative flooring in BigInt mutez, one shared function, so the confirm screen matches what gets paid.                                     |
 | `0x` leg       | SprinklerTz pays each `0x` recipient directly with one `%call_evm`. Revisit a two-contract design only if spike 1.1 shows a large cost gap. |
 | Units          | Mutez everywhere. EVM values are `mutez × 10¹²`.                                                                                            |
-| Wallet library | Octez Connect 5.0.5, network type `tezosx-previewnet`. No ECAD fork.                                                                        |
+| Wallet library | Octez Connect 5.0.5, network `{ type: 'custom', name: 'tezosx-previewnet' }`: it worked in Temple and Kukai web, while the typed `tezosx-previewnet` failed in Temple. Kukai web also needs the SDK's wallet link rewritten to `previewnet.tezosx.kukai.app` until the SDK adds it. No ECAD fork. |
 | Wording        | "Tezos wallet". No brand names in the UI.                                                                                                   |
 | Short balance  | Show the numbers and link to the faucet or bridge. No bridging inside the app.                                                              |
 | Old routes     | L1 and Shadownet batch payouts stay available.                                                                                              |

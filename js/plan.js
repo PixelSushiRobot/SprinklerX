@@ -1,0 +1,86 @@
+/* The payout plan — one frozen snapshot of who gets exactly how many mutez.
+
+   Built once, when the confirm dialog opens. The confirm table, the transaction that gets
+   signed and the success screen all read this same object, so what the user reviews is
+   what the contract is asked to pay. Nothing here touches the DOM or the network.
+
+   Rounding is cumulative flooring in BigInt mutez:
+
+       share_i = floor(pot * C_i / W) - floor(pot * C_(i-1) / W)
+
+   where w_i are integer weights, C_i their running total and W = C_n. The shares add up to
+   exactly the pot by construction (the sum telescopes to floor(pot * W / W) = pot), and each
+   is within one mutez of its ideal pot * w_i / W. This is not the old payoutMutez() rule
+   (floor each share, hand the remainder to the largest): the two can differ by a few mutez
+   per recipient. The L1 batch payout in overlay.js still uses payoutMutez until step 6
+   decides whether to switch it. */
+
+export const MUTEZ_PER_TEZ = 1_000_000n;
+export const MAX_RECIPIENTS = 100;   // SprinklerTz rejects more (TOO_MANY)
+
+/* "90" -> 90000000n, "1.5" -> 1500000n. Plain decimal only, at most 6 decimals: anything
+   else (1e2, 0.0000001, "abc") is refused instead of rounded, so the pot is exactly what the
+   user typed. Returns { mutez } or { error }. */
+export function parsePotMutez(text) {
+  const s = String(text ?? '').trim();
+  const m = /^(\d+)(?:\.(\d{1,6}))?$/.exec(s);
+  if (!m) return { error: 'Enter the pot as a plain number, with at most 6 decimals.' };
+  const mutez = BigInt(m[1]) * MUTEZ_PER_TEZ + BigInt((m[2] || '').padEnd(6, '0') || '0');
+  if (mutez <= 0n) return { error: 'The pot must be more than zero.' };
+  return { mutez };
+}
+
+/* integer weights from computeSplit()'s percentages (which sum to 100). 1e6 per percent keeps
+   six digits of the weighting; the floor of 1 stops a tiny weight from vanishing. */
+export const weightsFromPercent = percents => percents.map(p => BigInt(Math.max(1, Math.round(p * 1e6))));
+
+/* cumulative flooring. pot: BigInt, weights: BigInt[] (all > 0). Returns BigInt[]. */
+export function splitAmounts(pot, weights) {
+  if (typeof pot !== 'bigint' || pot < 0n) throw new TypeError('pot must be a non-negative BigInt');
+  if (!weights.length) return [];
+  let W = 0n;
+  for (const w of weights) {
+    if (typeof w !== 'bigint' || w <= 0n) throw new TypeError('weights must be positive BigInts');
+    W += w;
+  }
+  const out = [];
+  let cum = 0n, prev = 0n;
+  for (const w of weights) {
+    cum += w;
+    const cur = (pot * cum) / W;     // BigInt division floors for non-negative operands
+    out.push(cur - prev);
+    prev = cur;
+  }
+  return out;
+}
+
+const deepFreeze = o => { Object.values(o).forEach(v => { if (v && typeof v === 'object') deepFreeze(v); }); return Object.freeze(o); };
+
+/* creators: the garden, in order. percents: computeSplit()'s output for it. potText: the
+   amount field's value. Returns { plan } or { error: { code, message } }.
+
+   codes: no-recipients, not-ready (a creator is still resolving or has an error), pot,
+          too-many, pot-too-small (some share would be 0 mutez; the contract refuses those) */
+export function buildPlan(creators, percents, potText) {
+  const fail = (code, message) => ({ error: { code, message } });
+  if (!creators.length) return fail('no-recipients', 'Add at least one recipient.');
+  if (creators.length > MAX_RECIPIENTS) return fail('too-many', `A garden holds at most ${MAX_RECIPIENTS} recipients.`);
+  if (percents.length !== creators.length) throw new Error('percents must match creators');
+  const bad = creators.filter(c => !c.addr || c._loading || c._err);
+  if (bad.length) return fail('not-ready', 'Some recipients are still resolving or have an error.');
+
+  const pot = parsePotMutez(potText);
+  if (pot.error) return fail('pot', pot.error);
+
+  const amounts = splitAmounts(pot.mutez, weightsFromPercent(percents));
+  const zero = amounts.findIndex(a => a === 0n);
+  if (zero >= 0) {
+    return fail('pot-too-small', `That pot is too small to give all ${creators.length} recipients at least 1 mutez. Raise it or remove recipients.`);
+  }
+  return {
+    plan: deepFreeze({
+      potMutez: pot.mutez,
+      recipients: creators.map((c, i) => ({ id: c.id, kind: c.kind || 'tz', addr: c.addr, name: c.name, mutez: amounts[i] })),
+    }),
+  };
+}
