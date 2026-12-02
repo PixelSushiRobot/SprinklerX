@@ -314,6 +314,34 @@ pasted error. **The fixed message has still not been seen in a real wallet.**
 deliberately skipped), the fixed refusal message in a real wallet, and a layout review of the dialog by a
 person.
 
+## EVM wallet -> SprinklerTz v1 (2 Dec 2026, throwaway EVM key, no app code)
+
+A throwaway script, not in the repo, sent from an EVM key (`0xcDf6…2cBA`) straight to the gateway
+`0xff…07` with `callMichelson(KT1PBUVW…, "split", micheline)` and the pot as `value` (mutez × 10^12 wei),
+into the **deployed v1 contract**. Recipients were fresh random addresses and balances were read before and
+after, so each change is exactly what was paid. Pots were 1000 mutez per recipient.
+
+| Case | Result |
+|---|---|
+| A. all `tz` (2) | **Success.** Each recipient got exactly its share. Gas used 2.94 M. |
+| **B. mixed, 2 `tz` + 2 `0x`** | **Success.** Each of the four got exactly its share. Gas used 3.43 M. This is EVM -> Michelson -> EVM, which had not been tested before. |
+| C. all `0x` (2) | **Success.** Gas used 2.46 M. |
+| D. 1 `tz` + a `0x` contract that refuses tez | **Reverted on chain** (receipt status 0, gas used 2.28 M). Neither recipient was paid. The gas estimate failed with `execution reverted`, so the send was forced with a fixed gas limit to get a real on-chain failure. |
+
+SprinklerTz held 0 after every case.
+
+**What this shows:** the contract and gateway work from an EVM wallet for `tz`, `0x` and mixed gardens, and a
+refused recipient reverts the whole transaction, with no one paid. D is the first refusal seen as an
+**on-chain** failed transaction; the earlier refusals (steps 4 and 7) were simulations or wallet-side.
+
+**What this does not show:**
+- Four small sends, 2 to 4 recipients each. Nothing about the 85-recipient limit, which is still unexplained.
+- A real EVM wallet in a browser. This used a script key, so wallet UX, chain switching and how a wallet
+  displays a call to a precompile are untested.
+- Gas for larger gardens. At 2 to 4 recipients the cost is already 2.3 to 3.4 M gas; a wallet default of
+  21,000 would fail, so any app route must set gas explicitly from an estimate.
+- The `0x` shares are credited to the recipient's EVM balance, as on the Tezos wallet route.
+
 ## Not yet tested
 
 - Octez Connect with `tezosx-previewnet` on Kukai mobile and **Umami**. Temple works, and
