@@ -240,6 +240,61 @@ address.**
 - Nothing was run through a browser wallet against v1, and the EVM-wallet route has not been
   re-run on v1.
 
+## Step 7 results: the app with real wallets (in progress)
+
+Run 1-2 Dec 2026 against the live site (https://sprinklerx.psr.fyi/; 16 of its files were byte-identical
+to commit `e4c68cd` when compared). Sends were made by the project owner from Temple and Kukai web;
+results were checked on chain with `contracts/e2e.mjs` (read-only) and TzKT.
+
+**Refused send: a 0x recipient that cannot receive tez.** Test garden: 1 fresh `tz` recipient plus
+`0x2306…80af`, a contract with no `receive()`. Pot 1 tez, so 0.5 each.
+
+| Wallet | What the wallet did |
+|---|---|
+| Temple | Refused during its own fee estimation and returned the node's simulation: the call to the `tz` recipient was `backtracked`, and the `call_evm` to `0x2306…80af` was `failed` with `gateway_error … 400 Bad Request`. |
+| Kukai web | Refused with `PARAMETERS_INVALID` and no detail. |
+
+`contracts/e2e.mjs verify refuse --nothing` then showed both recipients, the `tz` one and the `0x`,
+held exactly 0. Neither wallet injected an operation: Temple's error is from its estimation step, and
+the Kukai wallet has no operation to SprinklerTz at all. So **the whole garden was refused and nothing
+was paid**, as designed. This is the same all-or-nothing result as the simulated refusal in step 4,
+now seen through two real wallets. (Which wallet produced the Kukai error is taken from the project
+owner's report: "kukai"; I assumed the web wallet.)
+
+What the app said at the time was wrong for this case (an old message told the user to check their
+account and fund it). Fixed afterwards: Temple's nested error is now parsed to name the failing `0x`
+address, and Kukai's bare code is reported honestly as "didn't say why". The fix is tested against
+the real Temple error pasted from this run (`test/send-error.test.mjs`), but **has not been re-run in
+a real wallet**.
+
+**Kukai gives no usable reason.** `PARAMETERS_INVALID` is also what an unfunded wallet returned in
+step 3, so the same code covers at least two different causes. The app cannot tell them apart from
+Kukai's error alone, and its message says so.
+
+**Sends that were applied (found on chain while checking).** Three sends of 1 tez each from the
+Temple account to SprinklerTz are on chain, all applied. I did not see them being made, so I do not
+know that each one went through the app's page; they are in the app's `%split` format and amounts.
+Verified against TzKT:
+
+- 1 tez to one `0x` (`0x012C…3169`): both entries applied, the shares summed to the pot.
+- 1 tez to five recipients, two `tz` and three `0x`, 0.2 each: all six entries applied, the shares
+  summed to the pot, and the two fresh `tz` and two fresh `0x` recipients got exactly 0.2 XTZ each
+  (`0x` credited as 2×10^17 wei).
+- A third, to three fresh `0x` at 0.333333, 0.333333 and 0.333334, passed every `e2e.mjs` check:
+  applied, shares sum to the pot, each recipient got exactly its signed share and no one else was
+  paid, and SprinklerTz held 0 afterwards. (The odd last share is the cumulative-flooring remainder.)
+
+The five-recipient send also paid a fifth recipient, `0x012C…3169`, that was not in the prepared
+set, so `verify` reported 1 failed check ("no one else") for it. The signed operation contains that
+address, so it was in the garden when sent; it is most likely an address the tester added. It holds
+11.2 XTZ, which is more than the 1.2 XTZ these two sends account for, so something else funded it
+(possibly a faucet drip; not checked). The failed line comes from the test set-up, and is recorded here
+so it is not mistaken for a defect in the app. Because that address was not "fresh", this send did not
+prove its share was exactly 0.2 XTZ; the four fresh recipients did.
+
+**Not yet done in step 7:** Kukai web completing a send, a `0x`-only garden from the prepared set,
+the all-`tz` route on mainnet, and a layout review of the dialog by a person.
+
 ## Not yet tested
 
 - Octez Connect with `tezosx-previewnet` on Kukai mobile and **Umami**. Temple works, and

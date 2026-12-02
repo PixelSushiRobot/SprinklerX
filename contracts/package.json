@@ -8,7 +8,8 @@
     "hash": "node hash.mjs",
     "deploy": "node deploy.mjs",
     "test": "node test.mjs",
-    "shape": "node shape.mjs"
+    "shape": "node shape.mjs",
+    "e2e": "node e2e.mjs"
   },
   "devDependencies": {
     "@taquito/michel-codec": "25.1.3",

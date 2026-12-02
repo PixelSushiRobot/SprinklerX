@@ -3,7 +3,7 @@ import { avatarSVG } from './avatar.js';
 import { NETS, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY } from './config.js';
 import { creators, full, computeSplit, setLastHash, countWord } from './state.js';
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
-import { routeFor, confirmRows, warnings as xWarnings, destinationNote, fundingMessage, execute as executeX } from './tezosx.js';
+import { routeFor, confirmRows, warnings as xWarnings, destinationNote, fundingMessage, explainSendError, execute as executeX } from './tezosx.js';
 import { routeLabel } from './route.js';
 import { getBalanceMutez, waitForOperation } from './chain.js';
 import { renderGarden } from './garden.js';
@@ -292,8 +292,7 @@ async function doSprinkleX() {
   if (r.status === 'error') {
     console.error('[sprinkler x] tezos x send failed:', r.error);
     restore();
-    err.textContent = /WRONG_NETWORK/.test(String(r.error && r.error.code)) ? 'That wallet account is on a different network. Switch it to Tezos X Previewnet in the wallet.'
-      : 'The wallet could not send this. Nothing was sent. Check that your account is on Tezos X Previewnet and has test XTZ, then try again.';
+    err.textContent = explainSendError(r.error);
     return;
   }
   if (r.status === 'failed') {

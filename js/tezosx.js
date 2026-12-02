@@ -56,6 +56,73 @@ export function fundingMessage(check, net) {
   };
 }
 
+/* Wallets wrap the same failure in different shapes (Temple nests the node's error several levels
+   deep; Kukai gives only a code). Collect the short identifying fields of an error and everything
+   nested in it, and nothing else: matching on the whole object would catch unrelated words such as
+   "balance_updates" in an operation dump. */
+const ERR_FIELDS = ['message', 'errorType', 'name', 'id', 'error_message', 'errorDetails', 'description', 'title', 'type', 'code'];
+function errorText(e, depth = 0, seen = new Set()) {
+  if (e === null || e === undefined || depth > 6) return '';
+  if (typeof e === 'string') return e;
+  if (typeof e !== 'object' || seen.has(e)) return '';
+  seen.add(e);
+  let out = '';
+  for (const f of ERR_FIELDS) if (typeof e[f] === 'string') out += ' ' + e[f];
+  for (const f of ['errors', 'lastError', 'cause']) {
+    const v = e[f];
+    if (Array.isArray(v)) v.forEach(x => { out += ' ' + errorText(x, depth + 1, seen); });
+    else if (v) out += ' ' + errorText(v, depth + 1, seen);
+  }
+  return out;
+}
+
+/* Temple's error carries the node's whole simulation, including which internal operation failed.
+   When a cross-runtime call to a 0x address is the one that failed, return that address, so the
+   user is told which recipient to remove. Returns '' when the error does not say (Kukai's does not). */
+export function failedEvmRecipient(e, depth = 0, seen = new Set()) {
+  if (!e || typeof e !== 'object' || depth > 8 || seen.has(e)) return '';
+  seen.add(e);
+  const internals = e.internal_operation_results;
+  if (Array.isArray(internals)) {
+    for (const op of internals) {
+      const v = op && op.parameters && op.parameters.entrypoint === 'call_evm' ? op.parameters.value : null;
+      const to = v && v.args && v.args[0] && v.args[0].string;
+      if (op && op.result && op.result.status === 'failed' && typeof to === 'string' && /^0x[0-9a-fA-F]{40}$/.test(to)) return to;
+    }
+  }
+  for (const k of Object.keys(e)) {
+    const v = e[k];
+    const found = Array.isArray(v) ? v.map(x => failedEvmRecipient(x, depth + 1, seen)).find(Boolean) : (v && typeof v === 'object' ? failedEvmRecipient(v, depth + 1, seen) : '');
+    if (found) return found;
+  }
+  return '';
+}
+
+/* What the user is told when the wallet could not send. Every message says what is known, and none
+   sends them to fix something that is not the cause. */
+export function explainSendError(e) {
+  if (e && e.code === 'WRONG_NETWORK') return 'That wallet account is on a different network. Switch it to Tezos X Previewnet in the wallet.';
+  const t = errorText(e);
+  // a recipient the network would not pay: the node's own estimation failed on the cross-runtime call
+  if (/gateway_error|Cross-runtime call failed|Gateway problem|Invalid EVM address|BAD_RECIPIENT/i.test(t)) {
+    const who = failedEvmRecipient(e);
+    return "The network refused this garden while checking it, so nothing was sent and no one was paid. " +
+      (who ? `The 0x address ${who.slice(0, 6)}…${who.slice(-4)} can't receive tez (it is probably a smart contract that doesn't accept it). Remove it and try again.`
+        : "One of the 0x recipients can't receive tez (for example a smart contract that doesn't accept it). The wallet doesn't say which one. Remove any 0x address you aren't sure is an ordinary wallet and try again.");
+  }
+  if (/SUM_MISMATCH|ZERO_AMOUNT|EMPTY|TOO_MANY/.test(t)) {
+    return 'The contract refused these amounts. That should not happen and is a bug in Sprinkler X. Nothing was sent.';
+  }
+  if (/balance_too_low|insufficient|not enough/i.test(t)) {
+    return "The wallet reports the account doesn't have enough on Tezos X for this and the fees. Nothing was sent.";
+  }
+  // a bare "parameters invalid" is ambiguous: an unfunded wallet gives the same code (docs/TEZOSX_SPIKES.md)
+  if (/PARAMETERS_INVALID/i.test(t)) {
+    return "Your wallet refused this and didn't say why. Your balance looked enough, so a likely cause is a recipient that can't receive tez, such as a 0x smart contract. No transaction was reported, so nothing is known to have been sent.";
+  }
+  return 'The wallet reported an error and returned no transaction, so nothing is known to have been sent. Try again, or see the browser console for details.';
+}
+
 const isCancel = e => !!e && (e.errorType === 'ABORTED_ERROR' || /abort|reject|cancel|denied/i.test(String(e.message || '')));
 
 /* Plan the garden, check it against what the dialog showed, then send. `deps`:

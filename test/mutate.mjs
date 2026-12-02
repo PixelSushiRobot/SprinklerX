@@ -47,6 +47,12 @@ const MUTANTS = [
   ['js/state.js', '/^0x[0-9a-f]{8,}$/i', '/^0x/i', 'treat every 0x-word as an address attempt'],
   ['js/token.js', "if (c._input && /\\.tez$/i.test(c._input)) return c._input;", '', 'share a .tez name as its address'],
   ['js/token.js', 'if (c._slug) return c._slug;', '', 'share a campaign as its address'],
+  // step 7: explaining a refused send
+  ['js/tezosx.js', "op.result.status === 'failed' &&", '', 'blame a call_evm that did not fail'],
+  ['js/tezosx.js', "op.parameters.entrypoint === 'call_evm' ?", 'true ?', 'blame any failed internal operation'],
+  ['js/tezosx.js', "for (const f of ['errors', 'lastError', 'cause'])", 'for (const f of [])', 'ignore errors nested inside the wallet error'],
+  ['js/tezosx.js', 'if (/PARAMETERS_INVALID/i.test(t)) {', 'if (false) {', 'treat a bare PARAMETERS_INVALID as an unknown error'],
+  ['js/tezosx.js', '/balance_too_low|insufficient|not enough/i.test(t)', '/balance|insufficient|not enough/i.test(t)', 'match the word balance anywhere in the error'],
 ];
 // Not here, on purpose: removing `if (c.kind === 'evm') return c.addr;` from token.js was an
 // EQUIVALENT mutant (a 0x creator reaches `return c.addr` anyway), so the line was deleted instead.
