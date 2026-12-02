@@ -4,7 +4,7 @@ import { NETS, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY } from 
 import { creators, full, computeSplit, setLastHash, countWord } from './state.js';
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, explainSendError, execute as executeX } from './tezosx.js';
-import { getBalanceMutez, waitForOperation } from './chain.js';
+import { getBalanceMutez, waitForOperation, isOperationHash } from './chain.js';
 import { renderGarden } from './garden.js';
 import { escapeHTML } from './escape.js';
 import { wireSave } from './lists.js';
@@ -15,6 +15,9 @@ import * as wallet from './wallet.js';
 // share text carries the real head count; set once per sprinkle, read by every share button
 let shareText = '';
 const shareTextFor = n => n + (n === 1 ? ' creator' : ' creators') + '. 1 pot. zero spreadsheets. 🌱';
+/* A Tezos X send is on a test network, so the post says so: "recipients" (a 0x address is not a creator we
+   looked up) and "on Tezos X testnet", so nobody reads it as real tez. */
+const shareTextForX = (n, hasEvm) => n + (n === 1 ? ' recipient' : ' recipients') + (hasEvm ? ', Tezos and 0x' : '') + ', one pot, on Tezos X testnet. 🌱';
 /* each post = tagline + the garden link, so whoever sees it can open the same garden.
    X counts any link as 23 chars, so it always gets the garden link; Bluesky (300 chars)
    and Farcaster (320 bytes) count the whole URL, so a long raw-wallet list falls back
@@ -340,13 +343,13 @@ async function doSprinkleX() {
   // applied
   const plan = r.plan, n = plan.recipients.length;
   setLastHash(r.hash);
-  shareText = shareTextFor(n);
+  shareText = shareTextForX(n, plan.recipients.some(x => x.kind === 'evm'));
   $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' recipient' : ' recipients') + ' on Tezos X, a test network.';
-  $('txLink').href = net.explorer + '/' + r.hash;
+  $('txLink').href = net.explorer + '/' + r.hash; $('txLink').style.display = '';   // r.hash is a checked operation hash here
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();
-  renderGarden(formatMutez(plan.potMutez));
+  renderGarden(formatMutez(plan.potMutez), 'ON TEZOS X TESTNET');
   $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText('x'));
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));
@@ -369,10 +372,15 @@ async function doSprinkle() {
     $('sprinkleErr').textContent = /abort|reject|cancel/i.test(m) ? 'you cancelled the transaction' : 'transaction failed — check your balance and try again';
     return;
   }
-  setLastHash(hash);
+  // The wallet signed and sent it, so the garden is paid whatever the hash looks like. But the hash goes
+  // into an explorer link, so only a real-shaped one is linked (SECURITY_AUDIT.md). Anything else shows
+  // the success screen with no link.
+  const linkable = isOperationHash(hash);
+  setLastHash(linkable ? hash : '');
   shareText = shareTextFor(creators.length);
   $('successLead').textContent = pot + ' XTZ, sprinkled across ' + countWord() + (creators.length === 1 ? ' creator.' : ' creators.');
-  $('txLink').href = payNet().explorer + '/' + hash;
+  if (linkable) { $('txLink').href = payNet().explorer + '/' + hash; $('txLink').style.display = ''; }
+  else { $('txLink').removeAttribute('href'); $('txLink').style.display = 'none'; }
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();

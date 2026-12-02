@@ -396,8 +396,9 @@ escaped, the payout primitive stays module-scoped, and recipients are shown befo
   **Fixed on the Tezos X route:** `isOperationHash` (`js/chain.js`) requires `o` plus 50 base58
   characters; anything else is reported as "may have been sent, do not send again" and is never
   linked or polled (`test/chain.test.mjs`, `test/tezosx.test.mjs`).
-  **Not fixed on the inherited L1 route** (`doSprinkle` in `js/overlay.js`), which was left unchanged
-  on purpose and still builds its link from the wallet's value unchecked.
+  **Also fixed on the inherited L1 route** (`doSprinkle` in `js/overlay.js`). There the wallet has signed
+  by the time the hash comes back, so the success screen is still shown, but an odd hash gets no explorer
+  link, and the card's "TX" line shows "—" for it. Nothing else on that route changed.
 - **Balance and status come from public, unauthenticated endpoints.** They are advisory: a wrong
   balance can wrongly block or allow a send the wallet would still simulate, and a wrong status could
   mislead the success screen. They cannot change what is signed. An unreadable balance blocks the send
@@ -415,5 +416,7 @@ escaped, the payout primitive stays module-scoped, and recipients are shown befo
   `PARAMETERS_INVALID`, which is also what it returned for an unfunded wallet, so the app says it does
   not know the cause.
 - **Not exercised:** Kukai mobile, Umami, a `0x` smart-contract wallet that accepts tez, a
-  100-recipient mixed garden through a real wallet, and Etherlink mainnet.
+  100-recipient mixed garden through a real wallet, and Etherlink mainnet. Real wallets that have used
+  the route: Temple (three sends on chain) and Kukai web (one send, 2 Dec 2026, checked against the
+  chain); each was a small send on a test network.
 

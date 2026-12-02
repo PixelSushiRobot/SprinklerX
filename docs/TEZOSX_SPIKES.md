@@ -292,8 +292,27 @@ address, so it was in the garden when sent; it is most likely an address the tes
 so it is not mistaken for a defect in the app. Because that address was not "fresh", this send did not
 prove its share was exactly 0.2 XTZ; the four fresh recipients did.
 
-**Not yet done in step 7:** Kukai web completing a send, a `0x`-only garden from the prepared set,
-the all-`tz` route on mainnet, and a layout review of the dialog by a person.
+**Kukai web through the app (confirmed 2 Dec, 06:36 UTC).** Operation
+`oofiL3Ad7qTQWdLhm4ca9pXNwzqzHrAhYEjXxj2tcthx6avqEdp`, sent from the Kukai account
+`tz2D6CBZpnmwdpSURANB7Cq8gG4ViSmEYeyP`: a `%split` call to SprinklerTz carrying a pot of 0.01 XTZ, with one
+`tz` and two `0x` recipients from the prepared "kukai" set. `contracts/e2e.mjs verify` passed every check:
+all four entries applied, shares 0.003333 + 0.003333 + 0.003334 = the pot exactly, each fresh recipient got
+exactly its signed share (the `0x` ones credited in wei), no one else was paid, and SprinklerTz held 0.
+This is the first Kukai send of the app's own call. Until it, the Kukai account had only sent to the earlier
+test-page contract: an earlier version of these notes took Kukai working from a verbal report, and checking
+the chain showed no such send, which is why this one was asked for. The page that made the send was the
+live site; the link rewrite in `js/kukai-link.js` is in the deployed code (commit `e4c68cd`, 1 Dec), though
+I did not watch the send or see which network setting Kukai used.
+
+**The second Temple refusal (re-run, pot 0.01).** The error had the same content but a different shape: the
+details were under a top-level `error` key holding two copies, where the first was under `errors`. The
+parser the live site had at the time returned the generic message for it. Fixed afterwards (commit
+`d02c70c`) to follow any key that holds an error and to skip the operation dump; tested against that exact
+pasted error. **The fixed message has still not been seen in a real wallet.**
+
+**Not yet done in step 7:** a `0x`-only garden through Kukai, the all-`tz` route on mainnet (real tez, so
+deliberately skipped), the fixed refusal message in a real wallet, and a layout review of the dialog by a
+person.
 
 ## Not yet tested
 

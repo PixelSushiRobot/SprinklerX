@@ -82,12 +82,13 @@ not formally verified.
   checks, all passing when last run): the dialog, the refusals, the balance row, and the exact
   operation handed to the wallet. Those scripts live in a scratch folder outside the repo, so they are
   not reproducible from a clone.
-- **Real wallets, on Previewnet (see `docs/TEZOSX_SPIKES.md`):** three sends from the Temple account to
-  SprinklerTz are on chain and applied, in the app's `%split` format, and `e2e.mjs` confirmed each fresh
-  recipient got exactly its signed share. I did not watch them being made, so I can't say each went
-  through the app's page. Kukai web was reported working by the project owner; I did not see its
-  transaction. Both wallets refused a garden containing a `0x` contract that rejects tez, and
-  nothing was paid.
+- **Real wallets, on Previewnet (see `docs/TEZOSX_SPIKES.md`):**
+  - **Kukai web:** one send through the app (1 `tz` + 2 `0x`, pot 0.01) is on chain and applied, and
+    `e2e.mjs` confirmed every recipient got exactly its signed share and no one else was paid.
+  - **Temple:** three sends to SprinklerTz are on chain and applied, in the app's `%split` format,
+    and `e2e.mjs` confirmed the fresh recipients got exactly their shares. I did not watch them being
+    made, so I can't say each went through the app's page.
+  - Both wallets refused a garden containing a `0x` contract that rejects tez, and nothing was paid.
 
 **Not done**
 - The wallet's explanation of a refused send is wrong or missing in places. Temple's is parsed to name
