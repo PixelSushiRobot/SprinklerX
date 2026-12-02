@@ -377,8 +377,17 @@ escaped, the payout primitive stays module-scoped, and recipients are shown befo
   and error messages are built with `textContent` and DOM nodes, not markup. The `innerHTML = ''`
   calls only clear a node. `explainSendError` returns fixed strings; the wallet's error text is only
   used to choose among them (plus one validated `0x` address, shortened).
-- **CSP unchanged.** No new script host: the Tezos X reads (Michelson RPC, TzKT API) are plain
-  `fetch` calls already allowed by `connect-src https:`.
+- **CSP unchanged.** No new script host: the Tezos X reads (Michelson RPC, TzKT API) and the
+  Web3.bio lookup are plain `fetch` calls already allowed by `connect-src https:`.
+- **Names for `0x` addresses are third-party, public and self-service** (`js/evmprofile.js`, Web3.bio),
+  the same class of data as the objkt aliases in finding #1, and handled the same way. A name is used
+  only if the profile's own address equals the pasted address (a Basename or Farcaster account that
+  only links to it is ignored). It is stripped of control, zero-width and bidi-override characters and
+  capped at 40 characters, then escaped by the existing tile and dialog code; the avatar must be an
+  `https` URL with no quote, angle bracket or space. A hostile name and a `javascript:` avatar were fed
+  through the page and ran nothing. **The name is display only and never decides who is paid**, but a
+  name can still mislead: anyone can register a look-alike ENS name, and the dialog shows the short
+  address under it only when the name differs from it. Check the address, not the name.
 
 ### Residual risks and known gaps
 

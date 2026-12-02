@@ -3,6 +3,7 @@ import { creators } from './state.js';
 import { renderAll } from './grid.js';
 import { syncConfirmReady } from './overlay.js';
 import { isValidTezosAddress } from './base58check.js';
+import { lookupEvmProfile } from './evmprofile.js';
 
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const ipfsURL = u => !u ? null : (u.startsWith('ipfs://') ? 'https://ipfs.io/ipfs/' + u.slice(7) : u);
@@ -60,7 +61,15 @@ async function enrichOne(c) {
   // A 0x recipient is already validated (EIP-55) and has no profile here: objkt, TzKT, hack.tez
   // and Teztree are all keyed on Tezos addresses. Duplicates are still caught, by address.
   if (c.kind === 'evm') {
-    if (creators.some(x => x !== c && x.addr && x.addr.toLowerCase() === c.addr.toLowerCase())) { c._err = 'duplicate'; }
+    if (creators.some(x => x !== c && x.addr && x.addr.toLowerCase() === c.addr.toLowerCase())) { c._err = 'duplicate'; c._loading = false; return; }
+    // a name and avatar from Web3.bio, only when the name resolves back to this exact address. Display
+    // only: a miss, a failure or a slow answer leaves the short address, and never blocks sending.
+    const prof = await lookupEvmProfile(c.addr);
+    if (prof && creators.includes(c)) {
+      if (!c._named) c.name = prof.name;
+      if (!c.avatar && prof.avatar) c.avatar = prof.avatar;
+      c._profileSource = prof.source;
+    }
     c._loading = false;
     return;
   }

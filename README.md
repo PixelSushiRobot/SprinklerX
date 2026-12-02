@@ -69,6 +69,12 @@ not formally verified.
   - Wallet network is `{ type: 'custom', name: 'tezosx-previewnet' }`. A wallet account on any
     other network is refused for this route. A small, temporary rewrite in `js/kukai-link.js`
     sends Kukai web to its Previewnet build until the SDK does (remove it then).
+- **Names and avatars for `0x` addresses** (`js/evmprofile.js`): a pasted `0x` is looked up on
+  [Web3.bio](https://api.web3.bio) (ENS, Basenames, Lens, Farcaster; no key). A name is shown only if
+  the profile's **own address equals the pasted one**, so an account that merely links to it is ignored.
+  Names are stripped of direction overrides and zero-width characters, avatars must be `https`, and
+  everything is escaped where drawn. It is display only: a miss, a failure or a slow answer leaves the
+  short address and never blocks sending. Not done: typing a name like `vitalik.eth` to find an address.
 - `js/` modules behind that: `plan.js` (exact BigInt mutez, cumulative-flooring rounding),
   `micheline.js` (builds and re-checks the operation), `route.js` and `tezosx.js` (route and
   send flow), `chain.js` (balance and operation status), `evm-address.js` and `keccak.js` (EIP-55,
@@ -133,6 +139,7 @@ js/
   chain.js         Tezos X balance and operation-status reads
   token.js         the saved / shared form of a recipient (used by grid.js, lists.js, draft.js)
   kukai-link.js    TEMPORARY: sends Kukai web to its Previewnet build (remove with SDK 5.0.6+)
+  evmprofile.js    name and avatar for a 0x from Web3.bio, only if it resolves back to that address
   evm-address.js   0x validation: EIP-55 checksum, zero address, missing 0x
   keccak.js        small Keccak-256, only for the EIP-55 checksum
   config.js        network config (Shadownet / Mainnet / Tezos X Previewnet), active payout network
