@@ -61,6 +61,7 @@ export function fundingMessage(check, net) {
    nested in it, and nothing else: matching on the whole object would catch unrelated words such as
    "balance_updates" in an operation dump. */
 const ERR_FIELDS = ['message', 'errorType', 'name', 'id', 'error_message', 'errorDetails', 'description', 'title', 'type', 'code'];
+const SKIP_KEYS = new Set(['operationsWithResults', 'metadata', 'operation_result', 'internal_operation_results', 'balance_updates', 'parameters', 'value']);
 function errorText(e, depth = 0, seen = new Set()) {
   if (e === null || e === undefined || depth > 6) return '';
   if (typeof e === 'string') return e;
@@ -68,10 +69,16 @@ function errorText(e, depth = 0, seen = new Set()) {
   seen.add(e);
   let out = '';
   for (const f of ERR_FIELDS) if (typeof e[f] === 'string') out += ' ' + e[f];
-  for (const f of ['errors', 'lastError', 'cause']) {
-    const v = e[f];
+  // Wallets nest the real error under different keys (`errors`, `error`, `lastError`, `cause`...),
+  // so follow any key that holds an error-like object or an array of them. What is READ from each
+  // level is still only the short identifying fields above, and the operation dump (the
+  // `operationsWithResults` and `metadata` branches, full of words like "balance_updates") is
+  // never walked for text.
+  for (const k of Object.keys(e)) {
+    if (SKIP_KEYS.has(k)) continue;
+    const v = e[k];
     if (Array.isArray(v)) v.forEach(x => { out += ' ' + errorText(x, depth + 1, seen); });
-    else if (v) out += ' ' + errorText(v, depth + 1, seen);
+    else if (v && typeof v === 'object') out += ' ' + errorText(v, depth + 1, seen);
   }
   return out;
 }
@@ -101,6 +108,12 @@ export function failedEvmRecipient(e, depth = 0, seen = new Set()) {
 /* What the user is told when the wallet could not send. Every message says what is known, and none
    sends them to fix something that is not the cause. */
 export function explainSendError(e) {
+  // This runs while the user is already looking at a failure, so it must never throw itself: an error
+  // object with a throwing getter, or one nobody foresaw, still gets the plain fallback message.
+  try { return explainSendErrorUnsafe(e); }
+  catch (_) { return 'The wallet reported an error and returned no transaction, so nothing is known to have been sent. Try again, or see the browser console for details.'; }
+}
+function explainSendErrorUnsafe(e) {
   if (e && e.code === 'WRONG_NETWORK') return 'That wallet account is on a different network. Switch it to Tezos X Previewnet in the wallet.';
   const t = errorText(e);
   // a recipient the network would not pay: the node's own estimation failed on the cross-runtime call

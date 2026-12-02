@@ -4,7 +4,6 @@ import { NETS, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY } from 
 import { creators, full, computeSplit, setLastHash, countWord } from './state.js';
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { routeFor, confirmRows, warnings as xWarnings, destinationNote, fundingMessage, explainSendError, execute as executeX } from './tezosx.js';
-import { routeLabel } from './route.js';
 import { getBalanceMutez, waitForOperation } from './chain.js';
 import { renderGarden } from './garden.js';
 import { escapeHTML } from './escape.js';
@@ -102,7 +101,9 @@ function renderXWalletState() {
 
 function renderWalletState() {
   if (onX()) return renderXWalletState();
-  $('payingVal').textContent = routeLabel('l1');
+  // name the network, so it is clear whether this is real tez (mainnet) or a test network. The
+  // Tezos X line above already says "test network"; this one used to just say "Tezos".
+  $('payingVal').textContent = payNet().testnet ? `Tezos ${payNet().networkName} (test network)` : 'Tezos mainnet';
   setXLines();
   const ready = recipientsReady(), note = $('confirmNote');
   // KT1 = smart contract; a mainnet contract isn't originated on a testnet, so a

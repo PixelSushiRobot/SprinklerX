@@ -50,7 +50,9 @@ const MUTANTS = [
   // step 7: explaining a refused send
   ['js/tezosx.js', "op.result.status === 'failed' &&", '', 'blame a call_evm that did not fail'],
   ['js/tezosx.js', "op.parameters.entrypoint === 'call_evm' ?", 'true ?', 'blame any failed internal operation'],
-  ['js/tezosx.js', "for (const f of ['errors', 'lastError', 'cause'])", 'for (const f of [])', 'ignore errors nested inside the wallet error'],
+  ['js/tezosx.js', 'for (const k of Object.keys(e)) {\n    if (SKIP_KEYS.has(k)) continue;', 'for (const k of []) {\n    if (SKIP_KEYS.has(k)) continue;', 'ignore errors nested inside the wallet error'],
+  ['js/tezosx.js', 'if (SKIP_KEYS.has(k)) continue;', '', 'walk into the operation dump for text'],
+  ['js/tezosx.js', "  try { return explainSendErrorUnsafe(e); }", "  return explainSendErrorUnsafe(e);", 'let a hostile error object crash the explainer'],
   ['js/tezosx.js', 'if (/PARAMETERS_INVALID/i.test(t)) {', 'if (false) {', 'treat a bare PARAMETERS_INVALID as an unknown error'],
   ['js/tezosx.js', '/balance_too_low|insufficient|not enough/i.test(t)', '/balance|insufficient|not enough/i.test(t)', 'match the word balance anywhere in the error'],
 ];

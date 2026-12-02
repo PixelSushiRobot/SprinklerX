@@ -33,6 +33,70 @@ const TEMPLE = {
     message: '(temporary) proto.025-PsUshuai.tezosx_internal.transfer.gateway_error',
   }],
 };
+/* The second Temple error, pasted on 2 Dec for the re-run (pot 0.01 tez): the same failure, but wrapped
+   differently. The details sit under a top-level `error` key (singular) holding an ARRAY OF TWO
+   copies, and each copy has `isError: true`. Trimmed to the parts that matter; the shape is kept. */
+const copy = () => ({
+  errors: [{ kind: 'temporary', id: 'proto.025-PsUshuai.tezosx_internal.transfer.gateway_error', error_message: 'Gateway problem: Cross-runtime call failed with status 400 Bad Request: ' }],
+  errorDetails: 'Error occurred during estimation',
+  operationsWithResults: [{
+    kind: 'transaction', amount: '10000', destination: 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK',
+    metadata: {
+      operation_result: { status: 'backtracked', consumed_milligas: '1234519' },
+      internal_operation_results: [
+        { kind: 'transaction', destination: 'tz1arN3gcvUVjQXv2UG4vWkg9jCJGFjVGevR', result: { status: 'backtracked' } },
+        {
+          kind: 'transaction', destination: 'KT18oDJJKXMKhfE1bSuAPGp92pYcwVDiqsPw',
+          parameters: { entrypoint: 'call_evm', value: { prim: 'Pair', args: [{ string: '0x2306c83638bECFf7F567d5b330602D0dDb5780af' }, { prim: 'Pair', args: [{ string: '' }, { prim: 'Pair', args: [{ bytes: '' }, { prim: 'None' }] }] }] } },
+          result: { status: 'failed', errors: [{ id: 'proto.025-PsUshuai.tezosx_internal.transfer.gateway_error' }] },
+        },
+      ],
+    },
+  }],
+  name: 'TezosOperationError',
+  lastError: { kind: 'temporary', id: 'proto.025-PsUshuai.tezosx_internal.transfer.gateway_error', error_message: 'Gateway problem: Cross-runtime call failed with status 400 Bad Request: ' },
+  message: '(temporary) proto.025-PsUshuai.tezosx_internal.transfer.gateway_error',
+  isError: true,
+});
+const TEMPLE_2 = { error: [copy(), copy()] };
+
+test('the re-run Temple error (details under a top-level `error` array) also names the failing 0x', () => {
+  const m = explainSendError(TEMPLE_2);
+  assert.match(m, /0x2306…80af/);
+  assert.match(m, /nothing was sent/);
+  assert.equal(failedEvmRecipient(TEMPLE_2), '0x2306c83638bECFf7F567d5b330602D0dDb5780af');
+});
+
+test('the details are found wherever the wallet nests them: error, errors, lastError, cause', () => {
+  for (const wrap of [e => ({ error: e }), e => ({ error: [e] }), e => ({ errors: [e] }), e => ({ lastError: e }), e => ({ cause: e }), e => ({ error: { errors: [{ cause: e }] } })]) {
+    assert.match(explainSendError(wrap(copy())), /0x2306…80af/);
+  }
+});
+
+test('walking every key does not let the operation dump change the verdict', () => {
+  // an unrelated top-level error whose operation dump is full of misleading words
+  const e = { message: 'boom', operationsWithResults: [{ metadata: { balance_updates: [{ change: 'balance_too_low' }], operation_result: { errors: [{ id: 'gateway_error' }] } }, parameters: { value: 'SUM_MISMATCH' } }] };
+  const m = explainSendError(e);
+  assert.doesNotMatch(m, /enough on Tezos X|bug in Sprinkler X|refused this garden/);
+});
+
+test('a deeply nested or huge error object is handled without hanging or throwing', () => {
+  let deep = { message: 'x' };
+  for (let i = 0; i < 5000; i++) deep = { error: deep };
+  assert.equal(typeof explainSendError(deep), 'string');
+  const wide = { error: Array.from({ length: 20000 }, (_, i) => ({ message: 'm' + i })) };
+  const t0 = Date.now();
+  assert.equal(typeof explainSendError(wide), 'string');
+  assert.ok(Date.now() - t0 < 2000, 'took ' + (Date.now() - t0) + ' ms');
+});
+
+test('a non-plain error (Error instance, getters that throw, frozen) never throws out of explainSendError', () => {
+  const nasty = {}; Object.defineProperty(nasty, 'message', { get() { throw new Error('boom'); }, enumerable: true });
+  for (const e of [nasty, Object.freeze({ message: 'x' }), new (class E extends Error { constructor() { super('x'); this.errors = [new Error('y')]; } })(), Object.create(null)]) {
+    assert.equal(typeof explainSendError(e), 'string');
+  }
+});
+
 /* The Kukai error as pasted: only a code. */
 const KUKAI = { errorType: 'PARAMETERS_INVALID_ERROR', message: 'Error Code: PARAMETERS_INVALID' };
 
