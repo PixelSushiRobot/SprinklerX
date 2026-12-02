@@ -55,6 +55,12 @@ const MUTANTS = [
   ['js/tezosx.js', "  try { return explainSendErrorUnsafe(e); }", "  return explainSendErrorUnsafe(e);", 'let a hostile error object crash the explainer'],
   ['js/tezosx.js', 'if (/PARAMETERS_INVALID/i.test(t)) {', 'if (false) {', 'treat a bare PARAMETERS_INVALID as an unknown error'],
   ['js/tezosx.js', '/balance_too_low|insufficient|not enough/i.test(t)', '/balance|insufficient|not enough/i.test(t)', 'match the word balance anywhere in the error'],
+  // step 8: what is linked, and what the balance row shows
+  ['js/tezosx.js', 'if (!isOperationHash(hash)) return', 'if (false) return', 'link and poll a hash that is not an operation hash'],
+  ['js/chain.js', '[1-9A-HJ-NP-Za-km-z]{50}$/', '.{50}$/', 'accept any 50 characters as an operation hash'],
+  ['js/chain.js', '/^o[1-9A-HJ-NP-Za-km-z]{50}$/', '/^o[1-9A-HJ-NP-Za-km-z]{50}/', 'accept trailing characters after a hash'],
+  ['js/tezosx.js', "if (check.unknown) return { text: 'unavailable', retry: true };", "if (check.unknown) return { text: '0 XTZ', retry: true };", 'show 0 when the balance could not be read'],
+  ['js/tezosx.js', 'if (check.ok) return { text: have };', 'if (check.ok) return { text: `${have}. This needs about ${formatMutez(check.need)} XTZ including fees.` };', 'bring back the long balance description'],
 ];
 // Not here, on purpose: removing `if (c.kind === 'evm') return c.addr;` from token.js was an
 // EQUIVALENT mutant (a 0x creator reaches `return c.addr` anyway), so the line was deleted instead.

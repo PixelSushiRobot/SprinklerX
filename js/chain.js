@@ -5,6 +5,13 @@
 
 const realSleep = ms => new Promise(r => setTimeout(r, ms));
 
+/* A Tezos operation hash is "o" plus 50 base58 characters (51 in all). The wallet returns the hash and
+   the page puts it into an explorer link, so anything else is refused rather than linked. This does
+   not verify the hash is a real operation (the explorer does), only that it cannot be a path trick
+   such as "../x" or "?q" that would send the link somewhere else on the explorer. */
+const OP_HASH = /^o[1-9A-HJ-NP-Za-km-z]{50}$/;
+export const isOperationHash = h => typeof h === 'string' && OP_HASH.test(h);
+
 /* BigInt mutez, or null if the node could not be read (never a guess). An account that does not
    exist yet reads as 0, which is true: it has nothing. */
 export async function getBalanceMutez(rpc, address, { fetchFn = fetch, tries = 3, sleep = realSleep } = {}) {

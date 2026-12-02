@@ -3,7 +3,7 @@ import { avatarSVG } from './avatar.js';
 import { NETS, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY } from './config.js';
 import { creators, full, computeSplit, setLastHash, countWord } from './state.js';
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
-import { routeFor, confirmRows, warnings as xWarnings, destinationNote, fundingMessage, explainSendError, execute as executeX } from './tezosx.js';
+import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, explainSendError, execute as executeX } from './tezosx.js';
 import { getBalanceMutez, waitForOperation } from './chain.js';
 import { renderGarden } from './garden.js';
 import { escapeHTML } from './escape.js';
@@ -51,15 +51,29 @@ export function syncConfirmReady() { if ($('overlay').classList.contains('show')
    `xState` belongs to that route; the L1 code paths further down are untouched. */
 let xState = null;   // { plan, key, balance } while the dialog is open on the Tezos X route, else null
 const onX = () => !!xState;
-function setXLines({ note = '', funds = null } = {}) {
+function setXLines({ note = '' } = {}) {
   const n = $('xNote'); n.textContent = note; n.style.display = note ? '' : 'none';
-  const f = $('xFunds');
-  if (!funds) { f.style.display = 'none'; return; }
-  f.style.display = '';
-  $('xFundsText').textContent = funds.text;
-  const a = $('xFundsLink'); a.style.display = funds.href ? '' : 'none';
-  if (funds.href) { a.href = funds.href; a.textContent = funds.linkText; }
-  $('xFundsRetry').style.display = funds.retry ? '' : 'none';
+}
+/* the "Balance" row under the wallet. `view` is null to hide it (no wallet yet, or not the Tezos X
+   route), { loading: true } while it is being read, or the object from balanceView(). */
+function setBalanceRow(view) {
+  const row = $('balRow'), val = $('balVal');
+  if (!view) { row.style.display = 'none'; val.textContent = ''; return; }
+  row.style.display = '';
+  val.textContent = '';
+  if (view.loading) { val.textContent = 'checking…'; return; }
+  val.append(view.text);
+  if (view.href) {
+    val.append(' · ');
+    const a = document.createElement('a'); a.href = view.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = view.linkText;
+    val.append(a);
+  }
+  if (view.retry) {
+    val.append(' · ');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'flink'; b.textContent = 'check again';
+    b.onclick = () => { setBalanceRow({ loading: true }); loadXBalance(); };
+    val.append(b);
+  }
 }
 async function loadXBalance() {
   if (!xState || !walletAddr) return;
@@ -69,8 +83,6 @@ async function loadXBalance() {
   xState.balance = bal;
   renderWalletState();
 }
-$('xFundsRetry').onclick = () => { setXLines({ note: $('xNote').textContent, funds: { text: 'Checking your balance on Tezos X…' } }); loadXBalance(); };
-
 function renderXWalletState() {
   const net = tezosxNet(), plan = xState.plan, note = $('confirmNote');
   $('payingVal').textContent = net.label;
@@ -82,21 +94,26 @@ function renderXWalletState() {
     $('confirmBtn').disabled = true;
     note.textContent = 'Connect a Tezos wallet that supports Tezos X to send this.';
     setXLines({ note: destinationNote(plan) });
+    setBalanceRow(null);
     return;
   }
   $('walletK').textContent = 'From';
   $('walletVal').textContent = shortAddr(walletAddr);
   if (xState.balance === undefined) {
-    setXLines({ note: destinationNote(plan), funds: { text: 'Checking your balance on Tezos X…' } });
+    setXLines({ note: destinationNote(plan) });
+    setBalanceRow({ loading: true });
     $('confirmBtn').disabled = true;
     note.textContent = 'One moment.';
     return;
   }
   const check = checkBalance(xState.balance, plan);
-  setXLines({ note: destinationNote(plan), funds: fundingMessage(check, net) });
+  setXLines({ note: destinationNote(plan) });
+  setBalanceRow(balanceView(check, net));
   $('confirmBtn').disabled = !ready || !check.ok;
   note.textContent = !ready ? (creators.some(c => c._err) ? 'Remove the flagged recipient to continue.' : 'Resolving addresses — one moment.')
-    : check.ok ? 'Test network only. Your wallet has the final say.' : 'Add test XTZ to continue.';
+    : check.ok ? 'Test network only. Your wallet has the final say.'
+      : check.unknown ? "Couldn't read your balance on Tezos X just now, so nothing can be sent yet."
+        : 'Add test XTZ to continue.';
 }
 
 function renderWalletState() {
@@ -104,7 +121,7 @@ function renderWalletState() {
   // name the network, so it is clear whether this is real tez (mainnet) or a test network. The
   // Tezos X line above already says "test network"; this one used to just say "Tezos".
   $('payingVal').textContent = payNet().testnet ? `Tezos ${payNet().networkName} (test network)` : 'Tezos mainnet';
-  setXLines();
+  setXLines(); setBalanceRow(null);
   const ready = recipientsReady(), note = $('confirmNote');
   // KT1 = smart contract; a mainnet contract isn't originated on a testnet, so a
   // test payout to it fails simulation before signing. Catch it here with a clear msg.
@@ -155,7 +172,7 @@ async function openXOverlay(route) {
   $('sprinkleErr').textContent = '';
   xState = null;
   $('confirmWarn').style.display = 'none';
-  setXLines();
+  setXLines(); setBalanceRow(null);
   $('payingVal').textContent = net.label;
   if (built.error) {
     // keep the dialog readable: show the reason, and nothing to click that would send
@@ -249,7 +266,7 @@ function payoutMutez(pot, split) {
 /* A garden the route refuses (a KT1 mixed with 0x, Tezos X not enabled...): say why in the dialog
    and offer nothing to send. */
 function blockedByRoute(reason) {
-  xState = null; setXLines();
+  xState = null; setXLines(); setBalanceRow(null);
   $('payingVal').textContent = '—';
   $('confirmTable').innerHTML = ''; $('confirmWarn').style.display = 'none';
   $('rcptAmt').textContent = '—'; $('rcptAcross').textContent = creators.length + ' recipients';
@@ -294,6 +311,13 @@ async function doSprinkleX() {
     console.error('[sprinkler x] tezos x send failed:', r.error);
     restore();
     err.textContent = explainSendError(r.error);
+    return;
+  }
+  if (r.status === 'unknown-hash') {
+    // The wallet signed and returned something that is not an operation hash, so there is nothing safe
+    // to link to or to poll. The send may have happened: no second send is offered.
+    btn.textContent = label; btn.disabled = true;
+    err.textContent = "The wallet reported a result in a form this page doesn't recognise, so it can't confirm it. The transaction may have been sent. Do not send it again; check your wallet's history first.";
     return;
   }
   if (r.status === 'failed') {

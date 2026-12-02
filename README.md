@@ -14,10 +14,14 @@ wallet forges and signs; Sprinkler X never touches the funds.
 ## Status: work in progress
 
 Sprinkler X is a port of Sprinkler to [Tezos X](https://previewnet.tezosx.nomadic-labs.com/),
-so a Tezos wallet can pay `0x` recipients and an EVM wallet can pay `tz` recipients in one
-all-or-nothing transaction, using native atomic composability (NAC). **None of that is wired
-into the UI yet.** The app as it stands behaves like the original Tezos-only Sprinkler:
-Tezos wallet, `tz` recipients, one batched transfer on Tezos L1 (or Shadownet).
+so a Tezos wallet can pay `0x` recipients and, later, an EVM wallet can pay `tz` recipients in one
+all-or-nothing transaction, using native atomic composability (NAC).
+
+**What works today:** a Tezos wallet (Temple, Kukai web) can pay a garden that includes `0x`
+addresses on **Tezos X Previewnet, a test network** (free test tez), in one transaction. A garden of
+only `tz` addresses is paid exactly as the original Sprinkler did, on Tezos L1. **There is no EVM
+wallet route yet.** Everything here is a test-network prototype, not audited, and the contract is
+not formally verified.
 
 **Goal**
 - Tezos wallet to `tz` recipients: unchanged, stays on L1.
@@ -55,7 +59,8 @@ Tezos wallet, `tz` recipients, one batched transfer on Tezos L1 (or Shadownet).
   app.** Paste a `0x` address like any other recipient. A garden with no `0x` is paid exactly as
   before (one batch of plain transfers on Tezos L1). A garden with a `0x` is paid by one call to
   SprinklerTz on Tezos X, and the confirm dialog says "Paying on: Tezos X (test network)".
-  - It checks the wallet's balance on Tezos X first, and links to the faucet if it is short.
+  - It reads the wallet's Tezos X balance into a row under the wallet, with a faucet link if it is
+    short, and does not send if the balance can't be read.
   - It signs one operation built from the plan the dialog showed, and refuses to sign if the
     garden changed after the dialog opened or the operation does not match the plan.
   - It only shows success once the network reports the operation applied. A failed one is
@@ -68,18 +73,26 @@ Tezos wallet, `tz` recipients, one batched transfer on Tezos L1 (or Shadownet).
   `micheline.js` (builds and re-checks the operation), `route.js` and `tezosx.js` (route and
   send flow), `chain.js` (balance and operation status), `evm-address.js` and `keccak.js` (EIP-55,
   and the rules the chain does not enforce), `token.js` (the saved and shared form of a recipient).
-- `test/` has 89 unit tests (`npm test` in that folder), and `node test/mutate.mjs` breaks the code
-  37 ways on purpose to confirm the tests catch it (all 37 caught). `npm run shape` in
+- `test/` has 110 unit tests (`npm test` in that folder), and `node test/mutate.mjs` breaks the code
+  49 ways on purpose to confirm the tests catch it (all 49 caught). `npm run shape` in
   `contracts/` asks the node whether the app's own operation is accepted by the deployed contract.
-- The page was also driven in a headless browser with a **stub in place of the wallet** (50
-  checks, all passing when last run). That covers the dialog, the refusals and the exact operation
-  handed to the wallet. It does not show that a real wallet signs it from this page; that is step
-  7. Those scripts live in a scratch folder outside the repo for now, so they are not reproducible
-  from a clone.
+  `contracts/e2e.mjs` checks a real send against the chain: it makes fresh recipients and then confirms
+  each was paid exactly its signed share and no one else was.
+- The page was also driven in a headless browser with a **stub in place of the wallet** (about 100
+  checks, all passing when last run): the dialog, the refusals, the balance row, and the exact
+  operation handed to the wallet. Those scripts live in a scratch folder outside the repo, so they are
+  not reproducible from a clone.
+- **Real wallets, on Previewnet (see `docs/TEZOSX_SPIKES.md`):** three sends from the Temple account to
+  SprinklerTz are on chain and applied, in the app's `%split` format, and `e2e.mjs` confirmed each fresh
+  recipient got exactly its signed share. I did not watch them being made, so I can't say each went
+  through the app's page. Kukai web was reported working by the project owner; I did not see its
+  transaction. Both wallets refused a garden containing a `0x` contract that rejects tez, and
+  nothing was paid.
 
 **Not done**
-- **No real wallet has used the app's new route yet.** Temple and Kukai web signed the earlier test
-  contracts from a throwaway page, not from this app. Step 7 does that.
+- The wallet's explanation of a refused send is wrong or missing in places. Temple's is parsed to name
+  the bad `0x` address; Kukai gives only a code. The improved message was tested against the real Temple
+  error but **has not been seen in a real wallet yet**.
 - The amounts are computed by the client, so the contract proves the shares add up to the pot
   but not that the split is fair. The split math is tested for exactness, not for fairness.
 - The all-`tz` L1 route still uses its old rounding (`payoutMutez` in `overlay.js`), not the new one.

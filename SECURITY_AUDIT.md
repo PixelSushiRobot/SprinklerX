@@ -331,3 +331,89 @@ to a hidden `t`-key setting. Real funds by default raises the impact of findings
 change is unchanged: **untrusted display data stays escaped, the payout primitive
 stays module-scoped (never back on `window`), and recipients are always shown for
 review before the wallet signs.**
+
+---
+
+## Tezos X additions (0x recipients, SprinklerTz, Previewnet)
+
+What was added since the sections above, reviewed against the same bar: can an adversary get the
+wallet to sign something unintended, or inject script. **This is the author's own review, not an
+independent audit**, and it covers the Tezos wallet to Tezos X route only. EVM wallet routes do not
+exist yet. Nothing here has been run on Etherlink mainnet.
+
+### What the new code does to keep the earlier invariants
+
+The three invariants from the stakes note still hold for the new route: untrusted display data stays
+escaped, the payout primitive stays module-scoped, and recipients are shown before the wallet signs.
+
+- **One plan, one operation.** `js/plan.js` builds a frozen plan (exact BigInt mutez) when the dialog
+  opens. The table, the balance check and the signed operation all come from it. Just before the
+  wallet is asked, `js/tezosx.js` `execute()` rebuilds the plan from the live garden and refuses if
+  its fingerprint differs from what the dialog showed (`changed`), then checks the built operation
+  against the plan line by line (`assertOperationMatchesPlan`: destination, entrypoint, attached
+  amount, every recipient, kind and share, and that the shares sum to the pot). A mismatch throws and
+  nothing reaches the wallet. Tests hand `execute()` six deliberately wrong operations and confirm
+  none is sent (`test/tezosx.test.mjs`).
+- **The contract address cannot silently be blank.** An empty address matched its own plan, so
+  `execute()` refuses any contract that is not a well-formed `KT1…` before building anything. This
+  was found while writing the tests, not by an outside report.
+- **`0x` validation is the only line of defense.** Probed on Previewnet, the gateway accepts a wrong
+  EIP-55 checksum, an address with no `0x`, and the zero address, and SprinklerTz adds no check of its
+  own (`docs/TEZOSX_SPIKES.md`). `js/evm-address.js` refuses all three; a mixed-case address must match
+  its checksum exactly, and an all-lowercase or all-uppercase one is accepted but flagged in the dialog
+  because a typo in it cannot be detected. Saved lists, drafts and `?to=` links store the checksummed
+  token and re-parse it through the same check on load, so a tampered stored address is dropped.
+- **Wallet network is checked, not assumed.** `accountOnNet` (`js/config.js`) accepts an account only
+  if the wallet reports `tezosx-previewnet` in its network type or name, on connect, before each send,
+  and for the event that announces the active account. Temple reports the custom name and Kukai the
+  typed form, so either is accepted.
+- **Money is exact.** Amounts are BigInt end to end and reach the wallet as JSON `{ "int": "…" }`.
+  A mutant that routed an amount through a float is caught by the tests.
+- **A second send is not offered when the outcome is unknown.** If the wallet returns a hash but the
+  network has not confirmed it within the timeout, the dialog shows the hash and no send button, so a
+  further press cannot pay everyone twice. A failed operation is reported as failed.
+- **Escaping.** Names and avatars in the new confirm table go through `escapeHTML`. Amounts are
+  formatted from BigInt, the short address is derived from a validated address, and the balance row
+  and error messages are built with `textContent` and DOM nodes, not markup. The `innerHTML = ''`
+  calls only clear a node. `explainSendError` returns fixed strings; the wallet's error text is only
+  used to choose among them (plus one validated `0x` address, shortened).
+- **CSP unchanged.** No new script host: the Tezos X reads (Michelson RPC, TzKT API) are plain
+  `fetch` calls already allowed by `connect-src https:`.
+
+### Residual risks and known gaps
+
+- **SprinklerTz is not formally verified.** It enforces `sum == pot`, 1 to 100 recipients and no zero
+  amounts, and was tested on Previewnet (`contracts/test.mjs`, 19 cases). The planned Mi-Cho-Coq proof
+  has not been written.
+- **The deployed contract is not checked at run time.** `contracts/deployments.json` pins a code hash
+  and `deploy.mjs --verify` compares it to the chain, but the page only knows the address in
+  `js/config.js` (a test keeps the two in sync). A page served with a different address would send
+  funds to it. This is the same trust class as the CDN pin in finding #3.
+- **The wallet's operation hash goes into a link.** The page builds `explorer + '/' + hash` from the
+  value the wallet returns. The prefix is a fixed `https` URL, so it cannot become a `javascript:`
+  link, but a hash with odd characters (`../`, `?`, `#`) could point elsewhere on the explorer. The
+  wallet is the signing authority, so this is low.
+  **Fixed on the Tezos X route:** `isOperationHash` (`js/chain.js`) requires `o` plus 50 base58
+  characters; anything else is reported as "may have been sent, do not send again" and is never
+  linked or polled (`test/chain.test.mjs`, `test/tezosx.test.mjs`).
+  **Not fixed on the inherited L1 route** (`doSprinkle` in `js/overlay.js`), which was left unchanged
+  on purpose and still builds its link from the wallet's value unchecked.
+- **Balance and status come from public, unauthenticated endpoints.** They are advisory: a wrong
+  balance can wrongly block or allow a send the wallet would still simulate, and a wrong status could
+  mislead the success screen. They cannot change what is signed. An unreadable balance blocks the send
+  and shows no number.
+- **`js/kukai-link.js` patches `window.open`.** It is temporary and active only while a Tezos X client
+  exists. It rewrites only URLs that start with exactly `https://wallet.kukai.app` followed by the end,
+  `/`, `?` or `#`, and replaces that with a fixed constant from `js/config.js`, never with text taken
+  from the URL. Look-alike hosts are tested. Remove it once the wallet SDK links Kukai to Previewnet.
+- **`tz` recipients are paid on Tezos X, not on Tezos L1.** The dialog says so, but a recipient who
+  does not know to look there will not see the tez. This is inherent to the design.
+- **Funds sent to a `0x` address nobody controls are gone.** Checksum validation catches typos in a
+  mixed-case address only. A single-case address is flagged, not blocked.
+- **A wallet refusing a send is not always explainable.** Temple returns the node's simulation, which
+  the app uses to name a `0x` recipient that cannot receive tez. Kukai returns only
+  `PARAMETERS_INVALID`, which is also what it returned for an unfunded wallet, so the app says it does
+  not know the cause.
+- **Not exercised:** Kukai mobile, Umami, a `0x` smart-contract wallet that accepts tez, a
+  100-recipient mixed garden through a real wallet, and Etherlink mainnet.
+

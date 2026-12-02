@@ -1,6 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getBalanceMutez, summarizeOperation, waitForOperation } from '../js/chain.js';
+import { getBalanceMutez, summarizeOperation, waitForOperation, isOperationHash } from '../js/chain.js';
+
+test('isOperationHash: a real operation hash passes, and nothing that could redirect a link does', () => {
+  // real hashes from Previewnet (docs/TEZOSX_SPIKES.md)
+  for (const h of ['ooZbr31yfEfXrejpDUMbsy9qQGXqX82G7Hrhu2FQSGYx1x9Y7Yy', 'opNDjWu1oGZ8XHcgi8gSB5hjA1YLrdkumrPk1UmCCE4aq4iFjCc', 'onon9QdSonwftpAU2UyRCqRwWrtyvhaat2a3JU1aA2WJNHn46NA']) {
+    assert.equal(isOperationHash(h), true, h);
+  }
+  const good = 'ooZbr31yfEfXrejpDUMbsy9qQGXqX82G7Hrhu2FQSGYx1x9Y7Yy';
+  for (const bad of [
+    '', 'o', good.slice(0, -1), good + 'a', 'x' + good.slice(1), good.replace('Z', '/'), good.replace('Z', '?'), good.replace('Z', '#'),
+    good.replace('Z', '.'), '../' + good, good + '/../../x', good + '?a=b', good + '#x', ' ' + good, good + '\n', 'javascript:alert(1)',
+    'oo' + '0'.repeat(49), 'oo' + 'O'.repeat(49), 'oo' + 'I'.repeat(49), 'oo' + 'l'.repeat(49),   // 0, O, I, l are not base58
+    null, undefined, 5, {}, [good], true,
+  ]) assert.equal(isOperationHash(bad), false, JSON.stringify(bad));
+});
 
 const ok = body => ({ ok: true, status: 200, json: async () => body });
 const bad = status => ({ ok: false, status, json: async () => ({}) });

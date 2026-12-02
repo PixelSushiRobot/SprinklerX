@@ -7,6 +7,7 @@
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { splitOperation, assertOperationMatchesPlan } from './micheline.js';
 import { chooseRoute } from './route.js';
+import { isOperationHash } from './chain.js';
 
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 
@@ -46,14 +47,14 @@ export function destinationNote(plan) {
   return `${where} Tez sent to a tz address arrives in that address's Tezos X account, not on Tezos L1.`;
 }
 
-/* The funding line, as data the overlay turns into text and a link. */
-export function fundingMessage(check, net) {
-  if (check.unknown) return { text: "Couldn't read your balance on Tezos X just now. Try again in a moment.", retry: true };
-  if (check.ok) return { text: `Balance on Tezos X: ${formatMutez(check.balance)} XTZ. This needs about ${formatMutez(check.need)} XTZ including fees.` };
-  return {
-    text: `Not enough on Tezos X: you have ${formatMutez(check.balance)} XTZ and this needs about ${formatMutez(check.need)} XTZ including fees (${formatMutez(check.short)} more).`,
-    href: net.faucet, linkText: 'Get test XTZ from the faucet',
-  };
+/* The "Balance" row under the wallet, as data the overlay draws. It is one short line: the balance
+   on its own when it is enough, and when it is not, what the send needs plus a faucet link. If the
+   balance could not be read it says so and offers a retry, and never shows a guess. */
+export function balanceView(check, net) {
+  if (check.unknown) return { text: 'unavailable', retry: true };
+  const have = `${formatMutez(check.balance)} XTZ`;
+  if (check.ok) return { text: have };
+  return { text: `${have} · needs about ${formatMutez(check.need)}`, href: net.faucet, linkText: 'faucet', short: true };
 }
 
 /* Wallets wrap the same failure in different shapes (Temple nests the node's error several levels
@@ -173,7 +174,11 @@ export async function execute({ creators, percents, potText, shownKey, net, addr
   let hash;
   try { hash = await deps.sendOperation(op); }
   catch (e) { return isCancel(e) ? { status: 'cancelled' } : { status: 'error', error: e, plan }; }
+  // The hash goes into an explorer link and is polled against the indexer, so it must look like one.
+  // This is checked AFTER sending: a wallet that returned something else has still signed, so the
+  // outcome is unknown, not "nothing sent" (the caller shows no second send for it).
   if (!hash) return { status: 'error', error: new Error('the wallet did not return an operation hash'), plan };
+  if (!isOperationHash(hash)) return { status: 'unknown-hash', plan };
 
   const outcome = await deps.waitForOperation(net.api, hash);
   return { status: outcome.state, hash, plan, outcome };

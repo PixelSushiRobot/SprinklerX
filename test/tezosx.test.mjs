@@ -13,6 +13,7 @@ const garden = () => [
   { id: 'a', kind: 'tz', addr: TZ, name: 'alice', _loading: false, _err: null },
   { id: 'b', kind: 'evm', addr: EVM, name: shortAddr(EVM), checksummed: true, _loading: false, _err: null },
 ];
+const OPHASH = 'ooZbr31yfEfXrejpDUMbsy9qQGXqX82G7Hrhu2FQSGYx1x9Y7Yy';   // a real-shaped operation hash
 const POT = '1';
 const shown = () => planKey(buildPlan(garden(), [50, 50], POT).plan);
 
@@ -23,7 +24,7 @@ const mkDeps = (over = {}) => {
     calls,
     deps: {
       getBalance: async () => 5_000_000n,
-      sendOperation: async op => { calls.sent.push(op); return 'ooHASH'; },
+      sendOperation: async op => { calls.sent.push(op); return OPHASH; },
       waitForOperation: async (api, hash) => { calls.waited.push([api, hash]); return { state: 'applied' }; },
       ...over,
     },
@@ -47,14 +48,14 @@ test('formatMutez is exact', () => {
 test('happy path: signs exactly the plan that was shown, once, and waits on the right API', async () => {
   const { r, calls } = await run();
   assert.equal(r.status, 'applied');
-  assert.equal(r.hash, 'ooHASH');
+  assert.equal(r.hash, OPHASH);
   assert.equal(calls.sent.length, 1);
   const op = calls.sent[0];
   assert.equal(op.destination, NET.contract);
   assert.equal(op.amount, '1000000');
   assert.equal(op.parameters.entrypoint, 'split');
   assert.deepEqual(op.parameters.value.map(v => v.args[0].prim), ['Left', 'Right']);
-  assert.deepEqual(calls.waited, [[NET.api, 'ooHASH']]);
+  assert.deepEqual(calls.waited, [[NET.api, OPHASH]]);
 });
 
 test('the garden, the pot or the split changing after the dialog opened sends nothing', async () => {
@@ -100,13 +101,24 @@ test('any other wallet failure, or no hash back, is an error and nothing is wait
   assert.equal(a.calls.waited.length + b.calls.waited.length, 0);
 });
 
+test('a wallet that returns something that is not an operation hash is "unknown-hash": sent, but never linked or polled', async () => {
+  for (const weird of ['../../account/tz1evil', 'oo?redirect=x', 'javascript:alert(1)', 'not a hash', 'ooHASH']) {
+    let signed = 0;
+    const { r, calls } = await run({ sendOperation: async () => { signed++; return weird; } });
+    assert.equal(signed, 1, weird);                       // it WAS sent: the wallet signed
+    assert.equal(r.status, 'unknown-hash', weird);
+    assert.equal(r.hash, undefined, weird);               // the odd value is never handed back to be linked
+    assert.equal(calls.waited.length, 0, weird);          // and never polled against the indexer
+  }
+});
+
 test('a failed operation is "failed" with its hash, and a timeout is "timeout" with its hash', async () => {
   const f = await run({ waitForOperation: async () => ({ state: 'failed', status: 'failed', reason: 'SUM_MISMATCH' }) });
   assert.equal(f.r.status, 'failed');
-  assert.equal(f.r.hash, 'ooHASH');
+  assert.equal(f.r.hash, OPHASH);
   const t = await run({ waitForOperation: async () => ({ state: 'timeout' }) });
   assert.equal(t.r.status, 'timeout');
-  assert.equal(t.r.hash, 'ooHASH');
+  assert.equal(t.r.hash, OPHASH);
   assert.equal(t.calls.sent.length, 1);
 });
 

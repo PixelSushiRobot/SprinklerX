@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPlan, checkBalance, feeReserveMutez } from '../js/plan.js';
-import { routeFor, confirmRows, warnings, destinationNote, fundingMessage, shortAddr } from '../js/tezosx.js';
+import { routeFor, confirmRows, warnings, destinationNote, balanceView, shortAddr } from '../js/tezosx.js';
 import { NETS } from '../js/config.js';
 
 const NET = { ...NETS.previewnet };
@@ -44,13 +44,29 @@ test('destinationNote says the tz recipients are paid on Tezos X, not on L1', ()
   assert.match(note, /not on Tezos L1/);
 });
 
-test('fundingMessage: ok, short with a faucet link, unknown with a retry', () => {
+test('balanceView: ok, short with a faucet link, unknown with a retry', () => {
   const plan = planOf();
-  assert.equal(fundingMessage(checkBalance(10_000_000n, plan), NET).href, undefined);
-  const short = fundingMessage(checkBalance(1_000n, plan), NET);
+  const ok = balanceView(checkBalance(10_000_000n, plan), NET);
+  assert.deepEqual(ok, { text: '10 XTZ' });                      // just the balance, no explanation
+  const short = balanceView(checkBalance(1_000n, plan), NET);
   assert.equal(short.href, NET.faucet);
-  assert.match(short.text, /Not enough on Tezos X/);
-  assert.equal(fundingMessage(checkBalance(null, plan), NET).retry, true);
+  assert.match(short.text, /^0\.001 XTZ · needs about /);
+  assert.equal(short.linkText, 'faucet');
+  const unknown = balanceView(checkBalance(null, plan), NET);
+  assert.equal(unknown.retry, true);
+  assert.equal(unknown.text, 'unavailable');
+  assert.equal(unknown.href, undefined);
+});
+
+test('balanceView is one short line: no sentence, and never a number it did not read', () => {
+  const plan = planOf();
+  for (const b of [0n, 1n, 1_000n, 10_000_000n, 2n ** 62n]) {
+    const v = balanceView(checkBalance(b, plan), NET);
+    assert.ok(v.text.length < 40, v.text);
+    assert.doesNotMatch(v.text, /\.\s|This needs|including fees|Not enough/);
+  }
+  assert.doesNotMatch(balanceView(checkBalance(null, plan), NET).text, /\d/);   // unreadable shows no digits at all
+  assert.match(balanceView(checkBalance(0n, plan), NET).text, /^0 XTZ/);          // a real zero is shown as zero
 });
 
 test('checkBalance: the pot plus the fee reserve is the line, exactly', () => {
@@ -63,6 +79,6 @@ test('checkBalance: the pot plus the fee reserve is the line, exactly', () => {
 
 test('no wallet brand names in any user-facing string from this module', () => {
   const plan = planOf();
-  const strings = [destinationNote(plan), ...warnings(plan, garden()), fundingMessage(checkBalance(1n, plan), NET).text, fundingMessage(checkBalance(null, plan), NET).text, NET.label];
+  const strings = [destinationNote(plan), ...warnings(plan, garden()), balanceView(checkBalance(1n, plan), NET).text, balanceView(checkBalance(null, plan), NET).text, NET.label];
   for (const s of strings) assert.doesNotMatch(s, /metamask|temple|kukai|umami|ledger/i, s);
 });
