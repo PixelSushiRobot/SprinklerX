@@ -113,25 +113,43 @@ ones; they are free (faucet: https://faucet.previewnet.tezosx.nomadic-labs.com).
 
 ## Suggested next steps, in order
 
-1. **Re-test the refusal in a real wallet.** Temple, a garden of 1 `tz` plus
-   `0x2306c83638bECFf7F567d5b330602D0dDb5780af` (a contract that refuses tez). Confirm the message names that
-   address. A few minutes, no code.
-2. **Check Octez Connect 5.0.6** (`npm view @tezos-x/octez.connect-sdk dist-tags`; on 2 Dec `latest` was 5.0.5 and
+1. **Pre-check `0x` recipients against the EVM node, before asking the wallet to sign (small, high value).**
+   Why: when a `0x` recipient cannot receive tez, SprinklerTz does not fail. It runs fine and is `backtracked`
+   when the gateway's `call_evm` to that address returns `400 Bad Request:` with an empty reason (the EVM node
+   itself says only `execution reverted`, `data: 0x`). There is no hidden message to recover, and Temple shows
+   its generic error because it does not know that error type. Kukai shows only `PARAMETERS_INVALID`. So the
+   app cannot rely on any wallet to explain it. Measured on Previewnet, 2 Dec 2026, `eth_estimateGas` with
+   `to` = the recipient and `value` = its share (mutez x 10^12, hex), no `from` needed:
+   an ordinary account succeeds (about 0x98496 gas); a contract with `receive()` (WXTZ
+   `0x1044A5bE914BFDcbEc905223E7dE4063b663A1F3`) succeeds; a contract without one
+   (`0x2306c83638bECFf7F567d5b330602D0dDb5780af`, 1627 bytes of code) fails with `execution reverted`.
+   The EVM RPC `https://evm.previewnet.tezosx.nomadic-labs.com` sends `Access-Control-Allow-Origin: *`, so
+   the page can call it. Plan: a small `js/evmcheck.js` that runs one estimate per `0x` recipient (a few at a
+   time, cached like `js/evmprofile.js`), and the dialog names any refusing address and disables sending.
+   Rules: a failed or slow lookup means "unknown", never "refuses" (a flaky node must not block a valid
+   garden); it is advisory, since state can change before the send, so keep `explainSendError` as the
+   fallback; put the node URL in `js/config.js` (`evmRpc`); test with the real responses above, plus a browser
+   suite. After building it, do a real-wallet check: Temple and Kukai with the refusing address, and confirm
+   the app names it BEFORE the wallet opens.
+2. **Re-test the refusal in a real wallet** (after 1, the page should now stop it before the wallet). Temple, a
+   garden of 1 `tz` plus `0x2306c83638bECFf7F567d5b330602D0dDb5780af`. If you test the older fallback path,
+   note the owner's earlier run hit the previous deployed code, so the improved message had not been seen.
+3. **Check Octez Connect 5.0.6** (`npm view @tezos-x/octez.connect-sdk dist-tags`; on 2 Dec `latest` was 5.0.5 and
    `rc` 5.0.6-rc.1). If Kukai has a Previewnet link, remove `kukai-link.js`. Bump `SDK_VERSION` in `js/wallet.js`
    deliberately and re-test Temple and Kukai by hand.
-3. **EVM wallet route** (the headline goal; not started in the app). The spike script is
+4. **EVM wallet route** (the headline goal; not started in the app). The spike script is
    `docs/spike-scripts/evm-spike.mjs`. Needed: EIP-6963 wallet discovery; `wallet_switchEthereumChain` to chain
    128064 (`0x1f440`); a binary-Micheline encoder in the browser (mirror `js/micheline.js`, or pack with the
    parameter type as `evm-spike.mjs` does, dropping the `0x05` tag); a gas estimate; a receipt poll with a
    timeout and no second send; a balance check on the EVM side; and a "Tezos wallet / EVM wallet" choice in the
    dialog with wallet-neutral wording. Cap this route at 80 recipients. Reuse `js/tezosx.js` `execute()` (it
    already enforces plan = operation) by giving it an EVM `sendOperation`. Verify with `contracts/e2e.mjs`.
-4. **Formal verification of SprinklerTz.** State: the emitted transfers sum to exactly `AMOUNT`, and the contract
+5. **Formal verification of SprinklerTz.** State: the emitted transfers sum to exactly `AMOUNT`, and the contract
    keeps nothing. Try Mi-Cho-Coq. If it will not build or lacks an instruction, say so and fall back to a
    mechanised proof of the arithmetic plus the existing tests, labelled honestly.
-5. **A Solidity splitter**, only if EVM wallet to `0x` recipients should not route through Michelson.
-6. **Etherlink mainnet**, only after 4 and an independent audit, and after its own compatibility spike.
-7. **Smaller:** make the old L1 route use the new rounding (`payoutMutez` in `overlay.js` differs by a few
+6. **A Solidity splitter**, only if EVM wallet to `0x` recipients should not route through Michelson.
+7. **Etherlink mainnet**, only after 5 and an independent audit, and after its own compatibility spike.
+8. **Smaller:** make the old L1 route use the new rounding (`payoutMutez` in `overlay.js` differs by a few
    mutez); typed EVM names; Kukai mobile and Umami tests; update the site description once EVM wallets work.
 
 ## The owner's standing preferences
