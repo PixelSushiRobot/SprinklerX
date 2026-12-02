@@ -4,9 +4,45 @@
    to Mainnet; the confirm dialog's network toggle is a hidden setting,
    revealed with the "t" key for testing on Shadownet with faucet tez.      */
 export const NETS = {
-  shadownet: { network: 'custom', networkName: 'Shadownet', rpc: 'https://rpc.shadownet.teztnets.com', explorer: 'https://shadownet.tzkt.io', testnet: true },
-  mainnet: { network: 'mainnet', networkName: 'Mainnet', rpc: 'https://tezos-mainnet.octez.io', explorer: 'https://tzkt.io', testnet: false }
+  // `ids` are the names a wallet may report for the account's network (lower case); the wallet
+  // code uses them to refuse an account that is connected to a different network.
+  shadownet: { network: 'custom', networkName: 'Shadownet', ids: ['shadownet'], rpc: 'https://rpc.shadownet.teztnets.com', explorer: 'https://shadownet.tzkt.io', testnet: true },
+  mainnet: { network: 'mainnet', networkName: 'Mainnet', ids: ['mainnet'], rpc: 'https://tezos-mainnet.octez.io', explorer: 'https://tzkt.io', testnet: false },
+  /* Tezos X Previewnet (the Michelson side). Not a payout network you pick: a garden with a 0x
+     recipient is routed here automatically (js/route.js). The wallet network is
+     { type: 'custom', name: 'tezosx-previewnet' }: it worked in Temple and Kukai web, while the
+     typed 'tezosx-previewnet' was rejected by Temple (docs/TEZOSX_SPIKES.md).
+     `contract` is SprinklerTz; contracts/deployments.json is the source of truth and
+     test/config.test.mjs fails if the two drift apart. */
+  previewnet: {
+    network: 'custom', networkName: 'tezosx-previewnet', ids: ['tezosx-previewnet'],
+    label: 'Tezos X (test network)',
+    rpc: 'https://michelson.previewnet.tezosx.nomadic-labs.com',
+    api: 'https://api.previewnet.tezosx.tzkt.io/v1',
+    explorer: 'https://tzkt.previewnet.tezosx.nomadic-labs.com',
+    faucet: 'https://faucet.previewnet.tezosx.nomadic-labs.com',
+    testnet: true,
+    tezosx: true,
+    enabled: true,
+    contract: 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK',
+    // TEMPORARY: Octez Connect 5.0.5 (and 5.0.6-rc.1) open the mainnet Kukai wallet for Kukai web
+    // whatever the network, which rejects Previewnet. Remove once the SDK's Kukai entry has a
+    // Previewnet link (check 5.0.6, planned 9 Dec 2026). See js/kukai-link.js.
+    kukaiLink: 'https://previewnet.tezosx.kukai.app'
+  }
 };
+export const TEZOSX_KEY = 'previewnet';
+export const tezosxNet = () => NETS[TEZOSX_KEY];
+
+/* Is a connected account on the network we expect? A wallet reports its network as `type`, and
+   for a custom network also as `name`; Kukai answered with the typed form even when asked for the
+   custom one (docs/TEZOSX_SPIKES.md), so either may carry the name. Checked for Tezos X only: the
+   existing L1 flow is left exactly as it was. */
+export function accountOnNet(account, net) {
+  const n = account && account.network;
+  if (!n || !net || !Array.isArray(net.ids)) return false;
+  return [n.type, n.name].some(x => typeof x === 'string' && net.ids.includes(x.toLowerCase()));
+}
 export const TZKT = 'https://api.tzkt.io';  // reads — always mainnet
 
 let payNetKey = 'mainnet'; // default payout network

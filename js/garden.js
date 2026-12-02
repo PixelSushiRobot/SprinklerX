@@ -31,13 +31,16 @@ function cardLayout(n) {
   const av = Math.floor(Math.min(BASE[cols], BAND / rows - NAME_ROW));
   return { cols, rows, av, gap: GAP[cols], chars: Math.round(av / 14) };
 }
+/* the pot the card says it watered with. The Tezos X route passes the exact amount it sent
+   (formatted from BigInt mutez); without it the card reads the amount field, as before. */
+let cardPot = null;
 function drawGarden(order, imgs) {
   const cv = $('gardenCanvas'); if (!cv) return; const ctx = cv.getContext('2d'), S = 1080, cs = getComputedStyle(document.documentElement);
   const bg = (cs.getPropertyValue('--panel') || '#fff').trim(), ink = (cs.getPropertyValue('--ink') || '#111').trim(), sub = (cs.getPropertyValue('--muted') || '#777').trim(), line = (cs.getPropertyValue('--line') || '#ccc').trim();
   ctx.clearRect(0, 0, S, S); ctx.fillStyle = bg; ctx.fillRect(0, 0, S, S);
   ctx.strokeStyle = line; ctx.lineWidth = 3; ctx.strokeRect(14, 14, S - 28, S - 28);
   ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.font = '600 58px "SF Mono", Menlo, monospace'; ctx.fillText('MY GARDEN', 66, 106);
-  ctx.font = '22px "SF Mono", Menlo, monospace'; ctx.fillStyle = sub; ctx.fillText('WATERED WITH ' + (Math.max(0, +$('amount').value || 0)) + ' XTZ', 68, 144);
+  ctx.font = '22px "SF Mono", Menlo, monospace'; ctx.fillStyle = sub; ctx.fillText('WATERED WITH ' + (cardPot !== null ? cardPot : Math.max(0, +$('amount').value || 0)) + ' XTZ', 68, 144);
   if (!full()) return;
   if (isWhale()) drawWhale(ctx, S, order, imgs, ink, sub, line);
   else drawGrid(ctx, S, order, imgs, ink);
@@ -72,7 +75,8 @@ function drawWhale(ctx, S, order, imgs, ink, sub, line) {
   ctx.fillStyle = ink; ctx.font = '600 26px "SF Mono", Menlo, monospace'; ctx.fillText('+' + (n - STRIP), rx + av / 2, y + av / 2 + 9);
   ctx.textAlign = 'left';
 }
-export function renderGarden() {
+export function renderGarden(potText = null) {
+  cardPot = potText;
   const order = displayOrder(), drawn = () => window.dispatchEvent(new Event('sprinklerx:card'));   // share code re-snapshots the PNG
   drawGarden(order, null); drawn();                                           // instant identicons
   // upgrade to real avatars — only the ones the card actually shows

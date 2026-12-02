@@ -1,6 +1,6 @@
 import { $ } from './dom.js';
 import { avatarSVG } from './avatar.js';
-import { creators, makeCreator, atCap, MAX, clearCreators } from './state.js';
+import { creators, makeCreator, atCap, MAX, clearCreators, looksLikeEvm, evmRefusal } from './state.js';
 import { ipfsURL, searchSources, enrichCreator, ttcrowdSearch, ttcrowdBrowse, ttcrowdResolve, ttcrowdStewards, warmSearch } from './api.js';
 import { renderAll } from './grid.js';
 import { escapeHTML } from './escape.js';
@@ -32,7 +32,9 @@ function errNote(t) { const e = $('addErr'); e.textContent = t; e.classList.remo
 // m.name/m.logo/m.meta/m.address are live values from objkt/hack.tez/Teztree,
 // each a public directory anyone can put arbitrary text into. See
 // SECURITY_AUDIT.md finding #1.
-function rowManual(q, c) { return `<div class="ritem" data-manual="${escapeHTML(q)}"><img class="av" src="${avatarSVG(q)}" alt=""><div class="info"><div class="rn">add ${escapeHTML(c.name)}</div><div class="rs">${c._isAddr ? 'tezos address' : '.tez name'}</div></div></div>`; }
+function rowManual(q, c) { return `<div class="ritem" data-manual="${escapeHTML(q)}"><img class="av" src="${avatarSVG(q)}" alt=""><div class="info"><div class="rn">add ${escapeHTML(c.name)}</div><div class="rs">${c.kind === 'evm' ? '0x address' + (c.checksummed === false ? ' · no checksum' : '') : c._isAddr ? 'tezos address' : '.tez name'}</div></div></div>`; }
+// a 0x that was refused: say why, because "not valid" would hide a typo the chain would have paid anyway
+function rowEvmRefused(why) { return `<div class="ritem" style="cursor:default"><div class="info"><div class="rn" style="color:var(--dim)">not a usable 0x address</div><div class="rs">${escapeHTML(why)}</div></div></div>`; }
 function rowDup(q, c) { return `<div class="ritem" style="cursor:default"><img class="av" src="${avatarSVG(q)}" alt=""><div class="info"><div class="rn">${escapeHTML(c.name)}</div><div class="rs" style="color:var(--dim)">already in your garden</div></div></div>`; }
 function rowFound(m) { const short = m.address.slice(0, 8) + '…' + m.address.slice(-4); const sub = [short, m.src, m.meta].filter(Boolean).join(' · '); return `<div class="ritem" data-addr="${escapeHTML(m.address)}" data-name="${escapeHTML(m.name || '')}" data-logo="${escapeHTML(m.logo || '')}"><img class="av" src="${escapeHTML(m.logo ? ipfsURL(m.logo) : avatarSVG(m.address))}" alt=""><div class="info"><div class="rn">${escapeHTML(m.name)}</div><div class="rs">${escapeHTML(sub)}</div></div></div>`; }
 function rowNote(t) { return `<div class="ritem" style="cursor:default"><div class="info"><div class="rn" style="color:var(--dim)">${escapeHTML(t)}</div></div></div>`; }
@@ -176,7 +178,8 @@ function renderResults(q) {
   if (!q) { renderBrowse(); return; }
   nav = { activeId: null, userMoved: false };   // query changed — reset navigation
   const c = makeCreator(q);
-  const head = c ? (creators.some(x => x.id === c.id) ? rowDup(q, c) : rowManual(q, c)) : '';
+  const refused = !c && looksLikeEvm(q) ? evmRefusal(q) : '';
+  const head = c ? (creators.some(x => x.id === c.id) ? rowDup(q, c) : rowManual(q, c)) : (refused ? rowEvmRefused(refused) : '');
   // a single character blasts every source with a near-match-all query for little
   // value — wait for a second character before hitting the network
   if (q.length < 2 && !c) { cur = null; box.innerHTML = rowNote('keep typing…'); box.classList.add('show'); wireResults(box); return; }
@@ -275,7 +278,7 @@ async function fillCampaigns() {
   else if (atCap()) bits.push("garden's full");
   errNote(bits.join(' · '));
 }
-function addCreator(v) { errNote(''); if (atCap()) { errShow("that's 100 — garden's full"); return; } const c = makeCreator(v); if (!c) { errShow("not a tz address or a .tez name"); return; } if (creators.some(x => x.id === c.id)) { errShow('already in your garden'); return; } creators.push(c); renderAll(); enrichCreator(c); }
+function addCreator(v) { errNote(''); if (atCap()) { errShow("that's 100 — garden's full"); return; } const c = makeCreator(v); if (!c) { errShow(looksLikeEvm(v) ? 'that 0x address was refused: ' + evmRefusal(v) : "not a tz address, a 0x address or a .tez name"); return; } if (creators.some(x => x.id === c.id)) { errShow('already in your garden'); return; } creators.push(c); renderAll(); enrichCreator(c); }
 /* a bare TTCrowd slug — no dots or spaces (those are .tez names or junk) */
 function isSlug(t) { return /^[a-z0-9][a-z0-9-]{1,60}$/i.test(t); }
 /* paste a whole list at once — newline / comma / space / semicolon separated. Also the
@@ -287,9 +290,11 @@ export async function addMany(text) {
   const tokens = text.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
   const list = await ttcrowdBrowse().catch(() => []);
   let added = 0, dup = 0, bad = 0, over = 0, closed = 0;
+  const refusedEvm = [];   // 0x tokens refused, with why: a typo here would otherwise be silently dropped
   for (const tok of tokens) {
     if (atCap()) { over++; continue; }
     const c = makeCreator(tok);
+    if (!c && looksLikeEvm(tok)) { refusedEvm.push(`${tok.slice(0, 8)}… (${evmRefusal(tok)})`); continue; }
     if (c) {                                                  // wallet or .tez name
       if (creators.some(x => x.id === c.id)) { dup++; continue; }
       creators.push(c); enrichCreator(c); added++; continue;
@@ -309,7 +314,9 @@ export async function addMany(text) {
   if (closed) bits.push(`${closed} not taking donations`);
   if (bad) bits.push(`${bad} not valid`);
   if (over) bits.push(`${over} over the max of ${MAX}`);
-  errNote(bits.join(' · '));
+  if (refusedEvm.length) bits.push(`${refusedEvm.length} 0x refused: ${refusedEvm.join('; ')}`);
+  // a refused 0x is a typo the chain would have paid, so it is shown as an error, not a quiet count
+  (refusedEvm.length ? errShow : errNote)(bits.join(' · '));
   clearSearch();
 }
 

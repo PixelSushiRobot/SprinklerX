@@ -54,6 +54,34 @@ export function splitAmounts(pot, weights) {
   return out;
 }
 
+/* 1500000n -> "1.5", 90000000n -> "90", 1n -> "0.000001". Exact: no float, trailing zeros trimmed. */
+export function formatMutez(m) {
+  const v = BigInt(m), neg = v < 0n, a = neg ? -v : v;
+  const whole = a / MUTEZ_PER_TEZ, frac = (a % MUTEZ_PER_TEZ).toString().padStart(6, '0').replace(/0+$/, '');
+  return (neg ? '-' : '') + whole.toString() + (frac ? '.' + frac : '');
+}
+
+/* A stable fingerprint of what a plan pays. The confirm dialog keeps the plan it showed, and
+   just before signing the garden is rebuilt into a fresh plan: if the two keys differ, something
+   changed the garden under the dialog and nothing is signed. */
+export const planKey = plan => JSON.stringify([plan.potMutez.toString(), plan.recipients.map(r => [r.kind, r.addr, r.mutez.toString()])]);
+
+/* A rough fee reserve for the Tezos X route, from the Previewnet estimates in
+   docs/TEZOSX_SPIKES.md (a 100-recipient operation: about 29k mutez of fee plus up to 25.7k of
+   storage burn for brand-new tz accounts; a 0x recipient needs no storage). It is deliberately a
+   little high. The wallet shows the exact fee when it signs; this only stops a send that would
+   obviously fail for lack of funds, which wallets report as an unhelpful "parameters invalid". */
+export const feeReserveMutez = (nTz, nEvm) => BigInt(3000 + 600 * nTz + 300 * nEvm);
+
+/* balance: BigInt mutez or null (unknown). Returns { ok, balance, need, reserve, short }. */
+export function checkBalance(balance, plan) {
+  const nEvm = plan.recipients.filter(r => r.kind === 'evm').length;
+  const reserve = feeReserveMutez(plan.recipients.length - nEvm, nEvm);
+  const need = plan.potMutez + reserve;
+  if (balance === null || balance === undefined) return { ok: false, unknown: true, need, reserve };
+  return { ok: balance >= need, balance, need, reserve, short: balance >= need ? 0n : need - balance };
+}
+
 const deepFreeze = o => { Object.values(o).forEach(v => { if (v && typeof v === 'object') deepFreeze(v); }); return Object.freeze(o); };
 
 /* creators: the garden, in order. percents: computeSplit()'s output for it. potText: the

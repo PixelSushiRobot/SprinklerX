@@ -51,31 +51,44 @@ Tezos wallet, `tz` recipients, one batched transfer on Tezos L1 (or Shadownet).
     Temple needs `{ type: 'custom', name: 'tezosx-previewnet' }`. Kukai web works with either,
     but only if the SDK's Kukai link is rewritten to `previewnet.tezosx.kukai.app`.
 
-- Client modules for the Tezos X route, in `js/`, **written and tested but not used by the
-  app yet** (nothing imports them except each other and the tests):
-  - `plan.js`: the frozen payout plan, with exact BigInt mutez and cumulative-flooring rounding.
-  - `micheline.js`: builds the `%split` operation for the wallet, and checks it against the
-    plan before signing.
-  - `route.js`: all-`tz` gardens go to the existing L1 route, anything with a `0x` goes to
-    SprinklerTz, and a `KT1` mixed with `0x` is refused with a reason.
-  - `evm-address.js` and `keccak.js`: EIP-55 checksum validation, and the rules the chain does
-    not enforce (a wrong checksum, a missing `0x` and the zero address are all refused).
-  - `state.js` has a `kind` on each creator and a `makeEvmCreator()` that nothing calls yet.
-- `test/` has 43 unit tests (`npm test` in that folder) that check these modules against
-  reference libraries, and `node test/mutate.mjs` breaks the code 20 ways on purpose to confirm
-  the tests catch it. `npm run shape` in `contracts/` asks the node whether an operation built by
-  the app's own modules is accepted by the deployed contract (5 of 5 passed).
+- **A Tezos wallet can pay a garden that includes `0x` addresses, on Tezos X Previewnet, in the
+  app.** Paste a `0x` address like any other recipient. A garden with no `0x` is paid exactly as
+  before (one batch of plain transfers on Tezos L1). A garden with a `0x` is paid by one call to
+  SprinklerTz on Tezos X, and the confirm dialog says "Paying on: Tezos X (test network)".
+  - It checks the wallet's balance on Tezos X first, and links to the faucet if it is short.
+  - It signs one operation built from the plan the dialog showed, and refuses to sign if the
+    garden changed after the dialog opened or the operation does not match the plan.
+  - It only shows success once the network reports the operation applied. A failed one is
+    reported as failed. If confirmation times out, it says so and offers no second send, so
+    nobody is paid twice.
+  - Wallet network is `{ type: 'custom', name: 'tezosx-previewnet' }`. A wallet account on any
+    other network is refused for this route. A small, temporary rewrite in `js/kukai-link.js`
+    sends Kukai web to its Previewnet build until the SDK does (remove it then).
+- `js/` modules behind that: `plan.js` (exact BigInt mutez, cumulative-flooring rounding),
+  `micheline.js` (builds and re-checks the operation), `route.js` and `tezosx.js` (route and
+  send flow), `chain.js` (balance and operation status), `evm-address.js` and `keccak.js` (EIP-55,
+  and the rules the chain does not enforce), `token.js` (the saved and shared form of a recipient).
+- `test/` has 89 unit tests (`npm test` in that folder), and `node test/mutate.mjs` breaks the code
+  37 ways on purpose to confirm the tests catch it (all 37 caught). `npm run shape` in
+  `contracts/` asks the node whether the app's own operation is accepted by the deployed contract.
+- The page was also driven in a headless browser with a **stub in place of the wallet** (50
+  checks, all passing when last run). That covers the dialog, the refusals and the exact operation
+  handed to the wallet. It does not show that a real wallet signs it from this page; that is step
+  7. Those scripts live in a scratch folder outside the repo for now, so they are not reproducible
+  from a clone.
 
 **Not done**
+- **No real wallet has used the app's new route yet.** Temple and Kukai web signed the earlier test
+  contracts from a throwaway page, not from this app. Step 7 does that.
 - The amounts are computed by the client, so the contract proves the shares add up to the pot
   but not that the split is fair. The split math is tested for exactness, not for fairness.
-- Solidity splitter (for EVM to EVM).
+- The all-`tz` L1 route still uses its old rounding (`payoutMutez` in `overlay.js`), not the new one.
+- Solidity splitter (for EVM to EVM), and any EVM wallet route.
 - Formal verification of the contracts. Nothing is verified yet.
-- Everything in the UI: pasting a `0x` address, the "Paying on" line, the confirm and success
-  screens for the Tezos X route, the balance check, and a `previewnet` profile in `config.js`.
-  The wallet changes also wait for that step (the `custom` network, the Kukai link rewrite).
 - Wallet tests: Kukai mobile and Umami.
 - Anything on Etherlink mainnet.
+- The share text and card still say "creators" and "WATERED WITH ... XTZ", with nothing marking a
+  Tezos X test-network send.
 
 **Known limits**
 - EVM wallet to `tz` recipients stopped working at 85 brand-new recipients (gas estimation
@@ -99,12 +112,16 @@ test/              unit tests for the js/ modules above (dev tooling only, like 
 docs/
   TEZOSX_SPIKES.md measured Tezos X Previewnet results and open questions
 js/
-  plan.js          payout plan: exact mutez shares, frozen (not used by the app yet)
-  micheline.js     builds and checks the SprinklerTz operation (not used by the app yet)
-  route.js         L1 vs Tezos X, with the reason when blocked (not used by the app yet)
+  plan.js          payout plan: exact mutez shares, frozen; balance check; fee reserve
+  micheline.js     builds and re-checks the SprinklerTz operation
+  route.js         L1 vs Tezos X, with the reason when blocked
+  tezosx.js        the Tezos X send flow, with no DOM: plan, check, send, report
+  chain.js         Tezos X balance and operation-status reads
+  token.js         the saved / shared form of a recipient (used by grid.js, lists.js, draft.js)
+  kukai-link.js    TEMPORARY: sends Kukai web to its Previewnet build (remove with SDK 5.0.6+)
   evm-address.js   0x validation: EIP-55 checksum, zero address, missing 0x
   keccak.js        small Keccak-256, only for the EIP-55 checksum
-  config.js        network config (Shadownet / Mainnet), active payout network
+  config.js        network config (Shadownet / Mainnet / Tezos X Previewnet), active payout network
   theme-init.js    applies the saved theme before first paint (classic script in <head>)
   theme.js         the light / dark / system toggle
   dom.js           tiny $(id) helper

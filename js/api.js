@@ -57,6 +57,13 @@ export async function enrichCreator(c) {
 async function enrichOne(c) {
   // removed while it waited for a slot — nothing to resolve
   if (!creators.includes(c)) return;
+  // A 0x recipient is already validated (EIP-55) and has no profile here: objkt, TzKT, hack.tez
+  // and Teztree are all keyed on Tezos addresses. Duplicates are still caught, by address.
+  if (c.kind === 'evm') {
+    if (creators.some(x => x !== c && x.addr && x.addr.toLowerCase() === c.addr.toLowerCase())) { c._err = 'duplicate'; }
+    c._loading = false;
+    return;
+  }
   try {
     if (!c.addr) {
       const d = await fetchJSON(`${TZKT}/v1/domains?name=${encodeURIComponent(c._input.toLowerCase())}`);

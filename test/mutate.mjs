@@ -29,7 +29,27 @@ const MUTANTS = [
   ['js/evm-address.js', 'parseInt(hash[i], 16) >= 8', 'parseInt(hash[i], 16) > 8', 'EIP-55 threshold off by one'],
   ['js/keccak.js', 'padded[data.length] ^= 0x01;', 'padded[data.length] ^= 0x06;', 'SHA3 padding instead of Keccak'],
   ['js/keccak.js', 'a[0] ^= RC[round];', '', 'drop the iota step'],
+  // step 6: what gets signed, and what the user is told
+  ['js/tezosx.js', 'if (planKey(plan) !== shownKey) return', 'if (false) return', 'sign even if the garden changed under the dialog'],
+  ['js/tezosx.js', 'if (!check.ok) return', 'if (false) return', 'send without enough balance'],
+  ['js/tezosx.js', "if (!net || !net.enabled ||", 'if (false ||', 'skip the contract-address check'],
+  ['js/tezosx.js', "return isCancel(e) ? { status: 'cancelled' } : { status: 'error', error: e, plan };", "return { status: 'cancelled' };", 'report every wallet error as a cancel'],
+  ['js/tezosx.js', "if (!hash) return { status: 'error'", 'if (false) return { status: \'error\'', 'accept an empty operation hash'],
+  ['js/tezosx.js', 'assertOperationMatchesPlan(op, plan, net.contract);', '', 'skip the operation-matches-plan check'],
+  ['js/plan.js', 'balance >= need, balance', 'balance > need, balance', 'balance check off by one'],
+  ['js/plan.js', 'if (balance === null || balance === undefined) return { ok: false', 'if (balance === null || balance === undefined) return { ok: true', 'treat an unreadable balance as enough'],
+  ['js/chain.js', "if (/^\\d+$/.test(String(v))) return BigInt(v);", 'return BigInt(v);', 'accept a non-numeric balance'],
+  ['js/chain.js', "if (items.every(o => o && o.status === 'applied')) return", 'if (items.some(o => o && o.status === \'applied\')) return', 'call a group applied if any part applied'],
+  ['js/chain.js', "if (now() - t0 >= timeoutMs) return { state: 'timeout' };", "if (now() - t0 >= timeoutMs) return { state: 'failed' };", 'report a timeout as a failure'],
+  ['js/kukai-link.js', "!(next === '' ||", '!(false ||', 'rewrite look-alike Kukai hosts'],
+  ['js/config.js', "[n.type, n.name].some(", "[n.type].some(", 'ignore the custom network name'],
+  ['js/config.js', "net.ids.includes(x.toLowerCase())", "true", 'accept an account on any network'],
+  ['js/state.js', '/^0x[0-9a-f]{8,}$/i', '/^0x/i', 'treat every 0x-word as an address attempt'],
+  ['js/token.js', "if (c._input && /\\.tez$/i.test(c._input)) return c._input;", '', 'share a .tez name as its address'],
+  ['js/token.js', 'if (c._slug) return c._slug;', '', 'share a campaign as its address'],
 ];
+// Not here, on purpose: removing `if (c.kind === 'evm') return c.addr;` from token.js was an
+// EQUIVALENT mutant (a 0x creator reaches `return c.addr` anyway), so the line was deleted instead.
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-mut-'));
 const copy = () => {
@@ -42,6 +62,9 @@ for (const f of fs.readdirSync(path.join(ROOT, 'test'))) {
 }
 fs.symlinkSync(path.join(ROOT, 'test', 'node_modules'), path.join(tmp, 'test', 'node_modules'));
 fs.copyFileSync(path.join(ROOT, 'test', 'package.json'), path.join(tmp, 'test', 'package.json'));
+// test/config.test.mjs compares config.js with the deployed address in contracts/deployments.json
+fs.mkdirSync(path.join(tmp, 'contracts'));
+fs.copyFileSync(path.join(ROOT, 'contracts', 'deployments.json'), path.join(tmp, 'contracts', 'deployments.json'));
 
 const run = () => {
   try { execSync('node --test', { cwd: path.join(tmp, 'test'), stdio: 'pipe', timeout: 120000 }); return true; }

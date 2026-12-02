@@ -2,6 +2,7 @@ import { $ } from './dom.js';
 import { avatarSVG } from './avatar.js';
 import { escapeHTML } from './escape.js';
 import { creators, method, yoloLevel, METHODS, setMethod, setYoloLevel, rollYolo, full, computeSplit, displayOrder, gardenCols, isWhale, MAX, clearCreators } from './state.js';
+import { shareToken } from './token.js';   // used below by shareURL(); also re-exported at the bottom of this section
 
 const DICE = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>';
 function renderMethods() {
@@ -94,11 +95,7 @@ $('amount').addEventListener('input', renderGrid);
    (campaign slug > .tez name > wallet), in the arranged order, so the link round-trips
    through the same prefill parser main.js already uses. */
 const SHARE_LABEL = 'copy link';
-export function shareToken(c) {
-  if (c._slug) return c._slug;
-  if (c._input && /\.tez$/i.test(c._input)) return c._input;
-  return c.addr;
-}
+export { shareToken } from './token.js';   // moved to token.js so it can be tested without the DOM
 // commas stay literal (valid in a query, and the paste path splits on them) so the link
 // stays short enough to fit in a social post
 export function shareURL() {

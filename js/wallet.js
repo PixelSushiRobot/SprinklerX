@@ -14,7 +14,8 @@
    isolation the previous window.tez/window.tezError bridge gave, without
    putting the payout primitive on `window` where any other script on the
    page could call it. See SECURITY_AUDIT.md finding #2. */
-import { NETS, getPayNetKey } from './config.js';
+import { NETS, getPayNetKey, accountOnNet } from './config.js';
+import { setKukaiLink } from './kukai-link.js';
 
 // 5.0.5 fixes the pairing/session advisory (rogue peer injection, unauthenticated
 // ChangeAccountRequest/Disconnect) that affects <= 5.0.4. See SECURITY_AUDIT.md #3.
@@ -44,34 +45,61 @@ function build(key) {
   const n = NETS[key];
   const c = new DAppClientCtor({ name: 'Sprinkler X', network: { type: n.network, name: n.networkName, rpcUrl: n.rpc } });
   // octez.connect warns if ACTIVE_ACCOUNT_SET isn't subscribed; bridge it to the app.
+  // On Tezos X an account the wallet reports on another network is not a usable account: it is
+  // announced as "no account", so the dialog never shows it as connected. (L1 is unchanged.)
   c.subscribeToEvent('ACTIVE_ACCOUNT_SET', (account) => {
-    window.dispatchEvent(new CustomEvent('tez-account', { detail: (account && account.address) || null }));
+    const usable = account && (!n.tezosx || accountOnNet(account, n));
+    window.dispatchEvent(new CustomEvent('tez-account', { detail: (usable && account.address) || null }));
   });
   return c;
 }
-async function ensure() {
+// `key` defaults to the chosen payout network (the existing L1 flow). A garden with a 0x recipient
+// passes the Tezos X key instead: switching between the two rebuilds the client and drops the
+// session, so the wallet has to be connected again on the other network.
+async function ensure(key = getPayNetKey()) {
   await readyPromise;
   if (loadError) throw new Error(loadError);
-  const key = getPayNetKey();
   if (client && clientNet === key) return client;
   if (client) { try { await client.clearActiveAccount(); } catch (e) { } }  // drop the old network's session
   client = build(key); clientNet = key;
+  setKukaiLink(NETS[key].kukaiLink || null);   // temporary Kukai workaround, Tezos X only (js/kukai-link.js)
   return client;
 }
 
+/* Tezos X only: refuse an account that the wallet reports on a different network. Wallets differ
+   (Temple reports the custom name, Kukai the typed one), so accountOnNet() accepts either. L1 is
+   left exactly as it was. */
+async function activeOn(c, key) {
+  const acc = await c.getActiveAccount();
+  if (acc && NETS[key].tezosx && !accountOnNet(acc, NETS[key])) {
+    const e = new Error('the wallet is connected to a different network'); e.code = 'WRONG_NETWORK'; throw e;
+  }
+  return acc;
+}
+
 // returns the connected address, prompting the wallet if needed
-export async function connect() {
-  const c = await ensure();
+export async function connect(key = getPayNetKey()) {
+  const c = await ensure(key);
   const active = await c.getActiveAccount();
   if (!active) await c.requestPermissions();   // network is set on the client
-  const acc = await c.getActiveAccount();
+  const acc = await activeOn(c, key);
   return acc ? acc.address : null;
 }
-// returns the already-connected address, or null
-export async function getActive() {
-  const c = await ensure();
-  const a = await c.getActiveAccount();
-  return a ? a.address : null;
+// returns the already-connected address, or null (also null for an account on the wrong Tezos X network)
+export async function getActive(key = getPayNetKey()) {
+  const c = await ensure(key);
+  try { const a = await activeOn(c, key); return a ? a.address : null; }
+  catch (e) { if (e && e.code === 'WRONG_NETWORK') return null; throw e; }
+}
+
+/* One prepared operation (js/micheline.js builds it from the plan), signed by the wallet. The
+   account's network is checked again right before asking, so a session that switched networks in
+   the wallet cannot sign this for the wrong chain. Returns the operation hash. */
+export async function sendOperation(op, key) {
+  const c = await ensure(key);
+  await activeOn(c, key);
+  const res = await c.requestOperation({ operationDetails: [op] });
+  return res.transactionHash || res.opHash || (res.transactionHashes && res.transactionHashes[0]) || '';
 }
 export async function disconnect() { if (client) await client.clearActiveAccount(); }
 // rebuild for a new payout network, clearing any prior session

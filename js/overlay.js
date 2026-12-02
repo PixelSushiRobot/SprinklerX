@@ -1,7 +1,11 @@
 import { $ } from './dom.js';
 import { avatarSVG } from './avatar.js';
-import { NETS, payNet, getPayNetKey, setPayNetKey } from './config.js';
+import { NETS, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY } from './config.js';
 import { creators, full, computeSplit, setLastHash, countWord } from './state.js';
+import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
+import { routeFor, confirmRows, warnings as xWarnings, destinationNote, fundingMessage, execute as executeX } from './tezosx.js';
+import { routeLabel } from './route.js';
+import { getBalanceMutez, waitForOperation } from './chain.js';
 import { renderGarden } from './garden.js';
 import { escapeHTML } from './escape.js';
 import { wireSave } from './lists.js';
@@ -42,7 +46,64 @@ const shortAddr = a => a ? a.slice(0, 6) + '…' + a.slice(-4) : '';
 function recipientsReady() { return full() && creators.every(c => c.addr && !c._loading && !c._err); }
 export function syncConfirmReady() { if ($('overlay').classList.contains('show')) renderWalletState(); }
 
+/* ── Tezos X route ──────────────────────────────────────────────────────────────────────────
+   A garden with a 0x recipient is not paid by the L1 batch below: it goes to SprinklerTz on Tezos
+   X in one transaction (js/route.js decides, js/tezosx.js does the work). Everything under
+   `xState` belongs to that route; the L1 code paths further down are untouched. */
+let xState = null;   // { plan, key, balance } while the dialog is open on the Tezos X route, else null
+const onX = () => !!xState;
+function setXLines({ note = '', funds = null } = {}) {
+  const n = $('xNote'); n.textContent = note; n.style.display = note ? '' : 'none';
+  const f = $('xFunds');
+  if (!funds) { f.style.display = 'none'; return; }
+  f.style.display = '';
+  $('xFundsText').textContent = funds.text;
+  const a = $('xFundsLink'); a.style.display = funds.href ? '' : 'none';
+  if (funds.href) { a.href = funds.href; a.textContent = funds.linkText; }
+  $('xFundsRetry').style.display = funds.retry ? '' : 'none';
+}
+async function loadXBalance() {
+  if (!xState || !walletAddr) return;
+  const net = tezosxNet(), key = xState.key;
+  const bal = await getBalanceMutez(net.rpc, walletAddr);
+  if (!xState || xState.key !== key) return;      // the dialog moved on while this was loading
+  xState.balance = bal;
+  renderWalletState();
+}
+$('xFundsRetry').onclick = () => { setXLines({ note: $('xNote').textContent, funds: { text: 'Checking your balance on Tezos X…' } }); loadXBalance(); };
+
+function renderXWalletState() {
+  const net = tezosxNet(), plan = xState.plan, note = $('confirmNote');
+  $('payingVal').textContent = net.label;
+  const ready = recipientsReady();
+  if (!walletAddr) {
+    $('walletK').textContent = 'Wallet';
+    $('walletVal').innerHTML = '<button class="btn ghost wc-btn" id="connectBtn">connect wallet</button>';
+    $('connectBtn').onclick = doConnect;
+    $('confirmBtn').disabled = true;
+    note.textContent = 'Connect a Tezos wallet that supports Tezos X to send this.';
+    setXLines({ note: destinationNote(plan) });
+    return;
+  }
+  $('walletK').textContent = 'From';
+  $('walletVal').textContent = shortAddr(walletAddr);
+  if (xState.balance === undefined) {
+    setXLines({ note: destinationNote(plan), funds: { text: 'Checking your balance on Tezos X…' } });
+    $('confirmBtn').disabled = true;
+    note.textContent = 'One moment.';
+    return;
+  }
+  const check = checkBalance(xState.balance, plan);
+  setXLines({ note: destinationNote(plan), funds: fundingMessage(check, net) });
+  $('confirmBtn').disabled = !ready || !check.ok;
+  note.textContent = !ready ? (creators.some(c => c._err) ? 'Remove the flagged recipient to continue.' : 'Resolving addresses — one moment.')
+    : check.ok ? 'Test network only. Your wallet has the final say.' : 'Add test XTZ to continue.';
+}
+
 function renderWalletState() {
+  if (onX()) return renderXWalletState();
+  $('payingVal').textContent = routeLabel('l1');
+  setXLines();
   const ready = recipientsReady(), note = $('confirmNote');
   // KT1 = smart contract; a mainnet contract isn't originated on a testnet, so a
   // test payout to it fails simulation before signing. Catch it here with a clear msg.
@@ -69,22 +130,77 @@ async function doConnect() {
   const btn = $('connectBtn'); if (btn) { btn.disabled = true; btn.textContent = 'connecting…'; }
   try {
     if (!(await wallet.walletReady())) throw new Error(wallet.walletLoadError() || 'wallet library did not load');
-    walletAddr = await wallet.connect();
+    walletAddr = await wallet.connect(onX() ? TEZOSX_KEY : undefined);
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = 'connect wallet'; }
     const m = (e && e.message) || '';
     console.error('[sprinkler x] connect failed:', e);
-    if (/load|unavailable|library/i.test(m)) $('sprinkleErr').textContent = "wallet library didn't load — hard-refresh and try again";
+    if (e && e.code === 'WRONG_NETWORK') $('sprinkleErr').textContent = 'That wallet account is on a different network. Switch it to Tezos X Previewnet in the wallet, or use another account.';
+    else if (/load|unavailable|library/i.test(m)) $('sprinkleErr').textContent = "wallet library didn't load — hard-refresh and try again";
     else if (e && (e.errorType === 'ABORTED_ERROR' || /abort|cancel|closed the modal/i.test(m))) $('sprinkleErr').textContent = 'connection cancelled — try again';
     else $('sprinkleErr').textContent = 'wallet error: ' + (m || 'unknown — see console');
     return;
   }
   $('sprinkleErr').textContent = '';
+  if (onX()) { xState.balance = undefined; renderWalletState(); loadXBalance(); return; }
   renderWalletState();
+}
+
+/* Open the confirm dialog for a garden with a 0x recipient. The plan is built here, once, and the
+   table, the balance check and the signed operation all come from it (js/tezosx.js). */
+async function openXOverlay(route) {
+  const net = tezosxNet();
+  const built = buildPlan(creators, computeSplit(), $('amount').value);
+  $('sprinkleErr').textContent = '';
+  xState = null;
+  $('confirmWarn').style.display = 'none';
+  setXLines();
+  $('payingVal').textContent = net.label;
+  if (built.error) {
+    // keep the dialog readable: show the reason, and nothing to click that would send
+    $('confirmTable').innerHTML = '';
+    $('rcptAmt').textContent = '—'; $('rcptAcross').textContent = creators.length + ' recipients';
+    $('confirmBtn').textContent = 'sprinkle'; $('confirmBtn').disabled = true;
+    $('walletK').textContent = 'Wallet'; $('walletVal').textContent = '';
+    $('confirmNote').textContent = built.error.message;
+    $('confirmPane').style.display = ''; $('successPane').style.display = 'none';
+    $('overlay').classList.add('show');
+    return;
+  }
+  const plan = built.plan;
+  xState = { plan, key: planKey(plan), balance: undefined };
+  $('rcptAmt').textContent = formatMutez(plan.potMutez) + ' XTZ';
+  $('rcptAcross').textContent = plan.recipients.length + (plan.recipients.length === 1 ? ' recipient' : ' recipients') + ' · one transaction';
+  $('confirmBtn').textContent = 'sprinkle ' + formatMutez(plan.potMutez) + ' XTZ';
+  const rows = confirmRows(plan), maxM = plan.recipients.reduce((m, r) => (r.mutez > m ? r.mutez : m), 1n);
+  $('confirmTable').innerHTML = rows.map((r, i) => {
+    const c = creators.find(x => x.id === r.id);
+    const addrLine = (r.name && r.name !== r.short) ? `<span class="rcpt-addr">${escapeHTML(r.short)}</span>` : '';
+    const tag = r.kind === 'evm' ? ' <span class="rcpt-addr">0x</span>' : '';
+    const pct = Number((plan.recipients[i].mutez * 1000n) / maxM) / 10;
+    return `<tr><td><img class="av" src="${escapeHTML((c && c.avatar) || avatarSVG(r.id))}" alt=""><div class="rcpt-who"><span class="rcpt-name">${escapeHTML(r.name)}${tag}</span>${addrLine}</div></td><td class="bar-cell"><div class="rbar"><i style="width:${pct.toFixed(1)}%"></i></div></td><td>${escapeHTML(r.amount)} XTZ</td></tr>`;
+  }).join('');
+  [...$('confirmTable').querySelectorAll('img.av')].forEach((img, k) => { const id = rows[k].id; img.onerror = () => { img.onerror = null; img.src = avatarSVG(id); }; });
+  $('confirmTable').parentElement.scrollTop = 0;
+  const w = xWarnings(plan, creators), ww = $('confirmWarn');
+  ww.textContent = w.join(' '); ww.style.display = w.length ? '' : 'none';
+  $('confirmPane').style.display = ''; $('successPane').style.display = 'none';
+  $('overlay').classList.add('show');
+  renderWalletState();
+  // an already-connected account is only reused if the wallet reports it on Tezos X
+  try { if (await wallet.walletReady()) { walletAddr = await wallet.getActive(TEZOSX_KEY); } } catch (e) { walletAddr = null; }
+  if (!xState || xState.key !== planKey(plan)) return;
+  renderWalletState();
+  if (walletAddr) loadXBalance();
+  setTimeout(() => { const f = focusables(); const pref = f.find(el => el.id === 'connectBtn') || f.find(el => el.id === 'confirmBtn' && !el.disabled) || f[0]; if (pref) pref.focus(); }, 0);
 }
 
 function openOverlay() {
   if (!full()) return;
+  const route = routeFor(creators, tezosxNet());
+  if (route.route === null) { blockedByRoute(route.blocked); return; }
+  if (route.route === 'tezosx') { openXOverlay(route); return; }
+  xState = null;
   const pot = Math.max(0, +$('amount').value || 0), split = computeSplit();
   $('sprinkleErr').textContent = '';
   renderWalletState();
@@ -129,7 +245,91 @@ function payoutMutez(pot, split) {
   return raw;
 }
 
+/* A garden the route refuses (a KT1 mixed with 0x, Tezos X not enabled...): say why in the dialog
+   and offer nothing to send. */
+function blockedByRoute(reason) {
+  xState = null; setXLines();
+  $('payingVal').textContent = '—';
+  $('confirmTable').innerHTML = ''; $('confirmWarn').style.display = 'none';
+  $('rcptAmt').textContent = '—'; $('rcptAcross').textContent = creators.length + ' recipients';
+  $('confirmBtn').textContent = 'sprinkle'; $('confirmBtn').disabled = true;
+  $('walletK').textContent = 'Wallet'; $('walletVal').textContent = '';
+  $('confirmNote').textContent = reason; $('sprinkleErr').textContent = '';
+  $('confirmPane').style.display = ''; $('successPane').style.display = 'none';
+  $('overlay').classList.add('show');
+}
+
+/* the Tezos X send. js/tezosx.js re-plans the garden and refuses if it is not what the dialog showed. */
+let xSending = false;
+async function doSprinkleX() {
+  if (!xState || !walletAddr || xSending) return;
+  xSending = true;
+  const net = tezosxNet(), btn = $('confirmBtn'), label = btn.textContent, err = $('sprinkleErr');
+  btn.disabled = true; btn.textContent = 'confirm in your wallet…'; err.textContent = '';
+  const restore = () => { btn.textContent = label; renderWalletState(); };
+  let r;
+  try {
+    r = await executeX({
+      creators, percents: computeSplit(), potText: $('amount').value, shownKey: xState.key, net, address: walletAddr,
+      deps: {
+        getBalance: getBalanceMutez,
+        sendOperation: op => wallet.sendOperation(op, TEZOSX_KEY),
+        waitForOperation: (api, hash) => { btn.textContent = 'waiting for the network…'; return waitForOperation(api, hash); },
+      },
+    });
+  } catch (e) {
+    // an operation that does not match its plan, or a bug: nothing was sent
+    console.error('[sprinkler x] tezos x send blocked:', e);
+    xSending = false; restore();
+    err.textContent = 'Something went wrong preparing this, so nothing was sent. Close this and try again.';
+    return;
+  }
+  xSending = false;
+  if (r.status === 'refused') { restore(); err.textContent = r.reason; return; }
+  if (r.status === 'changed') { restore(); err.textContent = 'Your garden changed while this was open, so nothing was sent. Close this and press sprinkle again.'; $('confirmBtn').disabled = true; return; }
+  if (r.status === 'funds') { xState.balance = r.check.balance; restore(); err.textContent = ''; return; }
+  if (r.status === 'cancelled') { restore(); err.textContent = 'you cancelled the transaction'; return; }
+  if (r.status === 'error') {
+    console.error('[sprinkler x] tezos x send failed:', r.error);
+    restore();
+    err.textContent = /WRONG_NETWORK/.test(String(r.error && r.error.code)) ? 'That wallet account is on a different network. Switch it to Tezos X Previewnet in the wallet.'
+      : 'The wallet could not send this. Nothing was sent. Check that your account is on Tezos X Previewnet and has test XTZ, then try again.';
+    return;
+  }
+  if (r.status === 'failed') {
+    // the network applied nothing: say so plainly, with the reason it gave
+    btn.textContent = label; btn.disabled = true;
+    err.textContent = `The transaction failed on Tezos X, so no one was paid.${r.outcome.reason ? ' (' + r.outcome.reason + ')' : ''}`;
+    $('txLink').href = net.explorer + '/' + r.hash;
+    return;
+  }
+  if (r.status === 'timeout') {
+    // The wallet signed and sent it, but the network has not confirmed it yet. It may still land, so
+    // there is no second send button: another press could pay everyone twice.
+    btn.textContent = label; btn.disabled = true;
+    err.innerHTML = '';
+    err.append('The transaction was sent but is not confirmed yet. Do not send it again. Check it here: ');
+    const a = document.createElement('a'); a.href = net.explorer + '/' + r.hash; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'view on tzkt ↗';
+    err.append(a);
+    return;
+  }
+  // applied
+  const plan = r.plan, n = plan.recipients.length;
+  setLastHash(r.hash);
+  shareText = shareTextFor(n);
+  $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' recipient' : ' recipients') + ' on Tezos X, a test network.';
+  $('txLink').href = net.explorer + '/' + r.hash;
+  $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
+  saveAfter.reset();
+  setCardHint();
+  renderGarden(formatMutez(plan.potMutez));
+  $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText('x'));
+  $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
+  $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));
+}
+
 async function doSprinkle() {
+  if (onX()) return doSprinkleX();
   if (!recipientsReady() || !walletAddr) return;
   if (payNet().testnet && creators.some(c => c.addr && c.addr.startsWith('KT1'))) { renderWalletState(); return; }
   const pot = Math.max(0, +$('amount').value || 0), split = computeSplit();
@@ -157,7 +357,7 @@ async function doSprinkle() {
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));
 }
-function closeOverlay() { $('overlay').classList.remove('show'); const b = $('sprinkleBtn'); if (b) b.focus(); }
+function closeOverlay() { $('overlay').classList.remove('show'); xState = null; const b = $('sprinkleBtn'); if (b) b.focus(); }
 /* focus trap helpers — only visible, enabled controls inside the dialog count
    (the hidden pane's buttons have no offsetParent, so they're excluded) */
 function focusables() { return [...$('overlay').querySelectorAll('button,a[href],input,[tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null && !el.disabled); }

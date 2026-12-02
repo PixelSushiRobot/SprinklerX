@@ -97,9 +97,9 @@
       <div class="col col-left">
         <section class="panel">
           <h2 class="phead"><span class="step">01</span>Pick your people</h2>
-          <p class="slead">Search a name, paste a Tezos wallet, or drop in a whole list. One person or a hundred. Twelve or fewer make a little garden; past that it becomes a list.</p>
+          <p class="slead">Search a name, paste a Tezos wallet or a 0x address, or drop in a whole list. One person or a hundred. Twelve or fewer make a little garden; past that it becomes a list.</p>
           <div class="searchwrap">
-            <input id="search" placeholder="search a name, paste a wallet, or browse campaigns" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list" aria-label="Search creators or browse campaigns">
+            <input id="search" placeholder="search a name, paste a wallet or 0x address, or browse campaigns" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list" aria-label="Search creators or browse campaigns">
             <div class="results" id="results" role="listbox" aria-label="Results"></div>
           </div>
           <div class="err" id="addErr"></div>
@@ -157,12 +157,15 @@
           <h3>Ready to sprinkle?</h3>
           <div class="rcpt">
             <div class="rcpt-row" id="netRow" style="display:none"><span class="k">Network</span><span class="v"><span class="seg" id="netTog"><button type="button" data-net="shadownet">Shadownet</button><button type="button" data-net="mainnet">Mainnet</button></span></span></div>
+            <div class="rcpt-row" id="payingRow"><span class="k">Paying on</span><span class="v" id="payingVal">Tezos</span></div>
             <div class="rcpt-row" id="walletRow"><span class="k" id="walletK">Wallet</span><span class="v" id="walletVal"></span></div>
             <div class="rcpt-row"><span class="k">Sprinkling</span><span class="v" id="rcptAmt">1000 XTZ</span></div>
             <div class="rcpt-row"><span class="k">Across</span><span class="v" id="rcptAcross">9 creators · one transaction</span></div>
           </div>
           <div class="ov-scroll"><table class="ov-table" id="confirmTable"></table></div>
           <p class="note" id="confirmWarn" style="display:none"></p>
+          <p class="note" id="xNote" style="display:none"></p>
+          <p class="note" id="xFunds" style="display:none"><span id="xFundsText"></span> <a id="xFundsLink" target="_blank" rel="noopener" style="display:none"></a> <button class="flink" id="xFundsRetry" type="button" style="display:none">check again</button></p>
           <button class="btn" id="confirmBtn" style="width:100%" disabled>sprinkle 1000 XTZ</button>
           <p class="note" id="confirmNote">Your wallet has the final say.</p>
           <p class="note err" id="sprinkleErr"></p>

@@ -1,10 +1,18 @@
 /* model — the garden's creators, the split method, and the split math */
 import { checkEvmAddress } from './evm-address.js';
 
-/* A 0x recipient. Not called anywhere yet: pasting a 0x address into the garden is wired
-   in with the UI (MVP step 6), and api.js's enrichCreator must skip its Tezos lookups for
-   kind 'evm' at the same time. Returns { creator } or { error } so the caller can show why
-   an address was refused (a bad checksum is a typo; the chain would have paid it anyway). */
+/* Does this look like an attempt at a 0x address (with or without the prefix)? Used to give
+   a reason ("checksum does not match") instead of a generic "not a tz address". */
+/* Stricter than "starts with 0x": a TTCrowd campaign slug can begin with "0x" ("0xdao"), and it
+   must still reach the slug path. Eight hex digits or more is an address attempt, not a word. */
+export const looksLikeEvm = input => /^0x[0-9a-f]{8,}$/i.test(String(input).trim()) || /^[0-9a-f]{40}$/i.test(String(input).trim());
+/* why a 0x-looking input was refused, or '' */
+export const evmRefusal = input => { const r = checkEvmAddress(input); return r.ok ? '' : r.reason; };
+
+/* A 0x recipient, paid on Tezos X's EVM side. api.js's enrichCreator skips every Tezos lookup
+   for kind 'evm' (objkt, TzKT, hack.tez and Teztree are keyed on Tezos addresses). Returns
+   { creator } or { error } so the caller can show why an address was refused (a wrong checksum
+   is a typo, and the chain would have paid it anyway). */
 export function makeEvmCreator(input) {
   const r = checkEvmAddress(input);
   if (!r.ok) return { error: r.reason };
@@ -25,13 +33,14 @@ export function makeEvmCreator(input) {
 
 export function makeCreator(input) {
   input = input.trim();
+  if (looksLikeEvm(input)) return makeEvmCreator(input).creator || null;   // a refused 0x is null; evmRefusal() says why
   const isAddr = /^(tz1|tz2|tz3|KT1)[1-9A-HJ-NP-Za-km-z]{33}$/.test(input);
   const isName = /^([a-z0-9][a-z0-9-]{0,62}\.)+tez$/i.test(input);
   if (!isAddr && !isName) return null;
   const seed = input.toLowerCase();
   return {
     id: seed,
-    kind: 'tz',                          // 'tz' | 'evm'. Only tz creators can be made here until 0x paste is wired in
+    kind: 'tz',                          // 'tz' | 'evm' (0x creators come from makeEvmCreator above)
     name: isName ? seed : input.slice(0, 6) + '…' + input.slice(-4),
     addr: isAddr ? input : null,        // .tez names resolve asynchronously
     avatar: null,
