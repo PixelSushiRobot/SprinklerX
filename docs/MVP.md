@@ -1,6 +1,9 @@
 # Sprinkler X: MVP scope
 
 > Working scope. The full plan is in `docs/PLAN.md`. Read it only when a step needs detail.
+>
+> **Status (2 Dec 2026): all eight steps below are done.** Start with `docs/HANDOFF.md`: it says what is
+> verified, what is not, the traps, and what to do next. This file is kept as the record of the MVP scope.
 
 ## Goal
 

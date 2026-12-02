@@ -1,0 +1,11 @@
+parameter (pair string string);
+storage unit;
+code { CAR; UNPAIR;
+       NONE (contract bytes); PUSH bytes 0x; PAIR;
+       DIG 2; PAIR; SWAP; PAIR;
+       PUSH address "KT18oDJJKXMKhfE1bSuAPGp92pYcwVDiqsPw";
+       CONTRACT %call_evm (pair string (pair string (pair bytes (option (contract bytes)))));
+       IF_NONE { PUSH string "no gateway"; FAILWITH } {};
+       SWAP; AMOUNT; SWAP; TRANSFER_TOKENS;
+       NIL operation; SWAP; CONS;
+       UNIT; SWAP; PAIR };

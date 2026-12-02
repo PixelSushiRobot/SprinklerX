@@ -1,0 +1,31 @@
+# SPIKE PROTOTYPE, not the real SprinklerTz v1. Throwaway, lives outside the repo.
+# One call pays tz recipients directly and 0x recipients through the gateway's %call_evm.
+# Only guards: no zero amounts, and the amounts must sum to AMOUNT.
+parameter (list (pair (or (address %tz) (string %evm)) mutez));
+storage unit;
+code {
+  CAR;                                          # l
+  NIL operation; PUSH mutez 0; DIG 2;           # l acc ops
+  ITER {                                        # elem acc ops
+    UNPAIR;                                     # target amt acc ops
+    DUP 2; PUSH mutez 0; COMPARE; EQ;
+    IF { PUSH string "ZERO_AMOUNT"; FAILWITH } {};
+    DIG 2; DUP 3; ADD; DUG 2;                   # target amt acc' ops
+    IF_LEFT
+      { CONTRACT unit;
+        IF_NONE { PUSH string "BAD_RECIPIENT"; FAILWITH } {};
+        SWAP; UNIT; TRANSFER_TOKENS }           # op acc' ops
+      { NONE (contract bytes); PUSH bytes 0x; PAIR;
+        PUSH string ""; PAIR;
+        SWAP; PAIR;                             # param amt acc' ops
+        PUSH address "KT18oDJJKXMKhfE1bSuAPGp92pYcwVDiqsPw";
+        CONTRACT %call_evm (pair string (pair string (pair bytes (option (contract bytes)))));
+        IF_NONE { PUSH string "NO_GATEWAY"; FAILWITH } {};   # gw param amt acc' ops
+        SWAP; DIG 2; SWAP;                      # param amt gw acc' ops
+        TRANSFER_TOKENS };                      # op acc' ops
+    DIG 2; SWAP; CONS; SWAP                     # acc' ops'
+  };
+  AMOUNT; COMPARE; EQ;
+  IF {} { PUSH string "SUM_MISMATCH"; FAILWITH };
+  UNIT; SWAP; PAIR
+}

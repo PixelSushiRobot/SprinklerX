@@ -79,15 +79,17 @@ not formally verified.
   `micheline.js` (builds and re-checks the operation), `route.js` and `tezosx.js` (route and
   send flow), `chain.js` (balance and operation status), `evm-address.js` and `keccak.js` (EIP-55,
   and the rules the chain does not enforce), `token.js` (the saved and shared form of a recipient).
-- `test/` has 110 unit tests (`npm test` in that folder), and `node test/mutate.mjs` breaks the code
-  49 ways on purpose to confirm the tests catch it (all 49 caught). `npm run shape` in
+- `test/` has 127 unit tests (`npm test` in that folder), and `node test/mutate.mjs` breaks the code
+  56 ways on purpose to confirm the tests catch it (all 56 caught when last run). `npm run shape` in
   `contracts/` asks the node whether the app's own operation is accepted by the deployed contract.
   `contracts/e2e.mjs` checks a real send against the chain: it makes fresh recipients and then confirms
   each was paid exactly its signed share and no one else was.
-- The page was also driven in a headless browser with a **stub in place of the wallet** (about 100
-  checks, all passing when last run): the dialog, the refusals, the balance row, and the exact
-  operation handed to the wallet. Those scripts live in a scratch folder outside the repo, so they are
-  not reproducible from a clone.
+- `test/browser/` (`npm run browser` in `test/`, needs Chrome) drives the real page in a headless browser
+  with a **stub in place of the wallet** and every outside API stubbed: 9 suites, about 130 checks, all
+  passing when last run. It covers the dialog, the refusals, the balance row and the exact operation handed
+  to the wallet. It does not show that a real wallet accepts it.
+- **Picking this up?** Start with [`docs/HANDOFF.md`](docs/HANDOFF.md): state, what is and isn't verified,
+  traps, and next steps in order.
 - **Real wallets, on Previewnet (see `docs/TEZOSX_SPIKES.md`):**
   - **Kukai web:** one send through the app (1 `tz` + 2 `0x`, pot 0.01) is on chain and applied, and
     `e2e.mjs` confirmed every recipient got exactly its signed share and no one else was paid.

@@ -1,0 +1,144 @@
+# Handoff: where Sprinkler X stands, and how to continue
+
+Written for the next agent (or person). Read this first, then `docs/MVP.md` (the scope that was worked),
+then `docs/TEZOSX_SPIKES.md` (every measured result). `docs/PLAN.md` is the older, wider plan.
+Last updated 2 Dec 2026. Everything here is a **test-network prototype**: nothing has touched Etherlink
+mainnet, and the contract is not formally verified or audited.
+
+## What this project is
+
+Sprinkler (https://sprinkler.psr.fyi) splits one tez donation across 1 to 100 creators in one transaction.
+Sprinkler X (https://sprinklerx.psr.fyi) is a port to **Tezos X**, where one chain has a Tezos (Michelson)
+side and an EVM side that can call each other atomically. The goal: let a Tezos wallet pay `0x` recipients
+and, later, an EVM wallet pay `tz` recipients, in one all-or-nothing transaction, while keeping everything
+the original does (five split methods, `.tez`/objkt/hack.tez/Teztree search, TTCrowd campaigns, `?to=`
+links, saved lists, the garden card). It is a plain static site: no bundler, no build step.
+
+## What works (verified)
+
+| Capability | Evidence |
+|---|---|
+| A Tezos wallet pays a garden with `0x` recipients on Previewnet, in one call to SprinklerTz | Temple: 3 sends on chain. Kukai web: 1 send on chain through the app. Checked with `contracts/e2e.mjs`: every recipient got exactly its signed share, no one else was paid, the contract held 0. |
+| A garden of only `tz` addresses is paid exactly as before, on Tezos L1 | Headless-browser checks with a stubbed wallet. **Never sent for real on mainnet** (it spends real tez). |
+| One bad `0x` recipient refuses the whole garden and pays no one | Temple and Kukai both refused; `e2e.mjs verify --nothing` showed nothing moved. |
+| An EVM wallet can pay `tz`, mixed and `0x` gardens through the gateway | **Script only, not the app:** 4 sends from a throwaway key, `docs/TEZOSX_SPIKES.md` ("EVM wallet -> SprinklerTz v1"). |
+| Names and avatars for a pasted `0x` | Unit tests plus stubbed-browser checks. Not seen on the live site. |
+
+## What does NOT exist yet (so you do not assume it)
+
+- **No EVM wallet route in the app.** The spike proved it can work; there is no `evm.js` and no EIP-6963 picker.
+- **SprinklerTz is not formally verified.** It enforces `sum == pot`, 1 to 100 recipients and no zero amounts.
+  The planned Mi-Cho-Coq proof was never started (Mi-Cho-Coq looked maintained in Nov 2026, Coq 9.2).
+- **Nothing on Etherlink mainnet.** Mainnet runs an older kernel: no `materialize_alias`, and `tz1` EVM aliases
+  derive differently. Do not assume Previewnet results hold there.
+- **Typed EVM names** (`vitalik.eth` to an address) are not supported, only a pasted `0x`. Prefix search was
+  deliberately rejected as unreliable and dangerous (look-alike names).
+- **Kukai mobile, Umami, a `0x` smart-contract wallet that accepts tez**: untested.
+- **The 85-recipient limit on the EVM to Tezos route is unexplained.** At 85 or more brand-new `tz` recipients
+  the gas estimate fails with out-of-gas, though 84 worked (43M gas). Use 80 as the ceiling until understood.
+- **The fixed refusal message has not been seen in a real wallet.** It names the failing `0x` for Temple's
+  error and says "didn't say why" for Kukai's. It is tested against Temple's real pasted error only.
+- **Nobody has looked at the dialog's layout.** Only the logic was tested.
+
+## Where things are
+
+```
+index.html, css/, js/        the app. js/ = native ES modules, loaded directly by the browser
+  plan.js micheline.js route.js tezosx.js chain.js token.js evm-address.js keccak.js evmprofile.js
+  kukai-link.js              the Tezos X route (README.md has one line on each)
+  overlay.js                 the confirm dialog; the Tezos X branch is under "Tezos X route"
+contracts/                   SprinklerTz (sprinkler_tz.tz), deploy/test/shape/e2e scripts, deployments.json
+test/                        unit tests (npm test) and test/browser/ (stubbed-wallet browser suites)
+docs/TEZOSX_SPIKES.md        every measurement, with what it does NOT show
+docs/spike-scripts/          the throwaway scripts behind them (reference only, will not run as is)
+SECURITY_AUDIT.md            inherited audit + a "Tezos X additions" section with open risks
+```
+
+Network and contract facts live in `js/config.js` (`NETS.previewnet`) and `contracts/deployments.json`
+(a unit test fails if they disagree).
+
+## How to verify the current state (about 2 minutes, no wallet, no key)
+
+```
+cd test && npm install
+npm test                  # 127 unit tests
+npm run browser           # 9 suites, ~100 checks, stubbed wallet; needs Chrome: npx playwright-core install chromium
+node mutate.mjs           # 56 deliberate code breakages; every one should be CAUGHT (slow: ~4 min)
+cd ../contracts && npm install
+node deploy.mjs previewnet --verify   # the deployed code still matches the pinned hash
+```
+
+`npm run browser` proves the page hands the wallet the right operation. It does **not** prove a real wallet
+accepts it; that was done by hand, so re-check with real wallets after any change to `js/wallet.js`,
+`js/micheline.js` or `js/tezosx.js`.
+
+## Secrets and funded test accounts
+
+The throwaway Previewnet keys are in `/tmp/sprinklerx-spike/keys.json` on the original machine, **outside the
+repo and never committed** (`.gitignore` blocks `keys.json`, `*.key`, `.env*`). If that file is gone, make new
+ones; they are free (faucet: https://faucet.previewnet.tezosx.nomadic-labs.com).
+- Tezos `tz1hkhDoYWckAWhNyvjkvVojZ2w4fwvdeeyi` (about 10.4 tez on 2 Dec): deploys and runs `contracts/test.mjs`.
+- EVM `0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA` (about 6.9 XTZ): the EVM spike.
+- Wallets the owner used by hand: Temple `tz1ghSu5zo6Z3W2n3z9fBBw9sCX9KF7Uc9xx`, Kukai
+  `tz2D6CBZpnmwdpSURANB7Cq8gG4ViSmEYeyP`. They belong to the owner; do not expect to sign with them.
+- Deploy and tests read the key from the `SPRINKLERX_TZ_KEY` environment variable. Never write it to disk or
+  print it.
+
+## Things that will bite you (each cost time once)
+
+1. **Wallet network encoding.** Use `{ type: 'custom', name: 'tezosx-previewnet' }`. Temple rejects the typed
+   `tezosx-previewnet`; Kukai accepts both. Kukai answers with the typed form even when asked for the custom
+   one, so `accountOnNet` accepts either.
+2. **Kukai web opens the mainnet wallet** (`wallet.kukai.app`) because Octez Connect 5.0.5's wallet list has no
+   Previewnet link. `js/kukai-link.js` rewrites that one URL to `previewnet.tezosx.kukai.app`. It is a
+   **temporary hack on `window.open`**. Octez Connect 5.0.6 was planned for 9 Dec 2026 (rc.1 did NOT fix it).
+   Check whether it adds the link, then delete `kukai-link.js`, its import in `wallet.js` and `kukaiLink` in
+   `config.js`. Do not switch to the ECAD Beacon fork: ECAD is unfunded, and the owner chose Octez Connect.
+3. **An unfunded wallet and a refused recipient both look like `PARAMETERS_INVALID` in Kukai.** The app checks
+   the balance first and says so; keep doing that.
+4. **The gateway accepts bad `0x` input** (wrong checksum, no `0x` prefix, the zero address). The contract adds
+   no check, so `js/evm-address.js` is the only defence. Never weaken it.
+5. **Units.** The contract takes mutez. A `0x` recipient is credited `mutez x 10^12` wei. Compute everything in
+   BigInt mutez; a wei amount that is not a multiple of 10^12 is truncated.
+6. **Gas.** An EVM-side call to the gateway costs millions of gas even for 2 recipients. Set gas from
+   `eth_estimateGas` explicitly; a wallet default will fail. Estimation fails with "missing revert data" if the
+   account cannot cover pot plus fee, and also when a recipient refuses, so read the nested error.
+7. **Public RPCs return 503 under bursts.** Read sequentially and retry (`contracts/lib.mjs` `retry`).
+8. **`packDataBytes` is not a strict type checker** (it packs a string where mutez belongs). The strict check
+   is the node, via `contracts/shape.mjs`.
+9. **In the agent shell tool, avoid multi-line heredocs and big inline scripts**: they hang the terminal. Write
+   files with the editor tool, and keep each edit under about 6000 characters.
+10. **The mutation and browser suites stub the network.** A pass says nothing about Previewnet being up or a
+    real wallet accepting the call.
+
+## Suggested next steps, in order
+
+1. **Re-test the refusal in a real wallet.** Temple, a garden of 1 `tz` plus
+   `0x2306c83638bECFf7F567d5b330602D0dDb5780af` (a contract that refuses tez). Confirm the message names that
+   address. A few minutes, no code.
+2. **Check Octez Connect 5.0.6** (`npm view @tezos-x/octez.connect-sdk dist-tags`; on 2 Dec `latest` was 5.0.5 and
+   `rc` 5.0.6-rc.1). If Kukai has a Previewnet link, remove `kukai-link.js`. Bump `SDK_VERSION` in `js/wallet.js`
+   deliberately and re-test Temple and Kukai by hand.
+3. **EVM wallet route** (the headline goal; not started in the app). The spike script is
+   `docs/spike-scripts/evm-spike.mjs`. Needed: EIP-6963 wallet discovery; `wallet_switchEthereumChain` to chain
+   128064 (`0x1f440`); a binary-Micheline encoder in the browser (mirror `js/micheline.js`, or pack with the
+   parameter type as `evm-spike.mjs` does, dropping the `0x05` tag); a gas estimate; a receipt poll with a
+   timeout and no second send; a balance check on the EVM side; and a "Tezos wallet / EVM wallet" choice in the
+   dialog with wallet-neutral wording. Cap this route at 80 recipients. Reuse `js/tezosx.js` `execute()` (it
+   already enforces plan = operation) by giving it an EVM `sendOperation`. Verify with `contracts/e2e.mjs`.
+4. **Formal verification of SprinklerTz.** State: the emitted transfers sum to exactly `AMOUNT`, and the contract
+   keeps nothing. Try Mi-Cho-Coq. If it will not build or lacks an instruction, say so and fall back to a
+   mechanised proof of the arithmetic plus the existing tests, labelled honestly.
+5. **A Solidity splitter**, only if EVM wallet to `0x` recipients should not route through Michelson.
+6. **Etherlink mainnet**, only after 4 and an independent audit, and after its own compatibility spike.
+7. **Smaller:** make the old L1 route use the new rounding (`payoutMutez` in `overlay.js` differs by a few
+   mutez); typed EVM names; Kukai mobile and Umami tests; update the site description once EVM wallets work.
+
+## The owner's standing preferences
+
+- UI says "Tezos wallet" and "EVM wallet", never a wallet brand. The network follows from who pays and who is
+  paid; users should not pick it (the old hidden `t` toggle for Shadownet still exists and is left alone).
+- Be honest about what was verified and how: separate "seen on chain", "tested with a stub" and "reported".
+- Previewnet is free and the default for Tezos X while testing; real tez only on the old L1 route.
+- Step by step: do one thing, show the result, stop. Ask before expanding scope.
+

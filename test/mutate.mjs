@@ -61,7 +61,18 @@ const MUTANTS = [
   ['js/chain.js', '/^o[1-9A-HJ-NP-Za-km-z]{50}$/', '/^o[1-9A-HJ-NP-Za-km-z]{50}/', 'accept trailing characters after a hash'],
   ['js/tezosx.js', "if (check.unknown) return { text: 'unavailable', retry: true };", "if (check.unknown) return { text: '0 XTZ', retry: true };", 'show 0 when the balance could not be read'],
   ['js/tezosx.js', 'if (check.ok) return { text: have };', 'if (check.ok) return { text: `${have}. This needs about ${formatMutez(check.need)} XTZ including fees.` };', 'bring back the long balance description'],
+  // names and avatars for 0x addresses
+  ['js/evmprofile.js', 'e.address.toLowerCase() === want &&', '', 'use a profile that belongs to a different address'],
+  ['js/evmprofile.js', "/^https:\\/\\/[^\\s\"'<>]+$/.test(u)", '/^https?:\\/\\//.test(u)', 'allow an http avatar or one with a quote in it'],
+  ['js/evmprofile.js', 'u.length < 500', 'true', 'allow an enormous avatar URL'],
+  ['js/evmprofile.js', '\\u200b-\\u200f\\u2028-\\u202e', '', 'stop stripping zero-width and direction-override characters'],
+  ['js/evmprofile.js', '.slice(0, 40)', '.slice(0, 4000)', 'stop capping the name length'],
+  ['js/evmprofile.js', "else if (r.status === 429 || r.status >= 500) return null;", "else if (false) return null;", 'cache a rate-limit or server error as "no profile"'],
+  ['js/evmprofile.js', "catch (e) { return null; }", "catch (e) { cache.set(key, null); return null; }", 'cache an offline error as "no profile"'],
 ];
+// Not here, on purpose: `if (prof && creators.includes(c))` -> `if (prof)` in js/api.js is an EQUIVALENT mutant. A
+// recipient removed while its lookup is in flight is no longer displayed or paid, so applying a name to it changes
+// nothing anyone can observe. (The browser suite still checks that such a recipient stays removed.)
 // Not here, on purpose: removing `if (c.kind === 'evm') return c.addr;` from token.js was an
 // EQUIVALENT mutant (a 0x creator reaches `return c.addr` anyway), so the line was deleted instead.
 

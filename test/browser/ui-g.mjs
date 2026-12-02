@@ -1,0 +1,41 @@
+import { server, browser, results, pageErrors, check, text, visible, fresh, paste, page, TZ } from './ui-check.mjs';
+
+try {
+  const TZ2 = 'tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb';
+  await fresh();
+  await paste(TZ); await paste(TZ2);
+  await page.fill('#amount', '10'); await page.dispatchEvent('#amount', 'input');
+  await page.click('#sprinkleBtn'); await page.waitForTimeout(500);
+  check('default: "Paying on: Tezos mainnet"', (await text('#payingVal')) === 'Tezos mainnet', await text('#payingVal'));
+  check('default: the network row is hidden', !(await visible('#netRow')));
+
+  // the existing hidden setting: press t outside a field to reveal the toggle
+  await page.click('#ovClose');
+  await page.keyboard.press('t');
+  await page.click('#sprinkleBtn'); await page.waitForTimeout(500);
+  check('pressing t reveals the Network toggle', await visible('#netRow'));
+  await page.click('#netTog button[data-net="shadownet"]');
+  await page.waitForTimeout(600);
+  check('choosing Shadownet changes the line to a test network', (await text('#payingVal')) === 'Tezos Shadownet (test network)', await text('#payingVal'));
+  check('...and the footer label follows', /Shadownet/.test((await text('#netLabel')) || ''), await text('#netLabel'));
+
+  await page.click('#connectBtn'); await page.waitForTimeout(800);
+  const net = await page.evaluate(() => window.__stub.clients.at(-1).network);
+  check('the wallet is asked for Shadownet, not mainnet', net.name === 'Shadownet' && /shadownet/.test(net.rpcUrl), JSON.stringify(net));
+  await page.click('#confirmBtn');
+  await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
+  const link = await page.getAttribute('#txLink', 'href');
+  check('the explorer link goes to the Shadownet explorer, not mainnet', /^https:\/\/shadownet\.tzkt\.io\//.test(link), link);
+
+  // and back
+  await page.click('#ovClose');
+  await page.click('#sprinkleBtn'); await page.waitForTimeout(400);
+  await page.click('#netTog button[data-net="mainnet"]');
+  await page.waitForTimeout(500);
+  check('switching back says Tezos mainnet again', (await text('#payingVal')) === 'Tezos mainnet', await text('#payingVal'));
+
+  console.log('\npage errors:', pageErrors.length ? [...new Set(pageErrors)] : 'none');
+  console.log(results.every(Boolean) && !pageErrors.length ? `\nall ${results.length} checks passed` : `\n${results.filter(x => !x).length} FAILED of ${results.length}`);
+} catch (e) { console.log('SCRIPT ERROR:', e.message.slice(0, 300)); results.push(false); }
+await browser.close(); server.close();
+process.exit(results.every(Boolean) && !pageErrors.length ? 0 : 1);

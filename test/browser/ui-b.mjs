@@ -1,0 +1,52 @@
+import { check, text, visible, fresh, paste, page, GOOD, TZ } from './ui-check.mjs';
+
+export const open = async (pot = '1') => {
+  await fresh();
+  await paste(TZ); await paste(GOOD);
+  await page.fill('#amount', pot); await page.dispatchEvent('#amount', 'input');
+};
+export const openAndConnect = async () => { await page.click('#sprinkleBtn'); await page.waitForTimeout(500); await page.click('#connectBtn'); await page.waitForTimeout(1000); };
+
+export async function dialogAndSend() {
+  await open();
+  await page.click('#sprinkleBtn');
+  await page.waitForTimeout(800);
+  check('a garden with a 0x says "Paying on: Tezos X (test network)"', (await text('#payingVal')) === 'Tezos X (test network)', await text('#payingVal'));
+  check('the table has both recipients and a 0x tag', (await page.locator('#confirmTable tr').count()) === 2 && /0x/.test((await text('#confirmTable')) || ''));
+  const amounts = await page.$$eval('#confirmTable tr td:last-child', tds => tds.map(t => t.textContent.trim()));
+  check('the amounts are exact tez', amounts.length === 2 && amounts.every(a => /^\d+(\.\d+)? XTZ$/.test(a)), amounts.join(' + '));
+  check('the destination note is shown', /not on Tezos L1/.test((await text('#xNote')) || ''), await text('#xNote'));
+  check('send is disabled until a wallet is connected', await page.$eval('#confirmBtn', b => b.disabled));
+  check('the dialog never names a wallet brand', !/metamask|temple|kukai|umami/i.test((await text('#overlay')) || ''));
+
+  await page.click('#connectBtn');
+  await page.waitForTimeout(800);
+  const client = await page.evaluate(() => window.__stub.clients.at(-1).network);
+  check('the wallet is asked for { custom, tezosx-previewnet }', client.type === 'custom' && client.name === 'tezosx-previewnet' && /michelson\.previewnet/.test(client.rpcUrl), JSON.stringify(client));
+  check('the balance is shown and send is enabled when it is enough', (await text('#balVal')) === '5 XTZ' && !(await page.$eval('#confirmBtn', b => b.disabled)), await text('#balVal'));
+
+  await page.click('#confirmBtn');
+  await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
+  const sent = await page.evaluate(() => window.__stub.sent);
+  check('exactly one operation reached the wallet', sent.length === 1 && sent[0].operationDetails.length === 1);
+  const op = sent[0].operationDetails[0];
+  check('it is one transaction to SprinklerTz carrying the whole pot', op.kind === 'transaction' && op.destination === 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK' && op.amount === '1000000' && op.parameters.entrypoint === 'split');
+  check('the parameter pays the tz as Left and the 0x as Right', op.parameters.value.map(v => v.args[0].prim).join() === 'Left,Right');
+  const total = op.parameters.value.reduce((s, v) => s + BigInt(v.args[1].int), 0n);
+  check('the shares in the signed operation sum to the pot', total === 1000000n, String(total));
+  check('the success screen says it was on Tezos X, a test network', /on Tezos X, a test network/.test((await text('#successLead')) || ''), await text('#successLead'));
+  check('the transaction link goes to the Previewnet explorer', /tzkt\.previewnet\.tezosx/.test(await page.getAttribute('#txLink', 'href')), await page.getAttribute('#txLink', 'href'));
+}
+
+export async function links() {
+  await fresh();
+  await paste(TZ); await paste(GOOD);
+  const link = await page.evaluate(async () => (await import('/js/grid.js')).shareURL());
+  check('the share link carries the 0x in checksum form', link.includes(encodeURIComponent(GOOD)), link);
+  await fresh('?to=' + encodeURIComponent(TZ + ',' + GOOD));
+  await page.waitForTimeout(800);
+  check('?to= with a 0x loads it back into the garden', (await text('#count')) === '2 / 100', await text('#count'));
+  await fresh('?to=' + encodeURIComponent(TZ + ',' + GOOD.replace('d8dA', 'D8dA')));
+  await page.waitForTimeout(800);
+  check('?to= with a wrong-checksum 0x drops it and says so', (await text('#count')) === '1 / 100' && /0x refused/.test((await text('#addErr')) || ''), await text('#addErr'));
+}
