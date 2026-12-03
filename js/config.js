@@ -21,6 +21,9 @@ export const NETS = {
     api: 'https://api.previewnet.tezosx.tzkt.io/v1',
     explorer: 'https://tzkt.previewnet.tezosx.nomadic-labs.com',
     faucet: 'https://faucet.previewnet.tezosx.nomadic-labs.com',
+    // The EVM side's JSON-RPC (sends Access-Control-Allow-Origin: *). Used only to pre-check that
+    // each 0x recipient can receive tez before signing (js/evmcheck.js); never to send.
+    evmRpc: 'https://evm.previewnet.tezosx.nomadic-labs.com',
     testnet: true,
     tezosx: true,
     enabled: true,

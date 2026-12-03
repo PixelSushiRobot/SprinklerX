@@ -33,6 +33,8 @@ test('Previewnet endpoints are the ones recorded in docs/TEZOSX_SPIKES.md', () =
   assert.equal(NETS.previewnet.rpc, 'https://michelson.previewnet.tezosx.nomadic-labs.com');
   assert.equal(NETS.previewnet.api, 'https://api.previewnet.tezosx.tzkt.io/v1');
   assert.equal(NETS.previewnet.kukaiLink, 'https://previewnet.tezosx.kukai.app');
+  assert.equal(NETS.previewnet.evmRpc, 'https://evm.previewnet.tezosx.nomadic-labs.com');
+  for (const k of ['mainnet', 'shadownet']) assert.equal(NETS[k].evmRpc, undefined);
 });
 
 test('accountOnNet accepts the forms the wallets reported, and nothing else', () => {
