@@ -73,5 +73,23 @@ async function fresh(query = '') {
 const paste = async s => { await page.fill('#search', s); await page.press('#search', 'Enter'); await page.waitForTimeout(500); };
 
 const setBalance = b => { balance = b; };
+/* the Tezos X EVM node, used only for the 0x pre-check (js/evmcheck.js): every 0x can receive unless
+   a suite says otherwise. evmMode: 'ok' | 'down' (503) | 'hang' (no answer); evmRefusing: lowercase
+   addresses that answer "execution reverted". */
+let evmMode = 'ok', evmRefusing = new Set(), evmAsked = [];
+await page.route('https://evm.previewnet.tezosx.nomadic-labs.com/**', r => {
+  const cors = { 'access-control-allow-origin': '*' };
+  let to = '';
+  try { to = JSON.parse(r.request().postData() || '{}').params[0].to; } catch (e) { /* not ours */ }
+  evmAsked.push(to);
+  if (evmMode === 'hang') return;   // never answered: the page must give up on its own
+  if (evmMode === 'down') return r.fulfill({ status: 503, headers: cors, body: 'down' });
+  const body = evmRefusing.has(to)
+    ? { jsonrpc: '2.0', id: 1, error: { code: 3, message: 'execution reverted', data: '0x' } }
+    : { jsonrpc: '2.0', id: 1, result: '0x98496' };
+  return r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
+});
+const setEvm = ({ mode = 'ok', refusing = [] } = {}) => { evmMode = mode; evmRefusing = new Set(refusing.map(a => a.toLowerCase())); evmAsked = []; };
+const evmAskedList = () => [...evmAsked];
 const setOp = s => { opStatus = s; };
-export { page, server, browser, results, check, text, visible, fresh, paste, GOOD, TZ, pageErrors, setBalance, setOp };
+export { page, server, browser, results, check, text, visible, fresh, paste, GOOD, TZ, pageErrors, setBalance, setOp, setEvm, evmAskedList };

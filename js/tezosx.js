@@ -47,6 +47,40 @@ export function destinationNote(plan) {
   return `${where} Tez sent to a tz address arrives in that address's Tezos X account, not on Tezos L1.`;
 }
 
+/* What the dialog says about the 0x pre-check (js/evmcheck.js), as data the overlay draws.
+   `check` is undefined while it runs, else the object from checkEvmRecipients().
+     block: keep the send button off. True while checking, and when a recipient refuses.
+     note:  the line under the button when blocked ('' otherwise).
+     warn:  an advisory line for the warnings box ('' if none). Never blocks.
+   A recipient the node could not answer for is only a warning: a flaky node must not stop a valid
+   garden, and the wallet's own refusal (explainSendError) is still there behind it. */
+export function recipientCheckView(check, plan) {
+  const evm = plan.recipients.filter(r => r.kind === 'evm');
+  if (!evm.length) return { block: false, loading: false, note: '', warn: '' };
+  if (!check) return { block: true, loading: true, note: 'Checking that each 0x recipient can receive tez…', warn: '' };
+  const label = addr => {
+    const r = evm.find(x => x.addr.toLowerCase() === String(addr).toLowerCase());
+    const s = shortAddr(addr);
+    return r && r.name && r.name !== s ? `${r.name} (${s})` : s;
+  };
+  const refusing = check.refusing || [], unknown = check.unknown || [];
+  if (refusing.length) {
+    const one = refusing.length === 1;
+    return {
+      block: true, loading: false, warn: '',
+      note: `${one ? 'This 0x address' : 'These 0x addresses'} can't receive tez, so the whole send would fail and no one would be paid: ${refusing.map(label).join(', ')}. Remove ${one ? 'it' : 'them'} to continue.`,
+    };
+  }
+  if (unknown.length) {
+    const one = unknown.length === 1;
+    return {
+      block: false, loading: false, note: '',
+      warn: `[!] Couldn't check whether ${one ? '1 0x recipient' : unknown.length + ' 0x recipients'} can receive tez. If ${one ? 'it' : 'one'} can't, your wallet will refuse the send and nothing will be paid.`,
+    };
+  }
+  return { block: false, loading: false, note: '', warn: '' };
+}
+
 /* The "Balance" row under the wallet, as data the overlay draws. It is one short line: the balance
    on its own when it is enough, and when it is not, what the send needs plus a faucet link. If the
    balance could not be read it says so and offers a retry, and never shows a guess. */

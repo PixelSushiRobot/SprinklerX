@@ -3,7 +3,8 @@ import { avatarSVG } from './avatar.js';
 import { NETS, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY } from './config.js';
 import { creators, full, computeSplit, setLastHash, countWord } from './state.js';
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
-import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, explainSendError, execute as executeX } from './tezosx.js';
+import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, recipientCheckView, explainSendError, execute as executeX } from './tezosx.js';
+import { checkEvmRecipients } from './evmcheck.js';
 import { getBalanceMutez, waitForOperation, isOperationHash } from './chain.js';
 import { renderGarden } from './garden.js';
 import { escapeHTML } from './escape.js';
@@ -52,10 +53,34 @@ export function syncConfirmReady() { if ($('overlay').classList.contains('show')
    A garden with a 0x recipient is not paid by the L1 batch below: it goes to SprinklerTz on Tezos
    X in one transaction (js/route.js decides, js/tezosx.js does the work). Everything under
    `xState` belongs to that route; the L1 code paths further down are untouched. */
-let xState = null;   // { plan, key, balance } while the dialog is open on the Tezos X route, else null
+let xState = null;   // { plan, key, balance, warn, rcpt } while the dialog is open on the Tezos X route, else null
 const onX = () => !!xState;
 function setXLines({ note = '' } = {}) {
   const n = $('xNote'); n.textContent = note; n.style.display = note ? '' : 'none';
+}
+/* the warnings box: the plan's own warnings plus, once the 0x pre-check is back, its advisory line */
+function setXWarn(rv) {
+  const lines = [...(xState.warn || []), rv && rv.warn].filter(Boolean), ww = $('confirmWarn');
+  ww.textContent = lines.join(' '); ww.style.display = lines.length ? '' : 'none';
+}
+/* Ask the EVM node whether each 0x recipient can take its share (js/evmcheck.js). Runs once per
+   plan, needs no wallet, and never throws: a failed lookup comes back as "unknown". */
+async function loadRcptCheck() {
+  if (!xState) return;
+  const key = xState.key, plan = xState.plan;
+  const res = await checkEvmRecipients(plan.recipients, { rpc: tezosxNet().evmRpc });
+  if (!xState || xState.key !== key) return;      // the dialog moved on while this was loading
+  xState.rcpt = res;
+  markRefusingRows(res.refusing);
+  renderWalletState();
+}
+function markRefusingRows(refusing) {
+  const bad = new Set(refusing.map(a => a.toLowerCase()));
+  [...$('confirmTable').querySelectorAll('tr[data-evm]')].forEach(tr => {
+    if (!bad.has(tr.dataset.evm) || tr.querySelector('.rcpt-refuses')) return;
+    const s = document.createElement('span'); s.className = 'rcpt-addr rcpt-refuses'; s.textContent = "can't receive tez";
+    tr.querySelector('.rcpt-who').append(s);
+  });
 }
 /* the "Balance" row under the wallet. `view` is null to hide it (no wallet yet, or not the Tezos X
    route), { loading: true } while it is being read, or the object from balanceView(). */
@@ -90,12 +115,15 @@ function renderXWalletState() {
   const net = tezosxNet(), plan = xState.plan, note = $('confirmNote');
   $('payingVal').textContent = net.label;
   const ready = recipientsReady();
+  // a refusing 0x recipient is named whether or not a wallet is connected
+  const rv = recipientCheckView(xState.rcpt, plan), refused = rv.block && !rv.loading;
+  setXWarn(rv);
   if (!walletAddr) {
     $('walletK').textContent = 'Wallet';
     $('walletVal').innerHTML = '<button class="btn ghost wc-btn" id="connectBtn">connect wallet</button>';
     $('connectBtn').onclick = doConnect;
     $('confirmBtn').disabled = true;
-    note.textContent = 'Connect a Tezos wallet that supports Tezos X to send this.';
+    note.textContent = refused ? rv.note : 'Connect a Tezos wallet that supports Tezos X to send this.';
     setXLines({ note: destinationNote(plan) });
     setBalanceRow(null);
     return;
@@ -106,17 +134,18 @@ function renderXWalletState() {
     setXLines({ note: destinationNote(plan) });
     setBalanceRow({ loading: true });
     $('confirmBtn').disabled = true;
-    note.textContent = 'One moment.';
+    note.textContent = refused ? rv.note : 'One moment.';
     return;
   }
   const check = checkBalance(xState.balance, plan);
   setXLines({ note: destinationNote(plan) });
   setBalanceRow(balanceView(check, net));
-  $('confirmBtn').disabled = !ready || !check.ok;
+  $('confirmBtn').disabled = !ready || !check.ok || rv.block;
   note.textContent = !ready ? (creators.some(c => c._err) ? 'Remove the flagged recipient to continue.' : 'Resolving addresses — one moment.')
-    : check.ok ? 'Test network only. Your wallet has the final say.'
-      : check.unknown ? "Couldn't read your balance on Tezos X just now, so nothing can be sent yet."
-        : 'Add test XTZ to continue.';
+    : rv.block ? rv.note
+      : check.ok ? 'Test network only. Your wallet has the final say.'
+        : check.unknown ? "Couldn't read your balance on Tezos X just now, so nothing can be sent yet."
+          : 'Add test XTZ to continue.';
 }
 
 function renderWalletState() {
@@ -189,7 +218,7 @@ async function openXOverlay(route) {
     return;
   }
   const plan = built.plan;
-  xState = { plan, key: planKey(plan), balance: undefined };
+  xState = { plan, key: planKey(plan), balance: undefined, warn: xWarnings(plan, creators), rcpt: undefined };
   $('rcptAmt').textContent = formatMutez(plan.potMutez) + ' XTZ';
   $('rcptAcross').textContent = plan.recipients.length + (plan.recipients.length === 1 ? ' recipient' : ' recipients') + ' · one transaction';
   $('confirmBtn').textContent = 'sprinkle ' + formatMutez(plan.potMutez) + ' XTZ';
@@ -199,15 +228,15 @@ async function openXOverlay(route) {
     const addrLine = (r.name && r.name !== r.short) ? `<span class="rcpt-addr">${escapeHTML(r.short)}</span>` : '';
     const tag = r.kind === 'evm' ? ' <span class="rcpt-addr">0x</span>' : '';
     const pct = Number((plan.recipients[i].mutez * 1000n) / maxM) / 10;
-    return `<tr><td><img class="av" src="${escapeHTML((c && c.avatar) || avatarSVG(r.id))}" alt=""><div class="rcpt-who"><span class="rcpt-name">${escapeHTML(r.name)}${tag}</span>${addrLine}</div></td><td class="bar-cell"><div class="rbar"><i style="width:${pct.toFixed(1)}%"></i></div></td><td>${escapeHTML(r.amount)} XTZ</td></tr>`;
+    const evmAttr = r.kind === 'evm' ? ` data-evm="${escapeHTML(String(r.addr).toLowerCase())}"` : '';
+    return `<tr${evmAttr}><td><img class="av" src="${escapeHTML((c && c.avatar) || avatarSVG(r.id))}" alt=""><div class="rcpt-who"><span class="rcpt-name">${escapeHTML(r.name)}${tag}</span>${addrLine}</div></td><td class="bar-cell"><div class="rbar"><i style="width:${pct.toFixed(1)}%"></i></div></td><td>${escapeHTML(r.amount)} XTZ</td></tr>`;
   }).join('');
   [...$('confirmTable').querySelectorAll('img.av')].forEach((img, k) => { const id = rows[k].id; img.onerror = () => { img.onerror = null; img.src = avatarSVG(id); }; });
   $('confirmTable').parentElement.scrollTop = 0;
-  const w = xWarnings(plan, creators), ww = $('confirmWarn');
-  ww.textContent = w.join(' '); ww.style.display = w.length ? '' : 'none';
   $('confirmPane').style.display = ''; $('successPane').style.display = 'none';
   $('overlay').classList.add('show');
   renderWalletState();
+  loadRcptCheck();     // in parallel with the wallet lookup below; the send stays off until it is back
   // an already-connected account is only reused if the wallet reports it on Tezos X
   try { if (await wallet.walletReady()) { walletAddr = await wallet.getActive(TEZOSX_KEY); } } catch (e) { walletAddr = null; }
   if (!xState || xState.key !== planKey(plan)) return;
@@ -284,6 +313,7 @@ function blockedByRoute(reason) {
 let xSending = false;
 async function doSprinkleX() {
   if (!xState || !walletAddr || xSending) return;
+  if (recipientCheckView(xState.rcpt, xState.plan).block) return;   // still checking, or a 0x recipient refuses
   xSending = true;
   const net = tezosxNet(), btn = $('confirmBtn'), label = btn.textContent, err = $('sprinkleErr');
   btn.disabled = true; btn.textContent = 'confirm in your wallet…'; err.textContent = '';

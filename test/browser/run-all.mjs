@@ -24,6 +24,7 @@ const SUITES = [
   ['ui-i.mjs', 'a wallet that returns a non-hash'],
   ['ui-j.mjs', 'old-route hash link, card and post wording'],
   ['ui-k.mjs', 'names and avatars for 0x (Web3.bio, stubbed)'],
+  ['ui-m.mjs', '0x pre-check: refusing recipient, node down or slow'],
 ];
 
 let failed = 0;
