@@ -152,6 +152,26 @@ ones; they are free (faucet: https://faucet.previewnet.tezosx.nomadic-labs.com).
 8. **Smaller:** make the old L1 route use the new rounding (`payoutMutez` in `overlay.js` differs by a few
    mutez); typed EVM names; Kukai mobile and Umami tests; update the site description once EVM wallets work.
 
+## To verify (queued from sessions that could not run code)
+
+Some sessions run in a tool with no node, npm or browser. Those sessions do NOT ask the owner to run tests;
+they add each pending check here instead. A session that can run code works through this list, records the
+result, and deletes the lines that pass. Pushes also run `npm test` and `npm run browser` in GitHub Actions
+(`.github/workflows/test.yml`), so a green check there covers the first two items below.
+
+Queued 2 to 10 Dec 2026:
+- [ ] `cd test && npm test`: new `evmcheck.test.mjs` (9), `recipient-check-view.test.mjs` (8), `evmtx.test.mjs` (11),
+      plus the new `evmRpc` / `evmChainId` / `evmGateway` asserts in `config.test.mjs`.
+- [ ] `npm run browser`: new suite `ui-m.mjs` (0x pre-check: refusing, node down, node hanging, all fine), and
+      every older suite still passes with the shared EVM-node stub in `ui-check.mjs`.
+- [ ] `node mutate.mjs`: no mutation cases exist yet for `js/evmcheck.js`, `recipientCheckView` or `js/evmtx.js`.
+      Add some, then confirm all are caught.
+- [ ] The JSON-RPC error code for a refusal was never recorded (the check matches the message only). One real
+      `eth_estimateGas` to `0x2306c83638bECFf7F567d5b330602D0dDb5780af` with a value settles it.
+- [ ] On chain: build calldata with `buildEvmSplitTx` (js/evmtx.js) in place of `build()` in
+      `docs/spike-scripts/evm-spike.mjs`, send cases A to C from the throwaway EVM key, check with `contracts/e2e.mjs`.
+- [x] Live site, Temple/Kukai: a garden with the refusing address is stopped before the wallet opens (owner, 10 Dec).
+
 ## The owner's standing preferences
 
 - UI says "Tezos wallet" and "EVM wallet", never a wallet brand. The network follows from who pays and who is
