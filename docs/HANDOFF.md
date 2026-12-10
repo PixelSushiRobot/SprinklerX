@@ -162,6 +162,8 @@ result, and deletes the lines that pass. Pushes also run `npm test` and `npm run
 Queued 2 to 10 Dec 2026:
 - [ ] `cd test && npm test`: new `evmcheck.test.mjs` (9), `recipient-check-view.test.mjs` (8), `evmtx.test.mjs` (11),
       plus the new `evmRpc` / `evmChainId` / `evmGateway` asserts in `config.test.mjs`.
+      First CI run (10 Dec, commit 8120526): 153 of 155 passed. The 2 failures were fixed after it: a reply
+      with both `result` and `error` now counts as unknown (evmcheck.js), and one evmtx test changed the wrong recipient.
 - [ ] `npm run browser`: new suite `ui-m.mjs` (0x pre-check: refusing, node down, node hanging, all fine), and
       every older suite still passes with the shared EVM-node stub in `ui-check.mjs`.
 - [ ] `node mutate.mjs`: no mutation cases exist yet for `js/evmcheck.js`, `recipientCheckView` or `js/evmtx.js`.

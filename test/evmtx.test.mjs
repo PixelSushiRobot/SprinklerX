@@ -125,7 +125,7 @@ test('any change between the plan and the transaction is caught before signing',
     'wrong entrypoint': reb({ data: encodeCall(NET.contract, 'default', p) }),
     'recipient count differs': reb({ data: await withParam([{ kind: 'tz', addr: a, mutez: 10000n }]) }),
     'recipient 1 differs': reb({ data: await withParam([{ kind: 'tz', addr: c, mutez: 4000n }, { kind: 'evm', addr: b, mutez: 6000n }]) }),
-    'recipient 2 differs': reb({ data: await withParam([{ kind: 'tz', addr: a, mutez: 4001n }, { kind: 'evm', addr: b, mutez: 5999n }]) }),
+    'recipient 2 differs': reb({ data: await withParam([{ kind: 'tz', addr: a, mutez: 4000n }, { kind: 'evm', addr: b, mutez: 6001n }]) }),
     'unreadable call': reb({ data: tx.data.slice(0, 50) }),
     'not callMichelson': reb({ data: '0xdeadbeef' + tx.data.slice(10) }),
   };

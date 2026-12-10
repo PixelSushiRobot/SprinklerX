@@ -31,7 +31,8 @@ export const estimateRequest = (addr, mutez, id = 1) => ({
 /* json: the node's parsed JSON-RPC reply. Returns 'ok' | 'refuses' | 'unknown'. */
 export function classifyEstimate(json) {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return 'unknown';
-  if (typeof json.result === 'string' && /^0x[0-9a-f]+$/i.test(json.result) && json.error === undefined) return 'ok';
+  if ('result' in json && 'error' in json) return 'unknown';   // a reply with both contradicts itself: never block on it
+  if (typeof json.result === 'string' && /^0x[0-9a-f]+$/i.test(json.result)) return 'ok';
   const e = json.error;
   if (e && typeof e === 'object' && typeof e.message === 'string' && /^execution reverted\b/i.test(e.message.trim())) return 'refuses';
   return 'unknown';
