@@ -4,7 +4,7 @@
    a wallet does before it will sign anything. See SECURITY_AUDIT.md finding #5. */
 const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
-function base58Decode(str) {
+export function base58Decode(str) {
   let num = 0n;
   for (const ch of str) {
     const idx = ALPHABET.indexOf(ch);
