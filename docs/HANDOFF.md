@@ -164,6 +164,9 @@ Queued 2 to 10 Dec 2026:
       plus the new `evmRpc` / `evmChainId` / `evmGateway` asserts in `config.test.mjs`.
       First CI run (10 Dec, commit 8120526): 153 of 155 passed. The 2 failures were fixed after it: a reply
       with both `result` and `error` now counts as unknown (evmcheck.js), and one evmtx test changed the wrong recipient.
+      Second run (commit a179d94): all 155 unit tests passed, and every older browser suite passed with the shared EVM
+      stub. Only ui-m.mjs failed: it pasted the garden as one comma-separated line, but the search box takes one
+      address per Enter, so the sprinkle button stayed off. Fixed to paste one address per call.
 - [ ] `npm run browser`: new suite `ui-m.mjs` (0x pre-check: refusing, node down, node hanging, all fine), and
       every older suite still passes with the shared EVM-node stub in `ui-check.mjs`.
 - [ ] `node mutate.mjs`: no mutation cases exist yet for `js/evmcheck.js`, `recipientCheckView` or `js/evmtx.js`.

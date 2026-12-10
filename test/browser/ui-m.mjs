@@ -11,7 +11,7 @@ try {
   // 1. a refusing 0x: named in the note and on its row, and the send stays off
   setEvm({ refusing: [REFUSER] });
   await fresh();
-  await paste(`${TZ}, ${GOOD}, ${REFUSER}`);
+  await paste(TZ); await paste(GOOD); await paste(REFUSER);
   await openAndConnect();
   await page.waitForTimeout(800);
   const note = await text('#confirmNote');
@@ -27,7 +27,7 @@ try {
   // 2. the node is down: only a warning, the send is allowed
   setEvm({ mode: 'down' });
   await fresh();
-  await paste(`${TZ}, ${GOOD}`);
+  await paste(TZ); await paste(GOOD);
   await openAndConnect();
   await page.waitForTimeout(800);
   check('a node that is down does not block the send', !(await btnOff()), await text('#confirmNote'));
@@ -36,7 +36,7 @@ try {
   // 3. the node never answers: off while checking, then allowed after the timeout
   setEvm({ mode: 'hang' });
   await fresh();
-  await paste(`${TZ}, ${GOOD}`);
+  await paste(TZ); await paste(GOOD);
   await openAndConnect();
   check('while checking, the send is off', await btnOff());
   check('...and the note says it is checking', /Checking that each 0x recipient/.test(await text('#confirmNote')), await text('#confirmNote'));
@@ -46,7 +46,7 @@ try {
   // 4. all fine: no extra lines, and the send goes through
   setEvm();
   await fresh();
-  await paste(`${TZ}, ${GOOD}`);
+  await paste(TZ); await paste(GOOD);
   await openAndConnect();
   await page.waitForTimeout(800);
   check('when every 0x can receive, the send is allowed', !(await btnOff()), await text('#confirmNote'));
