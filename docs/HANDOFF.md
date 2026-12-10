@@ -167,6 +167,9 @@ Queued 2 to 10 Dec 2026:
       Second run (commit a179d94): all 155 unit tests passed, and every older browser suite passed with the shared EVM
       stub. Only ui-m.mjs failed: it pasted the garden as one comma-separated line, but the search box takes one
       address per Enter, so the sprinkle button stayed off. Fixed to paste one address per call.
+      Third run (commit 00061f0): unit tests and all older suites passed; in ui-m.mjs the refusing-recipient case
+      passed in full. The other three cases failed only because the suite left the default 90 XTZ pot while the stub
+      wallet holds 5 XTZ ("Add test XTZ to continue"). Fixed: each case sets a 1 XTZ pot first.
 - [ ] `npm run browser`: new suite `ui-m.mjs` (0x pre-check: refusing, node down, node hanging, all fine), and
       every older suite still passes with the shared EVM-node stub in `ui-check.mjs`.
 - [ ] `node mutate.mjs`: no mutation cases exist yet for `js/evmcheck.js`, `recipientCheckView` or `js/evmtx.js`.

@@ -5,6 +5,7 @@ import { openAndConnect } from './ui-b.mjs';
 
 const REFUSER = '0x2306c83638bECFf7F567d5b330602D0dDb5780af';
 const btnOff = () => page.evaluate(() => document.getElementById('confirmBtn').disabled);
+const setPot = async () => { await page.fill('#amount', '1'); await page.dispatchEvent('#amount', 'input'); };   // the stub wallet holds 5 XTZ; the default pot is 90
 const sent = () => page.evaluate(() => (window.__stub && window.__stub.sent.length) || 0);
 
 try {
@@ -12,6 +13,7 @@ try {
   setEvm({ refusing: [REFUSER] });
   await fresh();
   await paste(TZ); await paste(GOOD); await paste(REFUSER);
+  await setPot();
   await openAndConnect();
   await page.waitForTimeout(800);
   const note = await text('#confirmNote');
@@ -28,6 +30,7 @@ try {
   setEvm({ mode: 'down' });
   await fresh();
   await paste(TZ); await paste(GOOD);
+  await setPot();
   await openAndConnect();
   await page.waitForTimeout(800);
   check('a node that is down does not block the send', !(await btnOff()), await text('#confirmNote'));
@@ -37,6 +40,7 @@ try {
   setEvm({ mode: 'hang' });
   await fresh();
   await paste(TZ); await paste(GOOD);
+  await setPot();
   await openAndConnect();
   check('while checking, the send is off', await btnOff());
   check('...and the note says it is checking', /Checking that each 0x recipient/.test(await text('#confirmNote')), await text('#confirmNote'));
@@ -47,6 +51,7 @@ try {
   setEvm();
   await fresh();
   await paste(TZ); await paste(GOOD);
+  await setPot();
   await openAndConnect();
   await page.waitForTimeout(800);
   check('when every 0x can receive, the send is allowed', !(await btnOff()), await text('#confirmNote'));
