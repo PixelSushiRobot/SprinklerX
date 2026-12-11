@@ -1,0 +1,157 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { discoverWallets, safeIcon, chainParams, onChain, ensureChain, connectEvm, getActiveEvm } from '../js/evmwallet.js';
+import { NETS } from '../js/config.js';
+
+const NET = NETS.previewnet;
+const TX = '0x1f440';
+const ADDR = '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA';
+
+/* a fake EIP-1193 wallet. `knows`: whether it already has the Tezos X chain. `lies`: resolves a
+   switch without switching. `reject`: methods the person declines (code 4001). */
+function wallet({ chain = '0x1', knows = false, lies = false, reject = [], accounts = [ADDR], switchError = null, nestedUnknown = false } = {}) {
+  const calls = [];
+  const w = {
+    chain,
+    calls,
+    async request({ method, params }) {
+      calls.push(method);
+      if (reject.includes(method)) throw Object.assign(new Error('User rejected'), { code: 4001 });
+      switch (method) {
+        case 'eth_chainId': return w.chain;
+        case 'eth_accounts': case 'eth_requestAccounts': return accounts;
+        case 'wallet_switchEthereumChain':
+          if (switchError) throw switchError;
+          if (!knows) throw nestedUnknown
+            ? Object.assign(new Error('Internal'), { code: -32603, data: { originalError: { code: 4902 } } })
+            : Object.assign(new Error('Unrecognized chain ID'), { code: 4902 });
+          if (!lies) w.chain = params[0].chainId;
+          return null;
+        case 'wallet_addEthereumChain': w.added = params[0]; knows = true; w.chain = params[0].chainId; return null;
+        default: throw new Error('unexpected ' + method);
+      }
+    },
+  };
+  return w;
+}
+
+/* a fake window: wallets announce themselves when the page asks */
+function page(announcers = [], ethereum) {
+  const win = new EventTarget();
+  win.ethereum = ethereum;
+  win.addEventListener('eip6963:requestProvider', () => {
+    for (const detail of announcers) win.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail }));
+  });
+  return win;
+}
+const info = (uuid, name, icon = 'data:image/svg+xml;base64,PHN2Zz4=') => ({ uuid, name, icon, rdns: 'io.example' });
+
+test('discovery lists every wallet that answers, once each, in order', async () => {
+  const a = wallet(), b = wallet();
+  const list = await discoverWallets({ win: page([{ info: info('u1', 'Alpha'), provider: a }, { info: info('u2', 'Beta'), provider: b }, { info: info('u1', 'Alpha again'), provider: a }]), waitMs: 20 });
+  assert.deepEqual(list.map(w => w.name), ['Alpha', 'Beta']);
+  assert.equal(list[0].provider, a);
+});
+
+test('the same provider announced under two ids is listed once', async () => {
+  const a = wallet();
+  const list = await discoverWallets({ win: page([{ info: info('u1', 'Alpha'), provider: a }, { info: info('u2', 'Alpha'), provider: a }]), waitMs: 20 });
+  assert.equal(list.length, 1);
+});
+
+test('broken announcements are ignored', async () => {
+  const list = await discoverWallets({ win: page([{ info: info('u1', 'NoRequest'), provider: {} }, { provider: wallet() }, { info: { name: 'no uuid' }, provider: wallet() }, null]), waitMs: 20 });
+  assert.equal(list.length, 0);
+});
+
+test('names are cleaned and icons must be https or a data: image', async () => {
+  const list = await discoverWallets({ win: page([
+    { info: info('u1', 'Evil\u202Egnp.exe\u200B   wallet', 'javascript:alert(1)'), provider: wallet() },
+    { info: info('u2', '', 'https://example.com/i.png'), provider: wallet() },
+  ]), waitMs: 20 });
+  assert.equal(list[0].name, 'Evilgnp.exe wallet');
+  assert.equal(list[0].icon, null);
+  assert.equal(list[1].name, 'EVM wallet');
+  assert.equal(list[1].icon, 'https://example.com/i.png');
+  for (const bad of ['http://x/i.png', 'data:text/html;base64,PHA+', 'https://x/"onerror=', 'data:image/svg+xml,<svg onload=1>', 1, null]) assert.equal(safeIcon(bad), null, String(bad));
+});
+
+test('with no answers, a lone window.ethereum is offered; with none, the list is empty', async () => {
+  const injected = wallet();
+  const list = await discoverWallets({ win: page([], injected), waitMs: 20 });
+  assert.equal(list.length, 1); assert.equal(list[0].provider, injected); assert.equal(list[0].name, 'EVM wallet');
+  assert.deepEqual(await discoverWallets({ win: page([]), waitMs: 20 }), []);
+  const both = await discoverWallets({ win: page([{ info: info('u1', 'Alpha'), provider: wallet() }], injected), waitMs: 20 });
+  assert.equal(both.length, 1); assert.equal(both[0].name, 'Alpha');
+});
+
+test('the chain parameters are Tezos X Previewnet, chain 128064, XTZ with 18 decimals', () => {
+  assert.deepEqual(chainParams(NET), { chainId: TX, chainName: 'Tezos X Previewnet', nativeCurrency: { name: 'XTZ', symbol: 'XTZ', decimals: 18 }, rpcUrls: [NET.evmRpc] });
+});
+
+test('already on the chain: nothing is asked', async () => {
+  const w = wallet({ chain: TX });
+  await ensureChain(w, NET);
+  assert.deepEqual(w.calls, ['eth_chainId']);
+});
+
+test('a wallet that knows the chain is switched', async () => {
+  const w = wallet({ knows: true });
+  await ensureChain(w, NET);
+  assert.equal(w.chain, TX);
+  assert.ok(!w.calls.includes('wallet_addEthereumChain'));
+});
+
+test('a wallet that does not know the chain gets it added, also when 4902 is nested', async () => {
+  for (const nestedUnknown of [false, true]) {
+    const w = wallet({ nestedUnknown });
+    await ensureChain(w, NET);
+    assert.equal(w.chain, TX);
+    assert.deepEqual(w.added, chainParams(NET));
+  }
+});
+
+test('a wallet that says it switched but did not is caught', async () => {
+  await assert.rejects(() => ensureChain(wallet({ knows: true, lies: true }), NET), e => e.code === 'WRONG_NETWORK');
+});
+
+test('declining the switch or the add is REJECTED, and nothing else is asked after', async () => {
+  const w = wallet({ knows: true, reject: ['wallet_switchEthereumChain'] });
+  await assert.rejects(() => ensureChain(w, NET), e => e.code === 'REJECTED');
+  assert.ok(!w.calls.includes('wallet_addEthereumChain'));
+  await assert.rejects(() => ensureChain(wallet({ reject: ['wallet_addEthereumChain'] }), NET), e => e.code === 'REJECTED');
+});
+
+test('any other switch error is WALLET_ERROR, not an add', async () => {
+  const w = wallet({ knows: true, switchError: Object.assign(new Error('busy'), { code: -32002 }) });
+  await assert.rejects(() => ensureChain(w, NET), e => e.code === 'WALLET_ERROR');
+  assert.ok(!w.calls.includes('wallet_addEthereumChain'));
+});
+
+test('connect returns the EIP-55 address and leaves the wallet on the chain', async () => {
+  const w = wallet({ accounts: [ADDR.toLowerCase()] });
+  assert.equal(await connectEvm(w, NET), ADDR);
+  assert.equal(w.chain, TX);
+  assert.equal(w.calls[0], 'eth_requestAccounts');
+});
+
+test('connect refuses an empty, malformed or zero account, and a declined request', async () => {
+  for (const accounts of [[], null, ['not an address'], ['0x' + '0'.repeat(40)], [ADDR.slice(0, -1) + 'b']]) {
+    await assert.rejects(() => connectEvm(wallet({ accounts }), NET), e => e.code === 'NO_ACCOUNT', JSON.stringify(accounts));
+  }
+  await assert.rejects(() => connectEvm(wallet({ reject: ['eth_requestAccounts'] }), NET), e => e.code === 'REJECTED');
+});
+
+test('getActiveEvm never prompts, and is null off the chain or on error', async () => {
+  const on = wallet({ chain: TX });
+  assert.equal(await getActiveEvm(on, NET), ADDR);
+  assert.ok(!on.calls.includes('eth_requestAccounts'));
+  assert.equal(await getActiveEvm(wallet({ chain: '0x1' }), NET), null);
+  assert.equal(await getActiveEvm(wallet({ chain: TX, accounts: [] }), NET), null);
+  assert.equal(await getActiveEvm({ request: async () => { throw new Error('locked'); } }, NET), null);
+});
+
+test('onChain compares numerically, so leading zeros or case do not matter', async () => {
+  for (const chain of [TX, '0x1F440', '0x01f440']) assert.equal(await onChain(wallet({ chain }), NET), true, chain);
+  assert.equal(await onChain(wallet({ chain: '0x1f441' }), NET), false);
+});

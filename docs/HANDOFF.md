@@ -173,7 +173,7 @@ Queued 2 to 10 Dec 2026:
       wallet holds 5 XTZ ("Add test XTZ to continue"). Fixed: each case sets a 1 XTZ pot first.
 - [x] `npm run browser`: new suite `ui-m.mjs` (0x pre-check: refusing, node down, node hanging, all fine), and
       every older suite still passes with the shared EVM-node stub in `ui-check.mjs`.
-- [ ] `node mutate.mjs`: 25 new cases added 10 Dec for `js/evmcheck.js` (8), `recipientCheckView` (4) and
+- [x] `node mutate.mjs`: all 81 caught, CI run #6 (commit f10c177, 10 Dec, run by hand). 25 new cases added 10 Dec for `js/evmcheck.js` (8), `recipientCheckView` (4) and
       `js/evmtx.js` (13), 81 in total. Not run yet: start it from the Actions tab ("tests" > Run workflow), which
       runs the `mutate` job. Every line should say "caught"; a SURVIVED or SKIPPED line is a gap to fix.
 - [ ] The JSON-RPC error code for a refusal was never recorded (the check matches the message only). One real
@@ -181,6 +181,12 @@ Queued 2 to 10 Dec 2026:
 - [ ] On chain: build calldata with `buildEvmSplitTx` (js/evmtx.js) in place of `build()` in
       `docs/spike-scripts/evm-spike.mjs`, send cases A to C from the throwaway EVM key, check with `contracts/e2e.mjs`.
 - [x] Live site, Temple/Kukai: a garden with the refusing address is stopped before the wallet opens (owner, 10 Dec).
+
+Queued 10 Dec 2026 (EVM wallet route, step 1: `js/evmwallet.js`, not yet used by the app):
+- [ ] CI: new `test/evmwallet.test.mjs` (16 tests: discovery, cleaning names and icons, switch / add chain,
+      a wallet that claims to switch but does not, declines, connect, getActiveEvm).
+- [ ] With a real EVM wallet (once the dialog uses it): the wallet is listed, connecting adds Tezos X Previewnet
+      if missing and switches to it, and declining shows a plain message. Try one wallet that already has the chain.
 
 ## The owner's standing preferences
 

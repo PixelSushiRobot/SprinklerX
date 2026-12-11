@@ -35,6 +35,7 @@ test('Previewnet endpoints are the ones recorded in docs/TEZOSX_SPIKES.md', () =
   assert.equal(NETS.previewnet.kukaiLink, 'https://previewnet.tezosx.kukai.app');
   assert.equal(NETS.previewnet.evmRpc, 'https://evm.previewnet.tezosx.nomadic-labs.com');
   assert.equal(NETS.previewnet.evmChainId, 128064);
+  assert.equal(NETS.previewnet.evmChainName, 'Tezos X Previewnet');
   assert.equal(NETS.previewnet.evmGateway, '0xff00000000000000000000000000000000000007');
   for (const k of ['mainnet', 'shadownet']) assert.equal(NETS[k].evmRpc, undefined);
   for (const k of ['mainnet', 'shadownet']) assert.equal(NETS[k].evmGateway, undefined);

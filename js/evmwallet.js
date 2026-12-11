@@ -1,0 +1,124 @@
+/* EVM wallets in the browser: find them, connect one, and put it on the Tezos X chain.
+   Step 1 of the EVM wallet route (docs/HANDOFF.md). Nothing here signs or sends.
+
+   Discovery is EIP-6963: the page asks with an `eip6963:requestProvider` event and every
+   installed wallet answers with `eip6963:announceProvider` ({ info, provider }). That finds
+   several wallets side by side instead of whichever one grabbed `window.ethereum`. If none
+   answer, a lone `window.ethereum` is offered as a fallback.
+
+   Wallet names and icons come from browser extensions, which anyone can publish, so they are
+   cleaned like Web3.bio names (js/evmprofile.js) and an icon must be an https URL or a data:
+   image. Display only: the provider object is what is used, never anything parsed from the name.
+
+   `win` is passed in so the unit tests run without a browser. */
+import { cleanName } from './evmprofile.js';
+import { checkEvmAddress } from './evm-address.js';
+
+const SAFE_ICON = /^(https:\/\/[^\s"'<>]+|data:image\/(png|svg\+xml|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+)$/;
+export const safeIcon = u => (typeof u === 'string' && u.length < 100_000 && SAFE_ICON.test(u) ? u : null);
+
+const isProvider = p => !!p && typeof p.request === 'function';
+
+/* Resolves after `waitMs` with [{ id, name, icon, rdns, provider }], one per wallet, in the order
+   they answered. Never rejects. */
+export function discoverWallets({ win = window, waitMs = 400 } = {}) {
+  return new Promise(resolve => {
+    const found = new Map();
+    const onAnnounce = ev => {
+      const d = ev && ev.detail;
+      if (!d || !d.info || !isProvider(d.provider)) return;
+      const id = typeof d.info.uuid === 'string' && d.info.uuid ? d.info.uuid : null;
+      if (!id || found.has(id)) return;
+      if ([...found.values()].some(w => w.provider === d.provider)) return;   // the same wallet announced twice
+      found.set(id, {
+        id,
+        name: cleanName(d.info.name) || 'EVM wallet',
+        icon: safeIcon(d.info.icon),
+        rdns: typeof d.info.rdns === 'string' ? d.info.rdns.slice(0, 100) : '',
+        provider: d.provider,
+      });
+    };
+    win.addEventListener('eip6963:announceProvider', onAnnounce);
+    win.dispatchEvent(new Event('eip6963:requestProvider'));
+    setTimeout(() => {
+      win.removeEventListener('eip6963:announceProvider', onAnnounce);
+      const list = [...found.values()];
+      if (!list.length && isProvider(win.ethereum)) {
+        list.push({ id: 'injected', name: 'EVM wallet', icon: null, rdns: '', provider: win.ethereum });
+      }
+      resolve(list);
+    }, waitMs);
+  });
+}
+
+const hexChain = id => '0x' + Number(id).toString(16);
+
+/* what wallet_addEthereumChain needs to add Tezos X Previewnet to a wallet that lacks it */
+export function chainParams(net) {
+  return {
+    chainId: hexChain(net.evmChainId),
+    chainName: net.evmChainName,
+    nativeCurrency: { name: 'XTZ', symbol: 'XTZ', decimals: 18 },
+    rpcUrls: [net.evmRpc],
+  };
+}
+
+/* Errors this module throws carry a `code` the dialog can word plainly:
+     REJECTED       the person said no in the wallet
+     NO_ACCOUNT     the wallet returned no usable address
+     WRONG_NETWORK  the wallet is still not on the Tezos X chain after asking
+     WALLET_ERROR   anything else the wallet threw */
+const fail = (code, message, cause) => { const e = new Error(message); e.code = code; if (cause) e.cause = cause; return e; };
+/* MetaMask mobile and some others wrap the real code as { code: -32603, data: { originalError: { code } } } */
+const codes = e => [e && e.code, e && e.data && e.data.originalError && e.data.originalError.code];
+const isReject = e => codes(e).includes(4001);
+const isUnknownChain = e => codes(e).includes(4902) || /unrecognized chain|unknown chain/i.test(String(e && e.message));
+
+async function ask(provider, method, params) {
+  try { return await provider.request(params === undefined ? { method } : { method, params }); }
+  catch (e) { throw isReject(e) ? fail('REJECTED', 'you declined in the wallet', e) : e; }
+}
+
+/* Is the wallet on the Tezos X chain right now? */
+export async function onChain(provider, net) {
+  const id = await ask(provider, 'eth_chainId');
+  return typeof id === 'string' && parseInt(id, 16) === Number(net.evmChainId);
+}
+
+/* Put the wallet on the Tezos X chain: switch, or add it first if the wallet has never seen it.
+   Checks the chain again at the end, because some wallets resolve the switch without switching. */
+export async function ensureChain(provider, net) {
+  if (await onChain(provider, net)) return;
+  const chainId = hexChain(net.evmChainId);
+  try {
+    await ask(provider, 'wallet_switchEthereumChain', [{ chainId }]);
+  } catch (e) {
+    if (e && e.code === 'REJECTED') throw e;
+    if (!isUnknownChain(e)) throw fail('WALLET_ERROR', (e && e.message) || 'the wallet could not switch networks', e);
+    await ask(provider, 'wallet_addEthereumChain', [chainParams(net)]);
+    if (!(await onChain(provider, net))) await ask(provider, 'wallet_switchEthereumChain', [{ chainId }]);
+  }
+  if (!(await onChain(provider, net))) throw fail('WRONG_NETWORK', 'the wallet is not on ' + net.evmChainName);
+}
+
+/* Connect: ask for an account, then put the wallet on the Tezos X chain. Returns the EIP-55 address. */
+export async function connectEvm(provider, net) {
+  let accounts;
+  try { accounts = await ask(provider, 'eth_requestAccounts'); }
+  catch (e) { throw e && e.code === 'REJECTED' ? e : fail('WALLET_ERROR', (e && e.message) || 'the wallet did not connect', e); }
+  const first = Array.isArray(accounts) ? accounts[0] : null;
+  const check = checkEvmAddress(first);
+  if (!check.ok) throw fail('NO_ACCOUNT', 'the wallet returned no usable address');
+  await ensureChain(provider, net);
+  return check.address;
+}
+
+/* the already-connected address, without prompting; null if none or not on the Tezos X chain */
+export async function getActiveEvm(provider, net) {
+  try {
+    const accounts = await provider.request({ method: 'eth_accounts' });
+    const check = checkEvmAddress(Array.isArray(accounts) ? accounts[0] : null);
+    if (!check.ok || !(await onChain(provider, net))) return null;
+    return check.address;
+  } catch (e) { return null; }
+}

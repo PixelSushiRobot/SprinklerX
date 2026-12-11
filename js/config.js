@@ -27,6 +27,7 @@ export const NETS = {
     // For the EVM wallet route (js/evmtx.js): the chain an EVM wallet must be on, and the NAC
     // gateway precompile it calls (callMichelson), as used by docs/spike-scripts/evm-spike.mjs.
     evmChainId: 128064,
+    evmChainName: 'Tezos X Previewnet',
     evmGateway: '0xff00000000000000000000000000000000000007',
     testnet: true,
     tezosx: true,
