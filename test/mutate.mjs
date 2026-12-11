@@ -69,7 +69,39 @@ const MUTANTS = [
   ['js/evmprofile.js', '.slice(0, 40)', '.slice(0, 4000)', 'stop capping the name length'],
   ['js/evmprofile.js', "else if (r.status === 429 || r.status >= 500) return null;", "else if (false) return null;", 'cache a rate-limit or server error as "no profile"'],
   ['js/evmprofile.js', "catch (e) { return null; }", "catch (e) { cache.set(key, null); return null; }", 'cache an offline error as "no profile"'],
+  // the 0x pre-check (js/evmcheck.js)
+  ['js/evmcheck.js', "if ('result' in json && 'error' in json) return 'unknown';", '', 'trust a reply that has both a result and an error'],
+  ['js/evmcheck.js', "/^execution reverted\\b/i.test(e.message.trim())) return 'refuses';", "true) return 'refuses';", 'treat any node error as a refusal'],
+  ['js/evmcheck.js', "/^execution reverted\\b/i.test(e.message.trim())) return 'refuses';", "/^execution reverted\\b/i.test(e.message.trim())) return 'unknown';", 'never report a refusal'],
+  ['js/evmcheck.js', "if (status !== 'unknown') cache.set(key, status);", 'cache.set(key, status);', 'cache a failed lookup, so it never recovers'],
+  ['js/evmcheck.js', " + ':' + String(mutez);", ';', 'reuse a check made for a different amount'],
+  ['js/evmcheck.js', 'Math.max(1, Math.min(concurrency, evm.length))', 'evm.length', 'ask the node about every recipient at once'],
+  ['js/evmcheck.js', "filter(r => r && r.kind === 'evm')", 'filter(r => r)', 'ask the EVM node about tz recipients too'],
+  ['js/evmcheck.js', 'const WEI_PER_MUTEZ = 10n ** 12n;', 'const WEI_PER_MUTEZ = 10n ** 18n;', 'check with a wei amount 10^6 too large'],
+  // what the dialog says about it (recipientCheckView in js/tezosx.js)
+  ['js/tezosx.js', 'if (!check) return { block: true,', 'if (!check) return { block: false,', 'allow sending while the check is still running'],
+  ['js/tezosx.js', "block: true, loading: false, warn: '',", "block: false, loading: false, warn: '',", 'allow sending to a refusing recipient'],
+  ['js/tezosx.js', "block: false, loading: false, note: '',\n      warn: `[!] Couldn't", "block: true, loading: false, note: '',\n      warn: `[!] Couldn't", 'block a garden because the node could not answer'],
+  ['js/tezosx.js', 'x.addr.toLowerCase() === String(addr).toLowerCase()', 'x.addr === addr', 'lose the name of a refusing recipient when the case differs'],
+  // the EVM wallet transaction (js/evmtx.js)
+  ['js/evmtx.js', "r.kind === 'evm' ? concat([RIGHT,", "r.kind === 'evm' ? concat([LEFT,", 'pack a 0x recipient as Left'],
+  ['js/evmtx.js', 'let b = Number(n & 0x3fn); n >>= 6n;', 'let b = Number(n & 0x7fn); n >>= 7n;', 'wrong first byte of an amount'],
+  ['js/evmtx.js', 'tz2: { v: [6, 161, 161], tag: [0, 1] },', 'tz2: { v: [6, 161, 161], tag: [0, 0] },', 'encode a tz2 address as tz1'],
+  ['js/evmtx.js', 'concat([Uint8Array.of(1), hash, Uint8Array.of(0)])', 'concat([Uint8Array.of(1), hash])', 'drop the KT1 padding byte'],
+  ['js/evmtx.js', "for (let i = 0; i < 4; i++) if (sum[i] !== d[23 + i]) throw new Error('bad checksum: ' + addr);", '', 'pack a tz address with a wrong checksum'],
+  ['js/evmtx.js', 'const offsets = [96,', 'const offsets = [64,', 'wrong ABI offset for the contract name'],
+  ['js/evmtx.js', "(BigInt(mutez) * WEI_PER_MUTEZ).toString(16)", "(BigInt(mutez) * 10n ** 18n).toString(16)", 'attach a pot 10^6 too large'],
+  ['js/evmtx.js', 'plan.recipients.length > MAX_EVM_ROUTE_RECIPIENTS)', 'plan.recipients.length > MAX_EVM_ROUTE_RECIPIENTS + 1)', 'allow 81 recipients on the EVM route'],
+  ['js/evmtx.js', "if (!tx || String(tx.to).toLowerCase() !== String(net.evmGateway).toLowerCase()) fail('wrong gateway');", "if (!tx) fail('wrong gateway');", 'sign a transaction to the wrong gateway'],
+  ['js/evmtx.js', "if (BigInt(tx.value) !== plan.potMutez * WEI_PER_MUTEZ) fail('value is not the pot');", '', 'skip the value check'],
+  ['js/evmtx.js', "if (call.contract !== net.contract) fail('wrong contract');", '', 'skip the contract check'],
+  ['js/evmtx.js', "g.kind === 'evm' ? g.addr === w.addr :", "g.kind === 'evm' ? g.addr.toLowerCase() === w.addr.toLowerCase() :", 'accept a 0x whose letter case changed'],
+  ['js/evmtx.js', "if (sum !== plan.potMutez) fail('shares do not add up to the pot');", '', 'skip the EVM sum check'],
 ];
+// Not here, on purpose: the send guard in js/overlay.js (`if (recipientCheckView(...).block) return;`). overlay.js
+// touches the DOM and has no unit tests; the browser suite ui-m.mjs covers it ("forcing a click still sends nothing").
+// Also not here: removing the abort timer in js/evmcheck.js. The timeout test would then hang until the 120 s run
+// limit, which counts as caught but makes every mutation run 2 minutes slower.
 // Not here, on purpose: `if (prof && creators.includes(c))` -> `if (prof)` in js/api.js is an EQUIVALENT mutant. A
 // recipient removed while its lookup is in flight is no longer displayed or paid, so applying a name to it changes
 // nothing anyone can observe. (The browser suite still checks that such a recipient stays removed.)

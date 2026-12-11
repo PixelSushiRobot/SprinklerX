@@ -160,7 +160,8 @@ result, and deletes the lines that pass. Pushes also run `npm test` and `npm run
 (`.github/workflows/test.yml`), so a green check there covers the first two items below.
 
 Queued 2 to 10 Dec 2026:
-- [ ] `cd test && npm test`: new `evmcheck.test.mjs` (9), `recipient-check-view.test.mjs` (8), `evmtx.test.mjs` (11),
+- [x] Passed in CI, run #4 (commit fc8d6b3, 10 Dec): `npm test` and `npm run browser`, including ui-m.mjs.
+- [x] `cd test && npm test`: new `evmcheck.test.mjs` (9), `recipient-check-view.test.mjs` (8), `evmtx.test.mjs` (11),
       plus the new `evmRpc` / `evmChainId` / `evmGateway` asserts in `config.test.mjs`.
       First CI run (10 Dec, commit 8120526): 153 of 155 passed. The 2 failures were fixed after it: a reply
       with both `result` and `error` now counts as unknown (evmcheck.js), and one evmtx test changed the wrong recipient.
@@ -170,10 +171,11 @@ Queued 2 to 10 Dec 2026:
       Third run (commit 00061f0): unit tests and all older suites passed; in ui-m.mjs the refusing-recipient case
       passed in full. The other three cases failed only because the suite left the default 90 XTZ pot while the stub
       wallet holds 5 XTZ ("Add test XTZ to continue"). Fixed: each case sets a 1 XTZ pot first.
-- [ ] `npm run browser`: new suite `ui-m.mjs` (0x pre-check: refusing, node down, node hanging, all fine), and
+- [x] `npm run browser`: new suite `ui-m.mjs` (0x pre-check: refusing, node down, node hanging, all fine), and
       every older suite still passes with the shared EVM-node stub in `ui-check.mjs`.
-- [ ] `node mutate.mjs`: no mutation cases exist yet for `js/evmcheck.js`, `recipientCheckView` or `js/evmtx.js`.
-      Add some, then confirm all are caught.
+- [ ] `node mutate.mjs`: 25 new cases added 10 Dec for `js/evmcheck.js` (8), `recipientCheckView` (4) and
+      `js/evmtx.js` (13), 81 in total. Not run yet: start it from the Actions tab ("tests" > Run workflow), which
+      runs the `mutate` job. Every line should say "caught"; a SURVIVED or SKIPPED line is a gap to fix.
 - [ ] The JSON-RPC error code for a refusal was never recorded (the check matches the message only). One real
       `eth_estimateGas` to `0x2306c83638bECFf7F567d5b330602D0dDb5780af` with a value settles it.
 - [ ] On chain: build calldata with `buildEvmSplitTx` (js/evmtx.js) in place of `build()` in
