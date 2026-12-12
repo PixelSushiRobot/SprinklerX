@@ -190,7 +190,10 @@ Queued 10 Dec 2026 (EVM wallet route, step 1: `js/evmwallet.js`, not yet used by
 
 ## The owner's standing preferences
 
-- UI says "Tezos wallet" and "EVM wallet", never a wallet brand. The network follows from who pays and who is
+- Wallet wording (owner, 11 Dec 2026, replaces "never a wallet brand"): describe features and actions generically
+  ("Tezos wallet", "EVM wallet", "connect your EVM wallet"). When the person picks from a list of installed or
+  supported wallets, show each wallet's own name and icon (e.g. MetaMask, Rabby, Rainbow). Once connected, show
+  the connected wallet's name too when it is known. The network follows from who pays and who is
   paid; users should not pick it (the old hidden `t` toggle for Shadownet still exists and is left alone).
 - Be honest about what was verified and how: separate "seen on chain", "tested with a stub" and "reported".
 - Previewnet is free and the default for Tezos X while testing; real tez only on the old L1 route.

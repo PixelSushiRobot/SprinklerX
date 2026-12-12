@@ -35,7 +35,7 @@ The network follows from who is paying and who is being paid; it's not a setting
 | Units          | Everything is computed in mutez. EVM values are `mutez × 10¹²`, so nothing gets truncated.                                                                        |
 | Wallet library | Stay on Octez Connect 5.0.5 with network type `tezosx-previewnet`, not the ECAD fork.                                                                             |
 | Kukai          | Supported on L1. Previewnet support is to be tested; if it fails, open a pull request upstream and point users to Temple, Umami or an EVM wallet in the meantime. |
-| Wallet wording | "Tezos wallet" and "EVM wallet". No brand names. EVM wallets are discovered through EIP-6963.                                                                     |
+| Wallet wording | "Tezos wallet" and "EVM wallet" when describing features. A list of wallets to pick from shows each one's own name and icon, and a connected wallet shows its name when known. EVM wallets are discovered through EIP-6963. |
 | Funding        | When a balance is short, show the numbers and link to the faucet or bridge. No bridging inside the app.                                                           |
 | EVM names      | Web3.bio without a key: exact names and pasted `0x`, a forward check on reverse names, alias detection via RPC, and recent recipients. No prefix search.          |
 | Old routes     | L1 and Shadownet batch payouts stay available, chosen automatically or under advanced settings.                                                                   |
