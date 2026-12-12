@@ -1,0 +1,211 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildPlan, planKey } from '../js/plan.js';
+import { shortAddr } from '../js/tezosx.js';
+import { executeEvm, evmBalanceCheck, getBalanceWei, waitForReceipt, isTxHash, EVM_MIN_RESERVE_MUTEZ } from '../js/evmsend.js';
+import { buildEvmSplitTx, decodeCall, unpackSplitParameter } from '../js/evmtx.js';
+import { NETS } from '../js/config.js';
+
+const NET = { ...NETS.previewnet };
+const EVM = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
+const TZ = 'tz1burnburnburnburnburnburnburjAYjjX';
+const FROM = '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA';
+const HASH = '0x' + 'ab'.repeat(32);
+const WEI = 10n ** 12n;
+const XTZ = 10n ** 18n;
+
+const garden = () => [
+  { id: 'a', kind: 'tz', addr: TZ, name: 'alice', _loading: false, _err: null },
+  { id: 'b', kind: 'evm', addr: EVM, name: shortAddr(EVM), checksummed: true, _loading: false, _err: null },
+];
+const POT = '1';
+const shown = () => planKey(buildPlan(garden(), [50, 50], POT).plan);
+const hex = n => '0x' + BigInt(n).toString(16);
+
+/* a fake Tezos X EVM node. Each field is the reply for that method (a function gets the params). */
+function node(over = {}) {
+  const asked = [];
+  const replies = {
+    eth_getBalance: { result: hex(5n * XTZ) },
+    eth_estimateGas: { result: hex(2_500_000n) },
+    eth_gasPrice: { result: hex(1_000_000_000n) },
+    eth_getTransactionReceipt: { result: { status: '0x1', gasUsed: '0x2a' } },
+    ...over,
+  };
+  const fetchFn = async (url, opts) => {
+    const { method, params } = JSON.parse(opts.body);
+    asked.push([url, method, params]);
+    let v = replies[method];
+    if (typeof v === 'function') v = v(params);
+    if (v instanceof Error) throw v;
+    return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, ...v }) };
+  };
+  return { fetchFn, asked };
+}
+/* a fake EVM wallet: records every eth_sendTransaction */
+function wallet({ chain = '0x1f440', send = async () => HASH } = {}) {
+  const sent = [];
+  return {
+    sent,
+    async request({ method, params }) {
+      if (method === 'eth_chainId') return chain;
+      if (method === 'eth_sendTransaction') { sent.push(params[0]); return send(params[0]); }
+      throw new Error('unexpected ' + method);
+    },
+  };
+}
+const run = ({ n = node(), w = wallet(), ...args } = {}) =>
+  executeEvm({ creators: garden(), percents: [50, 50], potText: POT, shownKey: shown(), net: NET, from: FROM, provider: w, deps: { fetchFn: n.fetchFn, sleep: async () => {} }, ...args })
+    .then(r => ({ r, n, w }));
+
+test('a good send: one transaction, to the gateway, with the pot, the plan and 20% gas headroom', async () => {
+  const { r, n, w } = await run();
+  assert.equal(r.status, 'applied');
+  assert.equal(r.hash, HASH);
+  assert.equal(w.sent.length, 1);
+  const tx = w.sent[0];
+  assert.equal(tx.from, FROM);
+  assert.equal(tx.to, NET.evmGateway);
+  assert.equal(BigInt(tx.value), 1_000_000n * WEI);
+  assert.equal(BigInt(tx.gas), 3_000_000n);
+  const got = unpackSplitParameter(decodeCall(tx.data).paramHex);
+  assert.deepEqual(got.map(x => [x.kind, x.mutez]), [['tz', 500_000n], ['evm', 500_000n]]);
+  assert.ok(n.asked.every(([url]) => url === NET.evmRpc), 'chain reads go to the node');
+  const est = n.asked.find(([, m]) => m === 'eth_estimateGas')[2][0];
+  assert.equal(est.from, FROM); assert.equal(est.to, NET.evmGateway); assert.equal(est.data, tx.data);
+});
+
+test('a changed garden is refused before anything is asked', async () => {
+  const n = node();
+  const { r, w } = await run({ n, shownKey: 'something else' });
+  assert.equal(r.status, 'changed');
+  assert.equal(w.sent.length, 0); assert.equal(n.asked.length, 0);
+});
+
+test('a network without the route is refused', async () => {
+  for (const net of [NETS.mainnet, { ...NET, contract: '' }, { ...NET, evmGateway: undefined }, { ...NET, enabled: false }]) {
+    const { r, w } = await run({ net });
+    assert.equal(r.status, 'refused'); assert.equal(w.sent.length, 0);
+  }
+});
+
+test('more than 80 recipients is refused on this route', async () => {
+  const many = Array.from({ length: 81 }, (_, i) => ({ id: 'x' + i, kind: 'evm', addr: '0x' + (i + 1).toString(16).padStart(40, '0'), name: '', _loading: false, _err: null }));
+  const pct = many.map(() => 100 / 81);
+  const { r, w } = await run({ creators: many, percents: pct, potText: '10', shownKey: planKey(buildPlan(many, pct, '10').plan) });
+  assert.equal(r.status, 'refused'); assert.match(r.reason, /up to 80/);
+  assert.equal(w.sent.length, 0);
+});
+
+test('a builder that changes the plan throws, and nothing is signed', async () => {
+  const w = wallet();
+  const faulty = async (plan, net) => { const tx = await buildEvmSplitTx(plan, net); return { ...tx, value: hex(BigInt(tx.value) + 1n) }; };
+  await assert.rejects(() => run({ w, buildTx: faulty }), /does not match the plan/);
+  assert.equal(w.sent.length, 0);
+});
+
+test('a wallet on another chain is stopped before anything else', async () => {
+  const n = node();
+  const { r, w } = await run({ n, w: wallet({ chain: '0x1' }) });
+  assert.equal(r.status, 'network'); assert.equal(w.sent.length, 0);
+  assert.equal(n.asked.length, 0);
+});
+
+test('not enough for pot + 0.03 XTZ: funds, before the gas estimate', async () => {
+  const n = node({ eth_getBalance: { result: hex(1_029_999n * WEI) } });
+  const { r, w } = await run({ n });
+  assert.equal(r.status, 'funds'); assert.equal(r.check.short, 1n);
+  assert.ok(!n.asked.some(([, m]) => m === 'eth_estimateGas'));
+  assert.equal(w.sent.length, 0);
+});
+
+test('enough for the floor but not the estimated fee: funds', async () => {
+  // fee = 3,000,000 gas x 20 gwei = 0.06 XTZ, above the 0.03 floor
+  const n = node({ eth_getBalance: { result: hex(1_050_000n * WEI) }, eth_gasPrice: { result: hex(20_000_000_000n) } });
+  const { r, w } = await run({ n });
+  assert.equal(r.status, 'funds'); assert.equal(r.check.reserve, 60_000n);
+  assert.equal(w.sent.length, 0);
+});
+
+test('a balance that cannot be read is funds/unknown, never a guess', async () => {
+  const { r, w } = await run({ n: node({ eth_getBalance: new Error('offline') }) });
+  assert.equal(r.status, 'funds'); assert.equal(r.check.unknown, true);
+  assert.equal(w.sent.length, 0);
+});
+
+test('a refusing recipient (execution reverted) is refused and named as the cause', async () => {
+  const { r, w } = await run({ n: node({ eth_estimateGas: { error: { code: 3, message: 'execution reverted', data: '0x' } } }) });
+  assert.equal(r.status, 'refused'); assert.match(r.reason, /can't receive tez/);
+  assert.equal(w.sent.length, 0);
+});
+
+test('any other estimate failure, or no gas price, is refused without sending', async () => {
+  for (const over of [
+    { eth_estimateGas: { error: { code: -32000, message: 'missing revert data' } } },
+    { eth_estimateGas: new Error('503') },
+    { eth_gasPrice: { error: { message: 'busy' } } },
+  ]) {
+    const { r, w } = await run({ n: node(over) });
+    assert.equal(r.status, 'refused', JSON.stringify(over)); assert.match(r.reason, /network fee/);
+    assert.equal(w.sent.length, 0);
+  }
+});
+
+test('declining in the wallet is cancelled; another wallet error is error', async () => {
+  const decline = await run({ w: wallet({ send: async () => { throw Object.assign(new Error('User rejected'), { code: 4001 }); } }) });
+  assert.equal(decline.r.status, 'cancelled');
+  const nested = await run({ w: wallet({ send: async () => { throw Object.assign(new Error('x'), { code: -32603, data: { originalError: { code: 4001 } } }); } }) });
+  assert.equal(nested.r.status, 'cancelled');
+  const other = await run({ w: wallet({ send: async () => { throw new Error('boom'); } }) });
+  assert.equal(other.r.status, 'error');
+});
+
+test('a wallet that returns no hash or a bad one: error or unknown-hash, and no receipt is polled', async () => {
+  const none = await run({ w: wallet({ send: async () => null }) });
+  assert.equal(none.r.status, 'error');
+  const n = node();
+  const bad = await run({ n, w: wallet({ send: async () => '../x' }) });
+  assert.equal(bad.r.status, 'unknown-hash');
+  assert.ok(!n.asked.some(([, m]) => m === 'eth_getTransactionReceipt'));
+});
+
+test('a reverted receipt is failed; no receipt in time is timeout, with one send only', async () => {
+  const failed = await run({ n: node({ eth_getTransactionReceipt: { result: { status: '0x0', gasUsed: '0x1' } } }) });
+  assert.equal(failed.r.status, 'failed');
+  let t = 0;
+  const n = node({ eth_getTransactionReceipt: { result: null } });
+  const w = wallet();
+  const r = await executeEvm({ creators: garden(), percents: [50, 50], potText: POT, shownKey: shown(), net: NET, from: FROM, provider: w,
+    deps: { fetchFn: n.fetchFn, sleep: async () => { t += 3000; }, now: () => t, timeoutMs: 9000 } });
+  assert.equal(r.status, 'timeout');
+  assert.equal(w.sent.length, 1);
+});
+
+test('the balance check: floored wei, 0.03 XTZ floor, estimated fee above it', () => {
+  const plan = { potMutez: 1_000_000n, recipients: [] };
+  assert.equal(EVM_MIN_RESERVE_MUTEZ, 30_000n);
+  assert.deepEqual(evmBalanceCheck(1_030_000n * WEI, plan), { ok: true, balance: 1_030_000n, need: 1_030_000n, reserve: 30_000n, short: 0n });
+  assert.equal(evmBalanceCheck(1_030_000n * WEI - 1n, plan).ok, false);   // a fraction of a mutez short
+  assert.equal(evmBalanceCheck(5n * XTZ, plan, 40_000n * WEI + 1n).reserve, 40_001n);   // fee rounded up
+  assert.equal(evmBalanceCheck(5n * XTZ, plan, 10n * WEI).reserve, 30_000n);
+  assert.deepEqual(evmBalanceCheck(null, plan), { ok: false, unknown: true, need: 1_030_000n, reserve: 30_000n });
+});
+
+test('balance reads retry, then give up as null', async () => {
+  let k = 0;
+  const flaky = async () => ({ ok: true, json: async () => (++k < 3 ? { error: { message: 'busy' } } : { result: '0x10' }) });
+  assert.equal(await getBalanceWei(NET.evmRpc, FROM, { fetchFn: flaky, sleep: async () => {} }), 16n);
+  assert.equal(await getBalanceWei(NET.evmRpc, FROM, { fetchFn: async () => ({ ok: false }), sleep: async () => {} }), null);
+  assert.equal(await getBalanceWei(NET.evmRpc, FROM, { fetchFn: async () => ({ ok: true, json: async () => ({ result: 'lots' }) }), sleep: async () => {} }), null);
+});
+
+test('receipt polling keeps going through blips', async () => {
+  let k = 0;
+  const f = async () => { k++; if (k === 1) throw new Error('blip'); return { ok: true, json: async () => ({ result: k < 3 ? null : { status: '0x1' } }) }; };
+  assert.equal((await waitForReceipt(NET.evmRpc, HASH, { fetchFn: f, sleep: async () => {} })).state, 'applied');
+});
+
+test('only a 0x + 64 hex string is a transaction hash', () => {
+  assert.ok(isTxHash(HASH));
+  for (const bad of ['0x' + 'a'.repeat(63), HASH + '0', 'ab'.repeat(32), '0x' + 'g'.repeat(64), null, 5]) assert.ok(!isTxHash(bad), String(bad));
+});

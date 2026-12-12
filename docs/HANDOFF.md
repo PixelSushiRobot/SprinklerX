@@ -188,6 +188,14 @@ Queued 10 Dec 2026 (EVM wallet route, step 1: `js/evmwallet.js`, not yet used by
 - [ ] With a real EVM wallet (once the dialog uses it): the wallet is listed, connecting adds Tezos X Previewnet
       if missing and switches to it, and declining shows a plain message. Try one wallet that already has the chain.
 
+Queued 12 Dec 2026 (EVM wallet route, step 2: `js/evmsend.js`, not yet used by the app):
+- [ ] CI: new `test/evmsend.test.mjs` (18 tests: good send, changed garden, no route, over 80, faulty builder,
+      wrong chain, funds against the 0.03 XTZ floor and the estimated fee, unreadable balance, refusing recipient,
+      other estimate failures, decline, bad hash, reverted receipt, timeout with one send only).
+- [ ] Mutation cases for `js/evmwallet.js` and `js/evmsend.js` (none yet).
+- [ ] On chain, once the dialog uses it: a real EVM wallet pays a mixed garden on Previewnet, then `contracts/e2e.mjs`
+      confirms each share. This also covers the older `buildEvmSplitTx` on-chain item.
+
 ## The owner's standing preferences
 
 - Wallet wording (owner, 11 Dec 2026, replaces "never a wallet brand"): describe features and actions generically
