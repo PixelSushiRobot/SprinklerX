@@ -192,7 +192,9 @@ Queued 12 Dec 2026 (EVM wallet route, step 2: `js/evmsend.js`, not yet used by t
 - [ ] CI: new `test/evmsend.test.mjs` (18 tests: good send, changed garden, no route, over 80, faulty builder,
       wrong chain, funds against the 0.03 XTZ floor and the estimated fee, unreadable balance, refusing recipient,
       other estimate failures, decline, bad hash, reverted receipt, timeout with one send only).
-- [ ] Mutation cases for `js/evmwallet.js` and `js/evmsend.js` (none yet).
+- [x] CI: `test/evmsend.test.mjs` passed, run #9 (commit 5d0f758, 12 Dec). `evmwallet.test.mjs` passed, run #7 (bfbca5c).
+- [ ] Mutation cases for `js/evmwallet.js` (11) and `js/evmsend.js` (16) added 12 Dec, 108 in total. Not run yet:
+      Actions tab > "tests" > Run workflow. Every line should say "caught".
 - [ ] On chain, once the dialog uses it: a real EVM wallet pays a mixed garden on Previewnet, then `contracts/e2e.mjs`
       confirms each share. This also covers the older `buildEvmSplitTx` on-chain item.
 
