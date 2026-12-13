@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discoverWallets, safeIcon, chainParams, onChain, ensureChain, connectEvm, getActiveEvm } from '../js/evmwallet.js';
+import { discoverWallets, safeIcon, chainParams, onChain, ensureChain, connectEvm, getActiveEvm, manualChainText } from '../js/evmwallet.js';
 import { NETS } from '../js/config.js';
 
 const NET = NETS.previewnet;
@@ -9,7 +9,7 @@ const ADDR = '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA';
 
 /* a fake EIP-1193 wallet. `knows`: whether it already has the Tezos X chain. `lies`: resolves a
    switch without switching. `reject`: methods the person declines (code 4001). */
-function wallet({ chain = '0x1', knows = false, lies = false, reject = [], accounts = [ADDR], switchError = null, nestedUnknown = false } = {}) {
+function wallet({ chain = '0x1', knows = false, lies = false, reject = [], accounts = [ADDR], switchError = null, nestedUnknown = false, addError = null } = {}) {
   const calls = [];
   const w = {
     chain,
@@ -27,7 +27,7 @@ function wallet({ chain = '0x1', knows = false, lies = false, reject = [], accou
             : Object.assign(new Error('Unrecognized chain ID'), { code: 4902 });
           if (!lies) w.chain = params[0].chainId;
           return null;
-        case 'wallet_addEthereumChain': w.added = params[0]; knows = true; w.chain = params[0].chainId; return null;
+        case 'wallet_addEthereumChain': if (addError) throw addError; w.added = params[0]; knows = true; w.chain = params[0].chainId; return null;
         default: throw new Error('unexpected ' + method);
       }
     },
@@ -122,10 +122,34 @@ test('declining the switch or the add is REJECTED, and nothing else is asked aft
   await assert.rejects(() => ensureChain(wallet({ reject: ['wallet_addEthereumChain'] }), NET), e => e.code === 'REJECTED');
 });
 
-test('any other switch error is WALLET_ERROR, not an add', async () => {
+test('a busy wallet (-32002, also nested) is WALLET_ERROR, not an add', async () => {
   const w = wallet({ knows: true, switchError: Object.assign(new Error('busy'), { code: -32002 }) });
   await assert.rejects(() => ensureChain(w, NET), e => e.code === 'WALLET_ERROR');
   assert.ok(!w.calls.includes('wallet_addEthereumChain'));
+  const n = wallet({ knows: true, switchError: Object.assign(new Error('Internal'), { code: -32603, data: { originalError: { code: -32002 } } }) });
+  await assert.rejects(() => ensureChain(n, NET), e => e.code === 'WALLET_ERROR');
+  assert.ok(!n.calls.includes('wallet_addEthereumChain'));
+});
+
+test('a switch refused in other words (Rainbow: "Chain Id not supported") still gets the chain added', async () => {
+  const w = wallet({ switchError: Object.assign(new Error('Chain Id not supported'), { code: -32603 }) });
+  await ensureChain(w, NET);
+  assert.equal(w.chain, TX);
+  assert.deepEqual(w.added, chainParams(NET));
+});
+
+test('a wallet that cannot add the chain is ADD_FAILED; declining the add stays REJECTED', async () => {
+  const addError = Object.assign(new Error('Chain Id not supported'), { code: -32603 });
+  const w = wallet({ switchError: addError, addError });
+  await assert.rejects(() => ensureChain(w, NET), e => e.code === 'ADD_FAILED' && e.cause === addError);
+  const declined = Object.assign(new Error('User rejected'), { code: 4001 });
+  await assert.rejects(() => ensureChain(wallet({ switchError: addError, addError: declined }), NET), e => e.code === 'REJECTED');
+});
+
+test('the details for adding the network by hand', () => {
+  const t = manualChainText(NET);
+  for (const part of ['Tezos X Previewnet', NET.evmRpc, '128064', 'XTZ', NET.evmExplorer]) assert.ok(t.includes(part), part);
+  assert.ok(!manualChainText({ ...NET, evmExplorer: undefined }).includes('Explorer'));
 });
 
 test('connect returns the EIP-55 address and leaves the wallet on the chain', async () => {

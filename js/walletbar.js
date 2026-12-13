@@ -10,6 +10,7 @@ import { $ } from './dom.js';
 import { creators } from './state.js';
 import { routeFor } from './tezosx.js';
 import { tezosxNet, TEZOSX_KEY, getPayNetKey } from './config.js';
+import { manualChainText } from './evmwallet.js';
 import { getSession, onSession, connectTezos, connectEvmWallet, disconnect, listEvmWallets, lastChoice, restoreSession } from './session.js';
 
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
@@ -24,6 +25,9 @@ export function sessionLabel(s) {
   return who + ' · ' + shortAddr(s.address);
 }
 
+/* The wallet refused to add the network: give the details to add it by hand. */
+export const addFailedText = () => "Your wallet couldn't add Tezos X Previewnet. Add it in the wallet's network settings (" + manualChainText(tezosxNet()) + '), then connect again.';
+
 /* One plain sentence for a failed connect. Tezos wording is the one the dialog always used. */
 export function connectErrorText(e, kind) {
   const m = (e && e.message) || '';
@@ -31,6 +35,7 @@ export function connectErrorText(e, kind) {
   if (e && e.code === 'NO_ACCOUNT') return "The wallet didn't share an account. Unlock it and try again.";
   if (kind === 'evm') {
     if (e && e.code === 'WRONG_NETWORK') return "Your wallet didn't switch to Tezos X Previewnet. Switch it in the wallet and try again.";
+    if (e && e.code === 'ADD_FAILED') return addFailedText();
     return 'The wallet could not connect' + (m ? ': ' + m : '.');
   }
   if (e && e.code === 'WRONG_NETWORK') return 'That wallet account is on a different network. Switch it to Tezos X Previewnet in the wallet, or use another account.';

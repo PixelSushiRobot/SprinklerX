@@ -73,7 +73,7 @@ const fail = (code, message, cause) => { const e = new Error(message); e.code = 
 /* MetaMask mobile and some others wrap the real code as { code: -32603, data: { originalError: { code } } } */
 const codes = e => [e && e.code, e && e.data && e.data.originalError && e.data.originalError.code];
 const isReject = e => codes(e).includes(4001);
-const isUnknownChain = e => codes(e).includes(4902) || /unrecognized chain|unknown chain/i.test(String(e && e.message));
+const isBusy = e => codes(e).includes(-32002);
 
 async function ask(provider, method, params) {
   try { return await provider.request(params === undefined ? { method } : { method, params }); }
@@ -86,7 +86,17 @@ export async function onChain(provider, net) {
   return typeof id === 'string' && parseInt(id, 16) === Number(net.evmChainId);
 }
 
+/* The network details a person types into the wallet when it won't add the chain itself. */
+export function manualChainText(net) {
+  return 'Network: ' + net.evmChainName + ' · RPC: ' + net.evmRpc + ' · Chain ID: ' + Number(net.evmChainId) +
+    ' · Symbol: XTZ' + (net.evmExplorer ? ' · Explorer: ' + net.evmExplorer : '');
+}
+
 /* Put the wallet on the Tezos X chain: switch, or add it first if the wallet has never seen it.
+   Wallets don't agree on how to say "unknown chain": MetaMask uses code 4902, Rainbow says
+   "Chain Id not supported" with another code. So any refused switch leads to an add, except a
+   decline or "a request is already open" (-32002). If the add fails too, the error carries the
+   details for adding the network by hand (ADD_FAILED).
    Checks the chain again at the end, because some wallets resolve the switch without switching. */
 export async function ensureChain(provider, net) {
   if (await onChain(provider, net)) return;
@@ -95,9 +105,17 @@ export async function ensureChain(provider, net) {
     await ask(provider, 'wallet_switchEthereumChain', [{ chainId }]);
   } catch (e) {
     if (e && e.code === 'REJECTED') throw e;
-    if (!isUnknownChain(e)) throw fail('WALLET_ERROR', (e && e.message) || 'the wallet could not switch networks', e);
-    await ask(provider, 'wallet_addEthereumChain', [chainParams(net)]);
-    if (!(await onChain(provider, net))) await ask(provider, 'wallet_switchEthereumChain', [{ chainId }]);
+    if (isBusy(e)) throw fail('WALLET_ERROR', 'the wallet already has a request open. Finish or close it in the wallet, then try again', e);
+    try {
+      await ask(provider, 'wallet_addEthereumChain', [chainParams(net)]);
+    } catch (e2) {
+      if (e2 && e2.code === 'REJECTED') throw e2;
+      throw fail('ADD_FAILED', 'the wallet could not add ' + net.evmChainName, e2);
+    }
+    if (!(await onChain(provider, net))) {
+      try { await ask(provider, 'wallet_switchEthereumChain', [{ chainId }]); }
+      catch (e3) { if (e3 && e3.code === 'REJECTED') throw e3; }   // otherwise the check below reports it
+    }
   }
   if (!(await onChain(provider, net))) throw fail('WRONG_NETWORK', 'the wallet is not on ' + net.evmChainName);
 }

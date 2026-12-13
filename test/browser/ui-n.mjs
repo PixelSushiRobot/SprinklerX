@@ -9,7 +9,8 @@ const FROM = '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA';
 const GATEWAY = '0xff00000000000000000000000000000000000007';
 const cors = { 'access-control-allow-origin': '*' };
 
-/* a fake EVM wallet that announces itself the EIP-6963 way. `authorized` survives a reload
+/* a fake EVM wallet that announces itself the EIP-6963 way. `rainbow`: refuses an unknown chain in its own words, not 4902.
+   `addFails`: refuses to add a chain. `authorized` survives a reload
    (sessionStorage), like a real wallet that remembers the site. */
 await page.addInitScript(() => {
   const st = window.__evm = { chain: '0x1f440', knows: true, sent: [], calls: [], reject: [], addr: '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA', hash: '0x' + 'ab'.repeat(32) };
@@ -23,9 +24,9 @@ await page.addInitScript(() => {
         case 'eth_requestAccounts': authorized(true); return [st.addr];
         case 'eth_chainId': return st.chain;
         case 'wallet_switchEthereumChain':
-          if (!st.knows) throw Object.assign(new Error('Unrecognized chain ID'), { code: 4902 });
+          if (!st.knows) throw st.rainbow ? Object.assign(new Error('Chain Id not supported'), { code: -32603 }) : Object.assign(new Error('Unrecognized chain ID'), { code: 4902 });
           st.chain = params[0].chainId; return null;
-        case 'wallet_addEthereumChain': st.added = params[0]; st.knows = true; st.chain = params[0].chainId; return null;
+        case 'wallet_addEthereumChain': if (st.addFails) throw Object.assign(new Error('Chain Id not supported'), { code: -32603 }); st.added = params[0]; st.knows = true; st.chain = params[0].chainId; return null;
         case 'eth_sendTransaction': st.sent.push(params[0]); return st.hash;
         case 'wallet_revokePermissions': authorized(false); return null;
         default: throw new Error('unsupported ' + method);
@@ -110,6 +111,25 @@ try {
   await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
   check('wrong chain: "switch network" moves the wallet to Tezos X', (await evm()).chain === '0x1f440');
   check('wrong chain: then send is allowed', !(await btnOff()), await text('#confirmNote'));
+
+  // 5b. a wallet that refuses an unknown chain in its own words (Rainbow: "Chain Id not supported"): still added
+  await page.click('#ovClose');
+  await setEvm({ chain: '0x1', knows: false, rainbow: true, added: null });
+  await page.click('#sprinkleBtn'); await page.waitForTimeout(1500);
+  await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
+  const w5 = await evm();
+  check('"Chain Id not supported": the chain is still added and switched', !!w5.added && w5.chain === '0x1f440', JSON.stringify([w5.added && w5.added.chainId, w5.chain]));
+
+  // 5c. a wallet that won't add it either: the dialog gives the details to add it by hand
+  await page.click('#ovClose');
+  await setEvm({ chain: '0x1', knows: false, addFails: true });
+  await page.click('#sprinkleBtn'); await page.waitForTimeout(1500);
+  await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
+  const addErr = await text('#sprinkleErr');
+  check('add refused: the dialog gives the network details to add by hand', /couldn't add Tezos X Previewnet/.test(addErr) && addErr.includes('https://evm.previewnet.tezosx.nomadic-labs.com') && addErr.includes('128064'), addErr);
+  await setEvm({ knows: true, rainbow: false, addFails: false });
+  await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
+  check('add refused: once the network is there, switching works and send is allowed', (await evm()).chain === '0x1f440' && !(await btnOff()), await text('#confirmNote'));
 
   // 6. declining in the wallet sends nothing and says so
   await setEvm({ reject: ['eth_sendTransaction'] });

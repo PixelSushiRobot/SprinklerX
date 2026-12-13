@@ -202,7 +202,7 @@ wallet connects on the network the current garden needs.
   still connected, never prompts), `js/walletbar.js` (header button, menu, shared picker). `js/route.js`: an EVM wallet
   always pays through Tezos X, even for an all-tz garden. `js/overlay.js`: picker in the wallet row, EVM balance and
   chain check, "switch network", EVM send with a Blockscout link. `js/store.js`: remembers { kind, evm wallet }, no address.
-- [ ] CI: `npm test` (new route and routeFor cases) and `npm run browser`, including the new `ui-n.mjs` (header, picker by
+- [x] CI green 13 Dec (owner). `npm test` (new route and routeFor cases) and `npm run browser`, including the new `ui-n.mjs` (header, picker by
       brand, add + switch chain, all-tz garden paid by an EVM wallet, reload keeps it, wrong chain, decline, low funds,
       disconnect, "last used", Tezos connect on the garden's network). The 11 older suites must still pass: the dialog's
       Tezos option keeps the id `connectBtn`.
@@ -217,6 +217,21 @@ wallet connects on the network the current garden needs.
       still says "creators" and has no EVM wording.
 - [ ] On chain, once the dialog uses it: a real EVM wallet pays a mixed garden on Previewnet, then `contracts/e2e.mjs`
       confirms each share. This also covers the older `buildEvmSplitTx` on-chain item.
+
+Queued 13 Dec 2026 (Rainbow could not connect). On the live site Rainbow, which does not ship Tezos X Previewnet,
+failed with "The wallet could not connect: Chain Id not supported"; adding the network by hand in Rainbow made it work.
+Cause: Rainbow refuses the switch with that message and code -32603, not the 4902 "unknown chain" code, and
+`ensureChain` only added the chain after 4902. Now `js/evmwallet.js` tries the add after any refused switch except a
+decline (4001) or "a request is already open" (-32002). If the add fails too, the new code ADD_FAILED shows the
+details to add the network by hand (`manualChainText`: name, RPC, chain ID 128064, XTZ, Blockscout), in the header
+(`js/walletbar.js`, `addFailedText`) and on the dialog's "switch network" button (`js/overlay.js`).
+- [ ] CI: `evmwallet.test.mjs` (old "any other switch error" test now covers -32002 plain and nested; new: Rainbow's
+      wording leads to an add, a failed add is ADD_FAILED, a declined add stays REJECTED, the by-hand details).
+      `ui-n.mjs` cases 5b (Rainbow wording, chain added) and 5c (add refused, details shown, then switching works).
+- [ ] `node mutate.mjs` (Run workflow): the old "add after any switch error" case is replaced by 3 (busy, ADD_FAILED,
+      declined add), 111 in total.
+- [ ] Live site with Rainbow, Previewnet removed from its networks first: connecting asks Rainbow to add the network
+      and then switches. If Rainbow refuses the add instead, the message lists the network details. Record which.
 
 ## The owner's standing preferences
 

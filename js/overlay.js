@@ -6,7 +6,7 @@ import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, recipientCheckView, explainSendError, execute as executeX } from './tezosx.js';
 import { checkEvmRecipients } from './evmcheck.js';
 import { getSession, onSession, adoptTezos } from './session.js';
-import { renderPicker, sessionLabel } from './walletbar.js';
+import { renderPicker, sessionLabel, addFailedText } from './walletbar.js';
 import { executeEvm, getBalanceWei, evmBalanceCheck } from './evmsend.js';
 import { onChain, ensureChain } from './evmwallet.js';
 import { MAX_EVM_ROUTE_RECIPIENTS } from './evmtx.js';
@@ -164,7 +164,7 @@ async function doSwitchChain() {
   const p = payer(); if (!p || p.kind !== 'evm') return;
   const b = $('switchChainBtn'); if (b) { b.disabled = true; b.textContent = 'switching…'; }
   try { await ensureChain(p.provider, tezosxNet()); $('sprinkleErr').textContent = ''; }
-  catch (e) { $('sprinkleErr').textContent = e && e.code === 'REJECTED' ? 'You declined in the wallet.' : "Your wallet didn't switch to Tezos X Previewnet. Switch it in the wallet and try again."; }
+  catch (e) { $('sprinkleErr').textContent = e && e.code === 'REJECTED' ? 'You declined in the wallet.' : e && e.code === 'ADD_FAILED' ? addFailedText() : "Your wallet didn't switch to Tezos X Previewnet. Switch it in the wallet and try again."; }
   if (xState) { xState.balance = undefined; renderWalletState(); loadXBalance(); }
 }
 function renderXWalletState() {
