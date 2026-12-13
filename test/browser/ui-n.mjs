@@ -1,0 +1,152 @@
+/* EVM wallet route in the page: the header wallet button, the shared picker, connecting an EVM wallet
+   (EIP-6963, stubbed below), the remembered choice, and an EVM wallet paying a garden through Tezos X.
+   The Tezos X EVM node is stubbed here too (this suite's route wins over ui-check.mjs's). Not here: a
+   receipt that never comes (the 2-minute wait is unit-tested in test/evmsend.test.mjs). */
+import { server, browser, results, pageErrors, check, text, visible, fresh, paste, page, TZ, GOOD } from './ui-check.mjs';
+
+const TZ2 = 'tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb';
+const FROM = '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA';
+const GATEWAY = '0xff00000000000000000000000000000000000007';
+const cors = { 'access-control-allow-origin': '*' };
+
+/* a fake EVM wallet that announces itself the EIP-6963 way. `authorized` survives a reload
+   (sessionStorage), like a real wallet that remembers the site. */
+await page.addInitScript(() => {
+  const st = window.__evm = { chain: '0x1f440', knows: true, sent: [], calls: [], reject: [], addr: '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA', hash: '0x' + 'ab'.repeat(32) };
+  const authorized = v => { if (v === undefined) return sessionStorage.getItem('evm-auth') === '1'; sessionStorage.setItem('evm-auth', v ? '1' : '0'); };
+  const provider = {
+    async request({ method, params }) {
+      st.calls.push(method);
+      if (st.reject.includes(method)) throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
+      switch (method) {
+        case 'eth_accounts': return authorized() ? [st.addr] : [];
+        case 'eth_requestAccounts': authorized(true); return [st.addr];
+        case 'eth_chainId': return st.chain;
+        case 'wallet_switchEthereumChain':
+          if (!st.knows) throw Object.assign(new Error('Unrecognized chain ID'), { code: 4902 });
+          st.chain = params[0].chainId; return null;
+        case 'wallet_addEthereumChain': st.added = params[0]; st.knows = true; st.chain = params[0].chainId; return null;
+        case 'eth_sendTransaction': st.sent.push(params[0]); return st.hash;
+        case 'wallet_revokePermissions': authorized(false); return null;
+        default: throw new Error('unsupported ' + method);
+      }
+    },
+    on() { }, removeListener() { },
+  };
+  const info = { uuid: 'test-wallet-1', name: 'Testwallet', icon: 'data:image/svg+xml;base64,PHN2Zy8+', rdns: 'io.test.wallet' };
+  window.addEventListener('eip6963:requestProvider', () => window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: Object.freeze({ info, provider }) })));
+});
+
+/* the Tezos X EVM node */
+const node = { balanceWei: 5n * 10n ** 18n, receipt: '0x1', asked: [] };
+await page.route('https://evm.previewnet.tezosx.nomadic-labs.com/**', r => {
+  let body = {};
+  try { body = JSON.parse(r.request().postData() || '{}'); } catch (e) { /* not JSON-RPC */ }
+  node.asked.push(body.method);
+  const reply = body.method === 'eth_getBalance' ? { result: '0x' + node.balanceWei.toString(16) }
+    : body.method === 'eth_estimateGas' ? { result: '0x2625a0' }
+      : body.method === 'eth_gasPrice' ? { result: '0x3b9aca00' }
+        : body.method === 'eth_getTransactionReceipt' ? { result: node.receipt ? { status: node.receipt, gasUsed: '0x1' } : null }
+          : { result: '0x0' };
+  return r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify({ jsonrpc: '2.0', id: body.id || 1, ...reply }) });
+});
+
+const evm = () => page.evaluate(() => window.__evm);
+const setEvm = o => page.evaluate(o => Object.assign(window.__evm, o), o);
+const btnOff = () => page.$eval('#confirmBtn', b => b.disabled);
+const setPot = async v => { await page.fill('#amount', v); await page.dispatchEvent('#amount', 'input'); };
+const openMenu = async () => { await page.click('#hdrWallet'); await page.waitForTimeout(900); };   // wallet discovery waits 400 ms
+
+try {
+  // 1. the header: not connected, then the picker lists the Tezos option and the EVM wallet by its own name
+  await fresh();
+  await page.evaluate(() => sessionStorage.clear());
+  await fresh();
+  check('header: a "connect wallet" button next to the theme toggle', /connect wallet/i.test(await text('#hdrWallet')) && (await visible('#themeToggle')), await text('#hdrWallet'));
+  await openMenu();
+  check('header menu: a Tezos wallet option', await visible('#hdrTezos'));
+  check('header menu: the EVM wallet is listed by its own name', (await text('#hdrEvm0')).includes('Testwallet'), await text('#hdrEvm0'));
+  check('header menu: with its icon', (await page.$$('#hdrEvm0 img.wpick-icon')).length === 1);
+  check('header menu: section headings are generic', (await page.$$eval('#walletMenu .wpick-h', hs => hs.map(h => h.textContent))).join('|') === 'Tezos wallet|EVM wallet');
+
+  // 2. connecting an EVM wallet that has never seen Tezos X: added, switched, and shown by name
+  await setEvm({ knows: false, chain: '0x1' });
+  await page.click('#hdrEvm0'); await page.waitForTimeout(800);
+  const w1 = await evm();
+  check('connect: Tezos X Previewnet was added to the wallet', !!w1.added && w1.added.chainId === '0x1f440' && w1.added.chainName === 'Tezos X Previewnet', JSON.stringify(w1.added));
+  check('connect: the wallet is on Tezos X afterwards', w1.chain === '0x1f440');
+  check('header: shows the wallet name and short address', (await text('#hdrWallet')).includes('Testwallet · 0xcDf6…2cBA'), await text('#hdrWallet'));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sprinklerx-wallet')));
+  check('the choice is remembered (kind and wallet, no address)', saved && saved.kind === 'evm' && saved.evm === 'io.test.wallet' && !JSON.stringify(saved).includes('0x'), JSON.stringify(saved));
+
+  // 3. an EVM wallet pays an all-tz garden through Tezos X, in one transaction to the gateway
+  await paste(TZ); await paste(TZ2); await setPot('1');
+  await page.click('#sprinkleBtn'); await page.waitForTimeout(1200);
+  check('dialog: an EVM wallet pays on Tezos X, even for an all-tz garden', (await text('#payingVal')) === 'Tezos X (test network)', await text('#payingVal'));
+  check('dialog: "From" shows the wallet name', (await text('#walletVal')).includes('Testwallet'), await text('#walletVal'));
+  check('dialog: the balance is read from the EVM node', (await text('#balVal')).startsWith('5 XTZ'), await text('#balVal'));
+  check('dialog: send is enabled', !(await btnOff()), await text('#confirmNote'));
+  await page.click('#confirmBtn');
+  await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
+  const tx = (await evm()).sent;
+  check('send: the wallet was asked once', tx.length === 1);
+  check('send: to the gateway, from the connected account', tx[0].to.toLowerCase() === GATEWAY && tx[0].from === FROM, JSON.stringify([tx[0].to, tx[0].from]));
+  check('send: the pot in wei', BigInt(tx[0].value) === 10n ** 18n, tx[0].value);
+  check('send: callMichelson call data, with gas set', /^0x[0-9a-f]{8}/.test(tx[0].data) && BigInt(tx[0].gas) === 3_000_000n, tx[0].gas);
+  check('success: the link goes to Blockscout', (await page.getAttribute('#txLink', 'href')) === 'https://blockscout.previewnet.tezosx.nomadic-labs.com/tx/0x' + 'ab'.repeat(32), await page.getAttribute('#txLink', 'href'));
+  await page.click('#ovClose');
+
+  // 4. a reload keeps the remembered wallet connected, without a prompt
+  await page.reload(); await page.waitForTimeout(1200);
+  check('reload: the EVM wallet is picked up again', (await text('#hdrWallet')).includes('Testwallet'), await text('#hdrWallet'));
+  check('reload: without asking for accounts again', !(await evm()).calls.includes('eth_requestAccounts'), JSON.stringify((await evm()).calls));
+
+  // 5. a wallet that moved to another chain: named, with a switch button; then it can send
+  await setEvm({ chain: '0x1', sent: [] });
+  await paste(TZ); await paste(GOOD); await setPot('1');
+  await page.click('#sprinkleBtn'); await page.waitForTimeout(1500);
+  check('wrong chain: the dialog says so, and send is off', /isn't on Tezos X Previewnet/.test(await text('#confirmNote')) && (await btnOff()), await text('#confirmNote'));
+  await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
+  check('wrong chain: "switch network" moves the wallet to Tezos X', (await evm()).chain === '0x1f440');
+  check('wrong chain: then send is allowed', !(await btnOff()), await text('#confirmNote'));
+
+  // 6. declining in the wallet sends nothing and says so
+  await setEvm({ reject: ['eth_sendTransaction'] });
+  await page.click('#confirmBtn'); await page.waitForTimeout(1200);
+  check('decline: nothing was sent', (await evm()).sent.length === 0);
+  check('decline: the dialog says it was cancelled', /cancelled/.test(await text('#sprinkleErr')), await text('#sprinkleErr'));
+  await setEvm({ reject: [] });
+  await page.click('#ovClose');
+
+  // 7. not enough on the EVM side: send is off, and the faucet is offered
+  node.balanceWei = 10n ** 17n;
+  await page.click('#sprinkleBtn'); await page.waitForTimeout(1500);
+  check('low funds: send is off', await btnOff(), await text('#confirmNote'));
+  check('low funds: the dialog asks for test XTZ', /Add test XTZ/.test(await text('#confirmNote')), await text('#confirmNote'));
+  check('low funds: a faucet link', (await page.$$('#balVal a')).length === 1);
+  node.balanceWei = 5n * 10n ** 18n;
+  await page.click('#ovClose');
+
+  // 8. disconnect from the header; the dialog then offers the picker, with the EVM wallet first
+  await openMenu();
+  await page.click('#hdrDisconnect'); await page.waitForTimeout(500);
+  check('disconnect: the header is back to "connect wallet"', /connect wallet/i.test(await text('#hdrWallet')), await text('#hdrWallet'));
+  await page.click('#sprinkleBtn'); await page.waitForTimeout(1200);
+  check('dialog: not connected shows the picker, with the Tezos option kept as #connectBtn', (await visible('#connectBtn')) && (await visible('#dlgEvm0')));
+  check('dialog: the remembered kind (EVM) is listed first', await page.$eval('#walletVal .wpick', p => p.firstElementChild.textContent.startsWith('EVM wallet')));
+  check('dialog: the remembered wallet is tagged "last used"', (await text('#dlgEvm0')).includes('last used'), await text('#dlgEvm0'));
+  await page.click('#ovClose');
+
+  // 9. a Tezos wallet from the header connects on the network the garden needs (Tezos X here: it has a 0x)
+  await openMenu();
+  await page.click('#hdrTezos'); await page.waitForTimeout(1000);
+  const net = await page.evaluate(() => window.__stub.clients.at(-1).network);
+  check('header Tezos connect: on Tezos X for a garden with a 0x', net.name === 'tezosx-previewnet', JSON.stringify(net));
+  check('header: shows the Tezos wallet', /^Tezos wallet · tz1hkh/.test(await text('#hdrWallet')), await text('#hdrWallet'));
+  check('the remembered kind is now Tezos', (await page.evaluate(() => JSON.parse(localStorage.getItem('sprinklerx-wallet')).kind)) === 'tezos');
+
+  console.log('\npage errors:', pageErrors.length ? [...new Set(pageErrors)] : 'none');
+  console.log(results.every(Boolean) && !pageErrors.length ? `\nall ${results.length} checks passed` : `\n${results.filter(x => !x).length} FAILED of ${results.length}`);
+} catch (e) { console.log('SCRIPT ERROR:', e.message.slice(0, 300)); results.push(false); }
+await browser.close(); server.close();
+process.exit(results.every(Boolean) && !pageErrors.length ? 0 : 1);

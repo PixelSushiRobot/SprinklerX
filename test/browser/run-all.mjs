@@ -25,6 +25,7 @@ const SUITES = [
   ['ui-j.mjs', 'old-route hash link, card and post wording'],
   ['ui-k.mjs', 'names and avatars for 0x (Web3.bio, stubbed)'],
   ['ui-m.mjs', '0x pre-check: refusing recipient, node down or slow'],
+  ['ui-n.mjs', 'EVM wallet: header, picker, connect, send, remembered'],
 ];
 
 let failed = 0;

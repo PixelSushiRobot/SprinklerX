@@ -5,6 +5,11 @@ import { creators, full, computeSplit, setLastHash, countWord } from './state.js
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, recipientCheckView, explainSendError, execute as executeX } from './tezosx.js';
 import { checkEvmRecipients } from './evmcheck.js';
+import { getSession, onSession, adoptTezos } from './session.js';
+import { renderPicker, sessionLabel } from './walletbar.js';
+import { executeEvm, getBalanceWei, evmBalanceCheck } from './evmsend.js';
+import { onChain, ensureChain } from './evmwallet.js';
+import { MAX_EVM_ROUTE_RECIPIENTS } from './evmtx.js';
 import { getBalanceMutez, waitForOperation, isOperationHash } from './chain.js';
 import { renderGarden } from './garden.js';
 import { escapeHTML } from './escape.js';
@@ -39,11 +44,44 @@ function renderNetLabel() {
 async function setPayNet(key) {
   if (!NETS[key] || key === getPayNetKey()) return;
   setPayNetKey(key);
-  walletAddr = null;
   try { await wallet.setNetwork(key); } catch (e) { }
   renderNetLabel(); renderWalletState();
 }
+/* Who pays in the open dialog. The session (js/session.js) is the one connected wallet; it pays
+   here only if it fits the route: an EVM wallet on the Tezos X route, a Tezos wallet connected on
+   the network this route pays on (Tezos X, or the payout network for L1). */
 let walletAddr = null;
+let curRoute = null;   // 'l1' | 'tezosx' while the dialog is open
+function payerFor(route) {
+  const s = getSession();
+  if (!s) return null;
+  if (s.kind === 'evm') return route === 'tezosx' ? s : null;
+  return s.netKey === (route === 'tezosx' ? TEZOSX_KEY : getPayNetKey()) ? s : null;
+}
+const payer = () => payerFor(curRoute);
+const payingEvm = () => { const p = payer(); return !!p && p.kind === 'evm'; };
+/* the wallet row with nobody (or the wrong wallet) to pay: the same picker as the header */
+function showPicker() {
+  $('walletK').textContent = 'Wallet';
+  const box = $('walletVal');
+  if (box.querySelector('.wpick')) return;   // already showing: redraws (a balance, a resolved name) keep it as it is
+  box.textContent = '';
+  const p = document.createElement('div'); box.append(p);
+  renderPicker(p, {
+    tezosKey: () => (curRoute === 'tezosx' ? TEZOSX_KEY : getPayNetKey()),
+    onError: t => { $('sprinkleErr').textContent = t; },
+    idPrefix: 'dlg', tezosId: 'connectBtn',
+  });
+}
+/* a connected Tezos wallet on the other network than this garden needs */
+const netName = key => (key === TEZOSX_KEY ? 'Tezos X' : NETS[key] && NETS[key].testnet ? 'Tezos ' + NETS[key].networkName : 'Tezos mainnet');
+function mismatchNote() {
+  const s = getSession();
+  if (!s || s.kind !== 'tezos') return '';
+  const want = curRoute === 'tezosx' ? TEZOSX_KEY : getPayNetKey();
+  if (s.netKey === want) return '';
+  return `Your Tezos wallet is connected for ${netName(s.netKey)}. This garden pays on ${netName(want)}, so connect it again here.`;
+}
 
 const shortAddr = a => a ? a.slice(0, 6) + '…' + a.slice(-4) : '';
 function recipientsReady() { return full() && creators.every(c => c.addr && !c._loading && !c._err); }
@@ -105,11 +143,29 @@ function setBalanceRow(view) {
 }
 async function loadXBalance() {
   if (!xState || !walletAddr) return;
-  const net = tezosxNet(), key = xState.key;
+  const net = tezosxNet(), key = xState.key, p = payer();
+  if (p && p.kind === 'evm') {
+    // an EVM wallet: is it on the Tezos X chain, and what does it hold there (wei, read from the node)
+    let chainOk = false;
+    try { chainOk = await onChain(p.provider, net); } catch (e) { chainOk = false; }
+    const wei = await getBalanceWei(net.evmRpc, p.address);
+    if (!xState || xState.key !== key) return;
+    xState.chainOk = chainOk;
+    xState.balance = wei;   // BigInt wei, or null if it could not be read
+    renderWalletState();
+    return;
+  }
   const bal = await getBalanceMutez(net.rpc, walletAddr);
   if (!xState || xState.key !== key) return;      // the dialog moved on while this was loading
   xState.balance = bal;
   renderWalletState();
+}
+async function doSwitchChain() {
+  const p = payer(); if (!p || p.kind !== 'evm') return;
+  const b = $('switchChainBtn'); if (b) { b.disabled = true; b.textContent = 'switching…'; }
+  try { await ensureChain(p.provider, tezosxNet()); $('sprinkleErr').textContent = ''; }
+  catch (e) { $('sprinkleErr').textContent = e && e.code === 'REJECTED' ? 'You declined in the wallet.' : "Your wallet didn't switch to Tezos X Previewnet. Switch it in the wallet and try again."; }
+  if (xState) { xState.balance = undefined; renderWalletState(); loadXBalance(); }
 }
 function renderXWalletState() {
   const net = tezosxNet(), plan = xState.plan, note = $('confirmNote');
@@ -119,17 +175,17 @@ function renderXWalletState() {
   const rv = recipientCheckView(xState.rcpt, plan), refused = rv.block && !rv.loading;
   setXWarn(rv);
   if (!walletAddr) {
-    $('walletK').textContent = 'Wallet';
-    $('walletVal').innerHTML = '<button class="btn ghost wc-btn" id="connectBtn">connect wallet</button>';
-    $('connectBtn').onclick = doConnect;
+    showPicker();
     $('confirmBtn').disabled = true;
-    note.textContent = refused ? rv.note : 'Connect a Tezos wallet that supports Tezos X to send this.';
+    note.textContent = refused ? rv.note : mismatchNote() || 'Connect a Tezos wallet that supports Tezos X, or an EVM wallet, to send this.';
     setXLines({ note: destinationNote(plan) });
     setBalanceRow(null);
     return;
   }
+  const evm = payingEvm();
   $('walletK').textContent = 'From';
-  $('walletVal').textContent = shortAddr(walletAddr);
+  $('walletVal').textContent = evm ? sessionLabel(payer()) : shortAddr(walletAddr);
+  const tooMany = evm && plan.recipients.length > MAX_EVM_ROUTE_RECIPIENTS;
   if (xState.balance === undefined) {
     setXLines({ note: destinationNote(plan) });
     setBalanceRow({ loading: true });
@@ -137,18 +193,30 @@ function renderXWalletState() {
     note.textContent = refused ? rv.note : 'One moment.';
     return;
   }
-  const check = checkBalance(xState.balance, plan);
+  if (evm && !xState.chainOk) {
+    setXLines({ note: destinationNote(plan) });
+    setBalanceRow(null);
+    $('confirmBtn').disabled = true;
+    note.textContent = '';
+    note.append("Your wallet isn't on Tezos X Previewnet. ");
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'flink'; b.id = 'switchChainBtn'; b.textContent = 'switch network';
+    b.onclick = doSwitchChain; note.append(b);
+    return;
+  }
+  const check = evm ? evmBalanceCheck(xState.balance, plan, xState.feeWei ?? null) : checkBalance(xState.balance, plan);
   setXLines({ note: destinationNote(plan) });
   setBalanceRow(balanceView(check, net));
-  $('confirmBtn').disabled = !ready || !check.ok || rv.block;
+  $('confirmBtn').disabled = !ready || !check.ok || rv.block || tooMany;
   note.textContent = !ready ? (creators.some(c => c._err) ? 'Remove the flagged recipient to continue.' : 'Resolving addresses — one moment.')
     : rv.block ? rv.note
-      : check.ok ? 'Test network only. Your wallet has the final say.'
-        : check.unknown ? "Couldn't read your balance on Tezos X just now, so nothing can be sent yet."
-          : 'Add test XTZ to continue.';
+      : tooMany ? `An EVM wallet can pay up to ${MAX_EVM_ROUTE_RECIPIENTS} recipients at once for now. Remove some to continue.`
+        : check.ok ? 'Test network only. Your wallet has the final say.'
+          : check.unknown ? "Couldn't read your balance on Tezos X just now, so nothing can be sent yet."
+            : 'Add test XTZ to continue.';
 }
 
 function renderWalletState() {
+  const p = payer(); walletAddr = p ? p.address : null;
   if (onX()) return renderXWalletState();
   // name the network, so it is clear whether this is real tez (mainnet) or a test network. The
   // Tezos X line above already says "test network"; this one used to just say "Tezos".
@@ -168,32 +236,10 @@ function renderWalletState() {
         : creators.some(c => c._err) ? 'Remove the flagged recipient to continue.'
           : 'Resolving addresses — one moment.';
   } else {
-    $('walletK').textContent = 'Wallet';
-    $('walletVal').innerHTML = '<button class="btn ghost wc-btn" id="connectBtn">connect wallet</button>';
-    $('connectBtn').onclick = doConnect;
+    showPicker();
     $('confirmBtn').disabled = true;
-    note.textContent = badKT ? ktNote : 'Connect a Tezos wallet to sprinkle.';
+    note.textContent = badKT ? ktNote : mismatchNote() || 'Connect a Tezos wallet to sprinkle, or an EVM wallet to pay on Tezos X, a test network.';
   }
-}
-
-async function doConnect() {
-  const btn = $('connectBtn'); if (btn) { btn.disabled = true; btn.textContent = 'connecting…'; }
-  try {
-    if (!(await wallet.walletReady())) throw new Error(wallet.walletLoadError() || 'wallet library did not load');
-    walletAddr = await wallet.connect(onX() ? TEZOSX_KEY : undefined);
-  } catch (e) {
-    if (btn) { btn.disabled = false; btn.textContent = 'connect wallet'; }
-    const m = (e && e.message) || '';
-    console.error('[sprinkler x] connect failed:', e);
-    if (e && e.code === 'WRONG_NETWORK') $('sprinkleErr').textContent = 'That wallet account is on a different network. Switch it to Tezos X Previewnet in the wallet, or use another account.';
-    else if (/load|unavailable|library/i.test(m)) $('sprinkleErr').textContent = "wallet library didn't load — hard-refresh and try again";
-    else if (e && (e.errorType === 'ABORTED_ERROR' || /abort|cancel|closed the modal/i.test(m))) $('sprinkleErr').textContent = 'connection cancelled — try again';
-    else $('sprinkleErr').textContent = 'wallet error: ' + (m || 'unknown — see console');
-    return;
-  }
-  $('sprinkleErr').textContent = '';
-  if (onX()) { xState.balance = undefined; renderWalletState(); loadXBalance(); return; }
-  renderWalletState();
 }
 
 /* Open the confirm dialog for a garden with a 0x recipient. The plan is built here, once, and the
@@ -218,7 +264,7 @@ async function openXOverlay(route) {
     return;
   }
   const plan = built.plan;
-  xState = { plan, key: planKey(plan), balance: undefined, warn: xWarnings(plan, creators), rcpt: undefined };
+  xState = { plan, key: planKey(plan), balance: undefined, warn: xWarnings(plan, creators), rcpt: undefined, chainOk: undefined };
   $('rcptAmt').textContent = formatMutez(plan.potMutez) + ' XTZ';
   $('rcptAcross').textContent = plan.recipients.length + (plan.recipients.length === 1 ? ' recipient' : ' recipients') + ' · one transaction';
   $('confirmBtn').textContent = 'sprinkle ' + formatMutez(plan.potMutez) + ' XTZ';
@@ -237,17 +283,21 @@ async function openXOverlay(route) {
   $('overlay').classList.add('show');
   renderWalletState();
   loadRcptCheck();     // in parallel with the wallet lookup below; the send stays off until it is back
-  // an already-connected account is only reused if the wallet reports it on Tezos X
-  try { if (await wallet.walletReady()) { walletAddr = await wallet.getActive(TEZOSX_KEY); } } catch (e) { walletAddr = null; }
+  // a Tezos account the wallet already has is only reused if the wallet reports it on Tezos X
+  if (!payer() && !(getSession() && getSession().kind === 'evm')) await adoptTezos(TEZOSX_KEY);
   if (!xState || xState.key !== planKey(plan)) return;
   renderWalletState();
   if (walletAddr) loadXBalance();
-  setTimeout(() => { const f = focusables(); const pref = f.find(el => el.id === 'connectBtn') || f.find(el => el.id === 'confirmBtn' && !el.disabled) || f[0]; if (pref) pref.focus(); }, 0);
+  setTimeout(() => { const f = focusables(); const pref = f.find(el => el.id === 'confirmBtn' && !el.disabled) || f.find(el => el.classList.contains('wpick-item')) || f[0]; if (pref) pref.focus(); }, 0);
 }
+
+/* the kind of wallet paying, for the route: an EVM wallet always pays through Tezos X */
+const payerKind = () => (getSession() && getSession().kind === 'evm' ? 'evm' : 'tezos');
 
 function openOverlay() {
   if (!full()) return;
-  const route = routeFor(creators, tezosxNet());
+  const route = routeFor(creators, tezosxNet(), payerKind());
+  curRoute = route.route;
   if (route.route === null) { blockedByRoute(route.blocked); return; }
   if (route.route === 'tezosx') { openXOverlay(route); return; }
   xState = null;
@@ -316,18 +366,21 @@ async function doSprinkleX() {
   if (recipientCheckView(xState.rcpt, xState.plan).block) return;   // still checking, or a 0x recipient refuses
   xSending = true;
   const net = tezosxNet(), btn = $('confirmBtn'), label = btn.textContent, err = $('sprinkleErr');
+  const p = payer(), evm = !!p && p.kind === 'evm';
   btn.disabled = true; btn.textContent = 'confirm in your wallet…'; err.textContent = '';
   const restore = () => { btn.textContent = label; renderWalletState(); };
   let r;
   try {
-    r = await executeX({
-      creators, percents: computeSplit(), potText: $('amount').value, shownKey: xState.key, net, address: walletAddr,
-      deps: {
-        getBalance: getBalanceMutez,
-        sendOperation: op => wallet.sendOperation(op, TEZOSX_KEY),
-        waitForOperation: (api, hash) => { btn.textContent = 'waiting for the network…'; return waitForOperation(api, hash); },
-      },
-    });
+    r = evm
+      ? await executeEvm({ creators, percents: computeSplit(), potText: $('amount').value, shownKey: xState.key, net, from: p.address, provider: p.provider, deps: { onSent: () => { btn.textContent = 'waiting for the network…'; } } })
+      : await executeX({
+        creators, percents: computeSplit(), potText: $('amount').value, shownKey: xState.key, net, address: walletAddr,
+        deps: {
+          getBalance: getBalanceMutez,
+          sendOperation: op => wallet.sendOperation(op, TEZOSX_KEY),
+          waitForOperation: (api, hash) => { btn.textContent = 'waiting for the network…'; return waitForOperation(api, hash); },
+        },
+      });
   } catch (e) {
     // an operation that does not match its plan, or a bug: nothing was sent
     console.error('[sprinkler x] tezos x send blocked:', e);
@@ -336,14 +389,22 @@ async function doSprinkleX() {
     return;
   }
   xSending = false;
+  // where a transaction can be looked up: Blockscout for an EVM transaction, TzKT for a Tezos operation
+  const txHref = h => (evm ? net.evmExplorer + '/tx/' + h : net.explorer + '/' + h);
+  const txText = evm ? 'view on Blockscout ↗' : 'view on tzkt ↗';
   if (r.status === 'refused') { restore(); err.textContent = r.reason; return; }
   if (r.status === 'changed') { restore(); err.textContent = 'Your garden changed while this was open, so nothing was sent. Close this and press sprinkle again.'; $('confirmBtn').disabled = true; return; }
-  if (r.status === 'funds') { xState.balance = r.check.balance; restore(); err.textContent = ''; return; }
+  if (r.status === 'network') { xState.chainOk = false; restore(); err.textContent = ''; return; }
+  if (r.status === 'funds') {
+    if (evm) { xState.balance = r.check.unknown ? null : r.check.balance * 1_000_000_000_000n; xState.feeWei = r.check.reserve * 1_000_000_000_000n; }
+    else xState.balance = r.check.balance;
+    restore(); err.textContent = ''; return;
+  }
   if (r.status === 'cancelled') { restore(); err.textContent = 'you cancelled the transaction'; return; }
   if (r.status === 'error') {
     console.error('[sprinkler x] tezos x send failed:', r.error);
     restore();
-    err.textContent = explainSendError(r.error);
+    err.textContent = evm ? 'The wallet could not send this, so nothing was sent' + (r.error && r.error.message ? ': ' + r.error.message : '.') : explainSendError(r.error);
     return;
   }
   if (r.status === 'unknown-hash') {
@@ -357,7 +418,7 @@ async function doSprinkleX() {
     // the network applied nothing: say so plainly, with the reason it gave
     btn.textContent = label; btn.disabled = true;
     err.textContent = `The transaction failed on Tezos X, so no one was paid.${r.outcome.reason ? ' (' + r.outcome.reason + ')' : ''}`;
-    $('txLink').href = net.explorer + '/' + r.hash;
+    $('txLink').href = txHref(r.hash);
     return;
   }
   if (r.status === 'timeout') {
@@ -366,7 +427,7 @@ async function doSprinkleX() {
     btn.textContent = label; btn.disabled = true;
     err.innerHTML = '';
     err.append('The transaction was sent but is not confirmed yet. Do not send it again. Check it here: ');
-    const a = document.createElement('a'); a.href = net.explorer + '/' + r.hash; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'view on tzkt ↗';
+    const a = document.createElement('a'); a.href = txHref(r.hash); a.target = '_blank'; a.rel = 'noopener'; a.textContent = txText;
     err.append(a);
     return;
   }
@@ -375,7 +436,7 @@ async function doSprinkleX() {
   setLastHash(r.hash);
   shareText = shareTextForX(n, plan.recipients.some(x => x.kind === 'evm'));
   $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' recipient' : ' recipients') + ' on Tezos X, a test network.';
-  $('txLink').href = net.explorer + '/' + r.hash; $('txLink').style.display = '';   // r.hash is a checked operation hash here
+  $('txLink').href = txHref(r.hash); $('txLink').style.display = '';   // r.hash is a checked operation or transaction hash here
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();
@@ -419,7 +480,7 @@ async function doSprinkle() {
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));
 }
-function closeOverlay() { $('overlay').classList.remove('show'); xState = null; const b = $('sprinkleBtn'); if (b) b.focus(); }
+function closeOverlay() { $('overlay').classList.remove('show'); xState = null; curRoute = null; const b = $('sprinkleBtn'); if (b) b.focus(); }
 /* focus trap helpers — only visible, enabled controls inside the dialog count
    (the hidden pane's buttons have no offsetParent, so they're excluded) */
 function focusables() { return [...$('overlay').querySelectorAll('button,a[href],input,[tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null && !el.disabled); }
@@ -429,8 +490,15 @@ $('confirmBtn').onclick = doSprinkle;
 // field; "copy list link" copies the same ?to= link as the one under "sprinkle it"
 const saveAfter = wireSave({ btn: $('saveAfterBtn'), hide: $('shareFoot'), pane: $('saveAfter'), input: $('saveAfterName'), ok: $('saveAfterOk'), cancel: $('saveAfterCancel') });
 $('copyListAfter').addEventListener('click', () => copyShareLink($('copyListAfter'), 'copy list link'));
-wallet.walletReady().then(async ok => { try { if (ok) { walletAddr = await wallet.getActive(); syncConfirmReady(); } } catch (e) { } });
-window.addEventListener('tez-account', e => { walletAddr = e.detail || null; syncConfirmReady(); });
+/* The connected wallet changed (header, dialog, or the wallet itself). A different route means a
+   different dialog, so it is rebuilt; otherwise the wallet row, balance and button are redrawn. */
+onSession(() => {
+  if (!$('overlay').classList.contains('show') || $('confirmPane').style.display === 'none' || xSending) return;
+  const r = routeFor(creators, tezosxNet(), payerKind()).route;
+  if (r !== curRoute) { openOverlay(); return; }
+  if (xState) { xState.balance = undefined; xState.chainOk = undefined; renderWalletState(); if (walletAddr) loadXBalance(); }
+  else renderWalletState();
+});
 $('ovClose').onclick = closeOverlay;
 document.querySelectorAll('#netTog button').forEach(b => b.onclick = () => setPayNet(b.dataset.net));
 renderNetLabel();

@@ -86,7 +86,7 @@ test('with no answers, a lone window.ethereum is offered; with none, the list is
 });
 
 test('the chain parameters are Tezos X Previewnet, chain 128064, XTZ with 18 decimals', () => {
-  assert.deepEqual(chainParams(NET), { chainId: TX, chainName: 'Tezos X Previewnet', nativeCurrency: { name: 'XTZ', symbol: 'XTZ', decimals: 18 }, rpcUrls: [NET.evmRpc] });
+  assert.deepEqual(chainParams(NET), { chainId: TX, chainName: 'Tezos X Previewnet', nativeCurrency: { name: 'XTZ', symbol: 'XTZ', decimals: 18 }, rpcUrls: [NET.evmRpc], blockExplorerUrls: ['https://blockscout.previewnet.tezosx.nomadic-labs.com'] });
 });
 
 test('already on the chain: nothing is asked', async () => {

@@ -54,3 +54,17 @@ test('routeLabel never names a wallet brand', () => {
   assert.equal(routeLabel(null), '');
   for (const r of ['tezosx', 'l1']) assert.doesNotMatch(routeLabel(r), /metamask|temple|kukai|umami/i);
 });
+
+test('an EVM wallet always pays through Tezos X, even for an all-tz garden', () => {
+  assert.deepEqual(chooseRoute([tz(), tz()], on, 'evm'), { route: 'tezosx', contract: KT_SPRINKLER });
+  assert.deepEqual(chooseRoute([evm()], on, 'evm'), { route: 'tezosx', contract: KT_SPRINKLER });
+  assert.deepEqual(chooseRoute([tz(), tz()], on, 'tezos'), { route: 'l1' });
+  assert.deepEqual(chooseRoute([tz(), tz()], on), { route: 'l1' });   // unknown payer: as before
+});
+
+test('an EVM wallet with Tezos X off, or a KT1 in the garden, is blocked with its own wording', () => {
+  const off = chooseRoute([tz()], { enabled: false }, 'evm');
+  assert.equal(off.route, null); assert.match(off.blocked, /Paying from an EVM wallet needs Tezos X/);
+  const k = chooseRoute([tz(), kt1()], on, 'evm');
+  assert.equal(k.route, null); assert.match(k.blocked, /a DAO/); assert.match(k.blocked, /from a Tezos wallet/);
+});

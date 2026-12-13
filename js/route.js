@@ -1,19 +1,23 @@
-/* Which way a garden gets paid.
+/* Which way a garden gets paid. Depends on who is paid and on who pays.
 
-     all tz  ->  'l1'    the existing batched transfers on Tezos L1 (or Shadownet). Unchanged.
-     any 0x  ->  'tezosx' one call to SprinklerTz on Tezos X Previewnet
+     Tezos wallet, all tz  ->  'l1'     the existing batched transfers on Tezos L1 (or Shadownet). Unchanged.
+     Tezos wallet, any 0x  ->  'tezosx' one call to SprinklerTz on Tezos X Previewnet
+     EVM wallet, anything  ->  'tezosx' an EVM wallet cannot pay on Tezos L1, so it always goes
+                                        through the Tezos X gateway, even for an all-tz garden
 
-   Pure: takes the garden and the config, returns a decision and, when it cannot proceed, a
-   plain-language reason. It does not look at balances or wallets; those checks come after a
-   route is chosen. */
+   Pure: takes the garden, the config and the kind of wallet paying ('tezos' when unknown), and
+   returns a decision and, when it cannot proceed, a plain-language reason. It does not look at
+   balances or wallets; those checks come after a route is chosen. */
 
-/* creators: the garden. tezosx: { enabled, contract } from config. */
-export function chooseRoute(creators, tezosx) {
+/* creators: the garden. tezosx: { enabled, contract } from config. payer: 'tezos' | 'evm'. */
+export function chooseRoute(creators, tezosx, payer = 'tezos') {
+  const fromEvm = payer === 'evm';
   const hasEvm = creators.some(c => c.kind === 'evm');
-  if (!hasEvm) return { route: 'l1' };
+  if (!hasEvm && !fromEvm) return { route: 'l1' };
 
+  const why = fromEvm ? 'Paying from an EVM wallet' : 'Sending to a 0x address';
   if (!tezosx || !tezosx.enabled) {
-    return { route: null, blocked: 'Sending to a 0x address needs Tezos X, which is not available here yet.' };
+    return { route: null, blocked: `${why} needs Tezos X, which is not available here yet.` };
   }
   if (!tezosx.contract) {
     return { route: null, blocked: 'The Tezos X splitter contract is not deployed on this network yet.' };
@@ -21,7 +25,12 @@ export function chooseRoute(creators, tezosx) {
   const kt = creators.find(c => c.addr && c.addr.startsWith('KT1'));
   if (kt) {
     // a KT1 on mainnet does not exist on Previewnet; paying it would fail or reach an unrelated contract
-    return { route: null, blocked: `${kt.name} is a contract (KT1) address from Tezos L1. It does not exist on Tezos X, so a garden with 0x recipients cannot include it. Remove it, or pay it in a separate all-Tezos garden.` };
+    return {
+      route: null,
+      blocked: fromEvm
+        ? `${kt.name} is a contract (KT1) address from Tezos L1. An EVM wallet pays through Tezos X, where it does not exist. Remove it, or pay this garden from a Tezos wallet.`
+        : `${kt.name} is a contract (KT1) address from Tezos L1. It does not exist on Tezos X, so a garden with 0x recipients cannot include it. Remove it, or pay it in a separate all-Tezos garden.`,
+    };
   }
   return { route: 'tezosx', contract: tezosx.contract };
 }

@@ -156,6 +156,7 @@ export async function executeEvm({ creators, percents, potText, shownKey, net, f
   // checked AFTER sending, as on the Tezos route: the wallet may have signed, so the outcome is unknown
   if (!hash) return { status: 'error', error: new Error('the wallet did not return a transaction hash'), plan };
   if (!isTxHash(hash)) return { status: 'unknown-hash', plan };
+  if (typeof deps.onSent === 'function') { try { deps.onSent(hash); } catch (e) { /* display only */ } }
 
   const outcome = await waitForReceipt(net.evmRpc, hash, { ...o, ...(deps.now ? { now: deps.now } : {}), ...(deps.timeoutMs ? { timeoutMs: deps.timeoutMs } : {}) });
   return { status: outcome.state, hash, plan, outcome };

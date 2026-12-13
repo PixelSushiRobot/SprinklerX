@@ -12,7 +12,7 @@ import { isOperationHash } from './chain.js';
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 
 /* the route for this garden on this Tezos X network config */
-export const routeFor = (creators, net) => chooseRoute(creators, { enabled: !!(net && net.enabled), contract: net && net.contract });
+export const routeFor = (creators, net, payer = 'tezos') => chooseRoute(creators, { enabled: !!(net && net.enabled), contract: net && net.contract }, payer);
 
 /* rows for the confirm table: plain data, the overlay escapes it when it draws */
 export const confirmRows = plan => plan.recipients.map(r => ({

@@ -23,6 +23,7 @@ const MUTANTS = [
   ['js/micheline.js', "if (g.addr !== want.addr ||", 'if (', 'stop comparing addresses'],
   ['js/route.js', "const hasEvm = creators.some(c => c.kind === 'evm');", 'const hasEvm = false;', 'never route to Tezos X'],
   ['js/route.js', 'if (kt) {', 'if (false) {', 'allow a KT1 with 0x recipients'],
+  ['js/route.js', "if (!hasEvm && !fromEvm) return { route: 'l1' };", "if (!hasEvm) return { route: 'l1' };", 'send an EVM wallet to Tezos L1 for an all-tz garden'],
   ['js/evm-address.js', "if (/^0+$/.test(body))", 'if (false)', 'accept the zero address'],
   ['js/evm-address.js', 'if (mixed && address !== s)', 'if (false)', 'accept a wrong checksum'],
   ['js/evm-address.js', "if (!s.startsWith('0x') && !s.startsWith('0X') &&", 'if (false &&', 'accept a missing 0x'],

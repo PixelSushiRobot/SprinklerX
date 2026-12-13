@@ -60,6 +60,7 @@ export function chainParams(net) {
     chainName: net.evmChainName,
     nativeCurrency: { name: 'XTZ', symbol: 'XTZ', decimals: 18 },
     rpcUrls: [net.evmRpc],
+    ...(net.evmExplorer ? { blockExplorerUrls: [net.evmExplorer] } : {}),
   };
 }
 

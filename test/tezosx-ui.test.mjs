@@ -82,3 +82,9 @@ test('no wallet brand names in any user-facing string from this module', () => {
   const strings = [destinationNote(plan), ...warnings(plan, garden()), balanceView(checkBalance(1n, plan), NET).text, balanceView(checkBalance(null, plan), NET).text, NET.label];
   for (const s of strings) assert.doesNotMatch(s, /metamask|temple|kukai|umami|ledger/i, s);
 });
+
+test('routeFor passes who pays: an EVM wallet sends even an all-tz garden through Tezos X', () => {
+  const tz = { kind: 'tz', addr: 'tz1burnburnburnburnburnburnburjAYjjX', name: 'a' };
+  assert.equal(routeFor([tz], NET, 'evm').route, 'tezosx');
+  assert.equal(routeFor([tz], NET, 'tezos').route, 'l1');
+});

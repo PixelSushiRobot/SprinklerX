@@ -254,6 +254,7 @@
 
     /* motion — one state transition shared by every interactive control */
     .btn,
+    .wpick-item,
     .opt,
     .mbtn,
     .preset,
@@ -327,6 +328,140 @@
       padding: var(--sp-2) var(--sp-3);
       font-size: var(--fs-2xs);
       letter-spacing: .1em
+    }
+
+    /* header: wallet button, then the theme toggle */
+    .head-r {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-3)
+    }
+
+    .wbar {
+      position: relative
+    }
+
+    .hdr-wallet {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sp-2);
+      max-width: 260px;
+      white-space: nowrap
+    }
+
+    .hdr-wallet span {
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .wmenu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + var(--sp-2));
+      z-index: 50;
+      width: 280px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: var(--sp-3)
+    }
+
+    .wmenu[hidden] {
+      display: none
+    }
+
+    .wmenu-who {
+      margin: 0 0 var(--sp-3);
+      font-size: var(--fs-xs);
+      color: var(--ink);
+      overflow-wrap: anywhere
+    }
+
+    .wmenu-acts {
+      display: flex;
+      gap: var(--sp-4);
+      font-size: var(--fs-2xs);
+      letter-spacing: .1em;
+      text-transform: uppercase
+    }
+
+    .wmenu-err:empty {
+      display: none
+    }
+
+    /* the wallet picker: header menu and confirm dialog */
+    .wpick {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-3);
+      text-align: left
+    }
+
+    .wpick-sec {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-1)
+    }
+
+    .wpick-h {
+      font-size: var(--fs-2xs);
+      letter-spacing: var(--track-label);
+      text-transform: uppercase;
+      color: var(--muted)
+    }
+
+    .wpick-item {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      flex-wrap: wrap;
+      width: 100%;
+      padding: var(--sp-2) var(--sp-3);
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--ink);
+      font: inherit;
+      font-size: var(--fs-xs);
+      text-align: left
+    }
+
+    .wpick-item:hover:not(:disabled) {
+      border-color: var(--accent)
+    }
+
+    .wpick-item:disabled {
+      color: var(--dim);
+      cursor: default
+    }
+
+    .wpick-sub {
+      flex-basis: 100%;
+      font-size: var(--fs-2xs);
+      color: var(--muted)
+    }
+
+    .wpick-icon {
+      width: 18px;
+      height: 18px;
+      flex: none
+    }
+
+    .wpick-tag {
+      margin-left: auto;
+      font-size: var(--fs-2xs);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted)
+    }
+
+    .wpick-empty {
+      margin: 0;
+      font-size: var(--fs-xs);
+      color: var(--muted)
+    }
+
+    #walletVal .wpick {
+      width: 100%;
+      min-width: 220px
     }
 
     /* search */

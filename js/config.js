@@ -29,6 +29,7 @@ export const NETS = {
     evmChainId: 128064,
     evmChainName: 'Tezos X Previewnet',
     evmGateway: '0xff00000000000000000000000000000000000007',
+    evmExplorer: 'https://blockscout.previewnet.tezosx.nomadic-labs.com',   // EVM transactions: /tx/<hash>
     testnet: true,
     tezosx: true,
     enabled: true,
