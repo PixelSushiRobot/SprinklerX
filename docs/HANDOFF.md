@@ -206,6 +206,9 @@ wallet connects on the network the current garden needs.
       brand, add + switch chain, all-tz garden paid by an EVM wallet, reload keeps it, wrong chain, decline, low funds,
       disconnect, "last used", Tezos connect on the garden's network). The 11 older suites must still pass: the dialog's
       Tezos option keeps the id `connectBtn`.
+      Run #11 (commit 1d749f8): 192 unit tests passed; 11 of 13 suites passed. 2 checks failed, both in the tests: ui-b's
+      "never names a wallet brand" still enforced the old rule (now: brands only inside the wallet list), and ui-n's
+      fake wallet icon was an SVG without xmlns, which browsers can't draw, so the page removed it. Both fixed.
 - [ ] `node mutate.mjs` (Run workflow): 1 new route case, 109 in total.
 - [ ] Real wallets on the live site: MetaMask or Rabby listed by name and icon; connecting adds Tezos X Previewnet and
       switches; an all-tz and a mixed garden paid from it; then `contracts/e2e.mjs` on the hash. Temple/Kukai from the

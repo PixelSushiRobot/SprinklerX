@@ -17,7 +17,9 @@ export async function dialogAndSend() {
   check('the amounts are exact tez', amounts.length === 2 && amounts.every(a => /^\d+(\.\d+)? XTZ$/.test(a)), amounts.join(' + '));
   check('the destination note is shown', /not on Tezos L1/.test((await text('#xNote')) || ''), await text('#xNote'));
   check('send is disabled until a wallet is connected', await page.$eval('#confirmBtn', b => b.disabled));
-  check('the dialog never names a wallet brand', !/metamask|temple|kukai|umami/i.test((await text('#overlay')) || ''));
+  // wording rule (owner, 11 Dec 2026): brands only in a list of wallets to pick from, never in the dialog's own text
+  const outsidePicker = await page.$eval('#overlay', o => { const c = o.cloneNode(true); c.querySelectorAll('.wpick').forEach(p => p.remove()); return c.textContent; });
+  check('the dialog names wallet brands only in the wallet list', !/metamask|temple|kukai|umami/i.test(outsidePicker), outsidePicker.match(/metamask|temple|kukai|umami/i));
 
   await page.click('#connectBtn');
   await page.waitForTimeout(800);

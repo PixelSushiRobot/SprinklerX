@@ -33,7 +33,7 @@ await page.addInitScript(() => {
     },
     on() { }, removeListener() { },
   };
-  const info = { uuid: 'test-wallet-1', name: 'Testwallet', icon: 'data:image/svg+xml;base64,PHN2Zy8+', rdns: 'io.test.wallet' };
+  const info = { uuid: 'test-wallet-1', name: 'Testwallet', icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', rdns: 'io.test.wallet' };
   window.addEventListener('eip6963:requestProvider', () => window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: Object.freeze({ info, provider }) })));
 });
 
@@ -66,6 +66,7 @@ try {
   await openMenu();
   check('header menu: a Tezos wallet option', await visible('#hdrTezos'));
   check('header menu: the EVM wallet is listed by its own name', (await text('#hdrEvm0')).includes('Testwallet'), await text('#hdrEvm0'));
+  await page.waitForTimeout(300);   // a broken icon is removed on load error, so let it load first
   check('header menu: with its icon', (await page.$$('#hdrEvm0 img.wpick-icon')).length === 1);
   check('header menu: section headings are generic', (await page.$$eval('#walletMenu .wpick-h', hs => hs.map(h => h.textContent))).join('|') === 'Tezos wallet|EVM wallet');
 
