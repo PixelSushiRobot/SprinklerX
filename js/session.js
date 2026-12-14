@@ -96,7 +96,7 @@ export async function connectEvmWallet(entry) {
   if (s && s.kind === 'tezos') { try { await tez.disconnect(); } catch (e) { /* nothing to drop */ } }
   store.wallet.set({ kind: 'evm', evm: evmKey(entry) });
   listenEvm(entry.provider);
-  set({ kind: 'evm', address, name: entry.id === 'injected' ? '' : entry.name, icon: entry.icon, provider: entry.provider });
+  set({ kind: 'evm', address, name: entry.id === 'injected' ? '' : entry.name, walletId: evmKey(entry), icon: entry.icon, provider: entry.provider });
   return address;
 }
 
@@ -122,7 +122,7 @@ export async function restoreSession() {
     const a = checkEvmAddress((await entry.provider.request({ method: 'eth_accounts' }) || [])[0]);
     if (!a.ok || (s && s.kind === 'evm')) return null;
     listenEvm(entry.provider);
-    set({ kind: 'evm', address: a.address, name: entry.id === 'injected' ? '' : entry.name, icon: entry.icon, provider: entry.provider });
+    set({ kind: 'evm', address: a.address, name: entry.id === 'injected' ? '' : entry.name, walletId: evmKey(entry), icon: entry.icon, provider: entry.provider });
     return a.address;
   } catch (e) { return null; }
 }

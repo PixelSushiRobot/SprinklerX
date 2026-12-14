@@ -88,6 +88,7 @@ try {
   check('dialog: "From" shows the wallet name', (await text('#walletVal')).includes('Testwallet'), await text('#walletVal'));
   check('dialog: the balance is read from the EVM node', (await text('#balVal')).startsWith('5 XTZ'), await text('#balVal'));
   check('dialog: send is enabled', !(await btnOff()), await text('#confirmNote'));
+  check('dialog: no Rainbow testnet-mode hint for another wallet', (await text('#confirmNote')) === 'Test network only. Your wallet has the final say.', await text('#confirmNote'));
   await page.click('#confirmBtn');
   await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
   const tx = (await evm()).sent;

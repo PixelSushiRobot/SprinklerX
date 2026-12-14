@@ -59,6 +59,8 @@ function payerFor(route) {
   return s.netKey === (route === 'tezosx' ? TEZOSX_KEY : getPayNetKey()) ? s : null;
 }
 const payer = () => payerFor(curRoute);
+/* Rainbow counts a Previewnet balance only in its testnet mode (owner, 13 Dec 2026) */
+const isRainbow = s => !!s && (/^me\.rainbow/i.test(s.walletId || '') || /rainbow/i.test(s.name || ''));
 const payingEvm = () => { const p = payer(); return !!p && p.kind === 'evm'; };
 /* the wallet row with nobody (or the wrong wallet) to pay: the same picker as the header */
 function showPicker() {
@@ -210,7 +212,7 @@ function renderXWalletState() {
   note.textContent = !ready ? (creators.some(c => c._err) ? 'Remove the flagged recipient to continue.' : 'Resolving addresses — one moment.')
     : rv.block ? rv.note
       : tooMany ? `An EVM wallet can pay up to ${MAX_EVM_ROUTE_RECIPIENTS} recipients at once for now. Remove some to continue.`
-        : check.ok ? 'Test network only. Your wallet has the final say.'
+        : check.ok ? (evm && isRainbow(payer()) ? "Test network only. In Rainbow, turn on testnet mode first, or it may say you don't have enough." : 'Test network only. Your wallet has the final say.')
           : check.unknown ? "Couldn't read your balance on Tezos X just now, so nothing can be sent yet."
             : 'Add test XTZ to continue.';
 }

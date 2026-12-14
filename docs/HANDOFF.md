@@ -232,6 +232,12 @@ details to add the network by hand (`manualChainText`: name, RPC, chain ID 12806
       declined add), 111 in total.
 - [ ] Live site with Rainbow, Previewnet removed from its networks first: connecting asks Rainbow to add the network
       and then switches. If Rainbow refuses the add instead, the message lists the network details. Record which.
+- Rainbow (owner, 13 Dec): with Previewnet added, the dialog read the right balance, but Rainbow itself refused the send
+      for "not enough" funds until its testnet mode was turned on; then the send worked. Rainbow treats Previewnet as a
+      testnet and doesn't count its balance outside that mode. The site can't see the mode, so nothing to fix in code.
+      Added: when the connected EVM wallet is Rainbow (rdns me.rainbow*, or the name), the dialog's ready note says to
+      turn on testnet mode first. `js/session.js` now keeps the wallet's id (`walletId`) for this.
+- [ ] Live site with Rainbow: the ready note shows the testnet-mode hint; with another EVM wallet it doesn't (ui-n checks the latter).
 
 ## The owner's standing preferences
 
