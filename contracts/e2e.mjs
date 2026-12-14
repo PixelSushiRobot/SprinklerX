@@ -2,7 +2,8 @@
    needs no key and sends nothing.
 
      node e2e.mjs prepare <label> <nTz> <nEvm>   make fresh recipients and record their balances (all 0)
-     node e2e.mjs verify  <label> <opHash>       check the operation and every recipient's balance
+     node e2e.mjs verify  <label> <hash>         check the send and every recipient's balance: a Tezos
+                                                 operation hash (o…), or a 0x hash from an EVM wallet
      node e2e.mjs verify  <label> --nothing      check that NOTHING was paid (for refused sends)
 
    Recipients are brand new random addresses, so a balance change is exactly what that send paid:
@@ -33,4 +34,4 @@ async function prepare(label, nTz, nEvm, extra = []) {
 const [cmd, label, a, b, ...extra] = process.argv.slice(2);
 if (cmd === 'prepare') await prepare(label, Number(a ?? 2), Number(b ?? 2), extra);
 else if (cmd === 'verify') process.exit(await verify(label, a));
-else { console.error('usage: node e2e.mjs prepare <label> <nTz> <nEvm> | verify <label> <opHash|--nothing>'); process.exit(2); }
+else { console.error('usage: node e2e.mjs prepare <label> <nTz> <nEvm> | verify <label> <opHash|0xTxHash|--nothing>'); process.exit(2); }

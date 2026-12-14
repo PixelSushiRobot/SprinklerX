@@ -217,6 +217,12 @@ wallet connects on the network the current garden needs.
       still says "creators" and has no EVM wording.
 - [ ] On chain, once the dialog uses it: a real EVM wallet pays a mixed garden on Previewnet, then `contracts/e2e.mjs`
       confirms each share. This also covers the older `buildEvmSplitTx` on-chain item.
+      13 Dec: Rainbow paid a garden from the live site (testnet mode on). `e2e.mjs verify` now also takes the 0x hash
+      an EVM wallet returns: it reads the transaction from the EVM node, checks it succeeded and went to the gateway,
+      decodes the call with `js/evmtx.js` (`decodeCall`, `unpackSplitParameter`), takes the pot from the value sent,
+      then runs the same balance checks as for a Tezos send. Not yet run. Steps, from `contracts/` (no key needed):
+      `node e2e.mjs prepare rb 2 2`, paste the printed line into the app, set a pot, pay from Rainbow, copy the 0x hash
+      from the success screen link, `node e2e.mjs verify rb 0x…`. Expect every line PASS.
 
 Queued 13 Dec 2026 (Rainbow could not connect). On the live site Rainbow, which does not ship Tezos X Previewnet,
 failed with "The wallet could not connect: Chain Id not supported"; adding the network by hand in Rainbow made it work.
