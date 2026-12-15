@@ -184,7 +184,7 @@ Queued 2 to 10 Dec 2026:
       Recorded 14 Dec (owner): `{ code: -32005, message: "execution reverted", data: "0x" }`. Added as a fixture in
       `test/evmcheck.test.mjs`. The check still matches the message only, on purpose: -32005 is "limit exceeded" on
       many nodes, so matching the code would turn a rate limit into a false refusal (a test now covers that).
-- [ ] CI: `evmcheck.test.mjs` with the recorded reply and the -32005 rate-limit case.
+- [x] CI: `evmcheck.test.mjs` with the recorded reply and the -32005 rate-limit case (green in the 14 Dec run).
 - [x] (covered 14 Dec by the Rainbow e2e run below) On chain: build calldata with `buildEvmSplitTx` (js/evmtx.js) in place of `build()` in
       `docs/spike-scripts/evm-spike.mjs`, send cases A to C from the throwaway EVM key, check with `contracts/e2e.mjs`.
 - [x] Live site, Temple/Kukai: a garden with the refusing address is stopped before the wallet opens (owner, 10 Dec).
@@ -271,10 +271,12 @@ estimate marked "≈" and switch to the plan once it resolves; a pot the plan re
 not a plain number, more than 6 decimals) blocks sending with the plan's reason. Just before the wallet opens the
 garden is re-planned, and a different plan sends nothing ("Your garden changed…"), as on Tezos X. `payoutMutez` is
 removed. Not in `test/mutate.mjs`: overlay.js has no unit tests, so the browser suite covers the guard.
-- [ ] CI: `ui-l1.mjs` new checks (too-small and "1e2" pots blocked; exact amounts summing to the pot; a changed
+- [x] CI: `ui-l1.mjs` new checks (too-small and "1e2" pots blocked; exact amounts summing to the pot; a changed
       garden sends nothing; the wallet gets exactly the shown amounts). Other suites should be unchanged.
-- [ ] Live site with a Tezos wallet, all-tz garden of 3, pot 1: the table shows amounts like 0.333333 / 0.333334,
+- [x] Live site with a Tezos wallet, all-tz garden of 3, pot 1: the table shows amounts like 0.333333 / 0.333334,
       and the wallet's confirm screen shows the same.
+      14 Dec (owner): CI passed; on Shadownet the wallet was asked for the same amounts as the table, operation
+      oooWyQzaw5zpHpHFt3QUHXApv7QK34ySQ5YMsVgUY9PVWsuFvPe.
 
 ## The owner's standing preferences
 
