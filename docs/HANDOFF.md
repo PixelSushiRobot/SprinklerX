@@ -286,11 +286,11 @@ was for the network MetaMask was on then, not Tezos X. Now `js/evmwallet.js` has
 (`js/evmsend.js`) calls it just before signing. A 4100 on the send itself gets one ask and one retry. If the wallet
 still won't allow the account, nothing is sent and the new status `account` shows: "Your wallet hasn't allowed this
 site to use 0x… on Tezos X Previewnet…" (`js/overlay.js`).
-- [ ] CI: `evmsend.test.mjs` (4 new: no grant → asked once then sent; already granted → no prompt; declined or
+- [x] CI: `evmsend.test.mjs` (4 new: no grant → asked once then sent; already granted → no prompt; declined or
       another account → nothing sent; 4100 → one retry, a second 4100 is `account`), `evmwallet.test.mjs` (3 new:
       MetaMask-style per-network grant, one ask for other wallets, `authorizeAccount`).
-- [ ] `node mutate.mjs` (Run workflow): 4 new cases (superseded below: 116 in total).
-- [ ] Live site with MetaMask: disconnect the site in MetaMask first, connect, sprinkle. Expect MetaMask to ask to
+- [x] (superseded below) `node mutate.mjs` (Run workflow): 4 new cases.
+- [x] (covered by the retest below) Live site with MetaMask: disconnect the site in MetaMask first, connect, sprinkle. Expect MetaMask to ask to
       allow the account on Tezos X Previewnet (at connect, or just before signing), then the send to go through.
       Rainbow and Rabby should be unchanged (no extra prompt).
       Retest 14 Dec (owner): still refused. Console: 4902 on the first switch (expected, then the add), then 4100
@@ -302,12 +302,22 @@ site to use 0x… on Tezos X Previewnet…" (`js/overlay.js`).
       to eth_requestAccounts where it's not supported); whether that repairs the grant in 13.55 is not confirmed.
       If it doesn't, the dialog now says to disconnect the site in the wallet and connect again, and names the
       MetaMask bug only when the connected wallet is MetaMask (`isMetaMask` in `js/walletbar.js`).
-- [ ] CI: `evmsend.test.mjs` "MetaMask 13.55: a fresh connection…" and the updated 4100 test; `evmwallet.test.mjs`
+- [x] CI: `evmsend.test.mjs` "MetaMask 13.55: a fresh connection…" and the updated 4100 test; `evmwallet.test.mjs`
       updated `authorizeAccount` test (fresh connection, fallback, declined).
 - [ ] `node mutate.mjs`: 5 cases for this (one replaced, one added), 116 in total.
-- [ ] Live with MetaMask, Previewnet already added: sprinkle. Record which happens: (a) a MetaMask connect prompt,
+      14 Dec, tests run 26 (owner): unit tests green; mutation 113 caught, 3 not. SURVIVED "connect without a grant
+      on Tezos X" (no test where the Tezos X grant fails) and "connect with no usable address" (the later grant check
+      also threw NO_ACCOUNT, so the test could not tell); SKIPPED "report a decline as an error" (its line changed).
+      Fixed: new evmwallet test "connect fails NO_ACCOUNT when the wallet will not allow the account on Tezos X";
+      the bad-account test now also checks no network change is asked for; the skipped case points at the new line.
+      Rerun expected: 116 caught.
+- [x] Live with MetaMask, Previewnet already added: sprinkle. Record which happens: (a) a MetaMask connect prompt,
       then the send goes through; or (b) the "disconnect this site" message, after which disconnecting in MetaMask,
       connecting again here and sprinkling works.
+      14 Dec (owner): disconnecting and reconnecting MetaMask made the send work, tx
+      0xa38d857b078c3a7eaf6577fc41c1efa47bafb41d0b5bed47bcfebfb4a92cf059. MetaMask now works on Previewnet.
+      Owner, same day: removed the "If it asks to add Tezos X Previewnet, tick Testnet" line under Rainbow in the
+      wallet list (`js/walletbar.js`) and its ui-n check. The testnet-mode note in the dialog stays.
 
 ## The owner's standing preferences
 

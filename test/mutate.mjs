@@ -130,7 +130,7 @@ const MUTANTS = [
   ['js/evmsend.js', 'ceilDiv(BigInt(feeWei), WEI_PER_MUTEZ)', 'BigInt(feeWei) / WEI_PER_MUTEZ', 'round the fee down'],
   ['js/evmsend.js', 'export const EVM_MIN_RESERVE_MUTEZ = 30_000n;', 'export const EVM_MIN_RESERVE_MUTEZ = 3_000n;', 'a reserve too small for the gas estimate'],
   ['js/evmsend.js', "plan.recipients.length > MAX_EVM_ROUTE_RECIPIENTS) {", "plan.recipients.length > MAX_EVM_ROUTE_RECIPIENTS + 1) {", 'let 81 recipients through to the builder'],
-  ['js/evmsend.js', "return isCancel(e) ? { status: 'cancelled' } : { status: 'error', error: e, plan };", "return { status: 'error', error: e, plan };", 'report a decline as an error'],
+  ['js/evmsend.js', "} catch (e) { return isCancel(e) ? { status: 'cancelled' } : codes(e).includes(4100)", "} catch (e) { return false ? { status: 'cancelled' } : codes(e).includes(4100)", 'report a decline as an error'],
   ['js/evmsend.js', "if (!isTxHash(hash)) return { status: 'unknown-hash', plan };", '', 'poll a receipt for a value that is not a hash'],
   ['js/evmsend.js', "if (rc.status === '0x0') return { state: 'failed', gasUsed: rc.gasUsed };", "if (rc.status === '0x0') return { state: 'applied', gasUsed: rc.gasUsed };", 'call a reverted transaction applied'],
   ['js/evmsend.js', "if (now() - t0 >= timeoutMs) return { state: 'timeout' };", "if (now() - t0 >= timeoutMs) return { state: 'failed' };", 'call a timed-out transaction failed'],

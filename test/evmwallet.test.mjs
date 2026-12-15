@@ -170,6 +170,22 @@ test('MetaMask-style per-network grant: connect asks again on Tezos X, so the si
   assert.deepEqual(await w.request({ method: 'eth_accounts' }), [ADDR]);
 });
 
+test('connect fails NO_ACCOUNT when the wallet will not allow the account on Tezos X', async () => {
+  const w = wallet({ perChain: true });
+  const inner = w.request;
+  let n = 0;
+  w.request = async args => (args.method === 'eth_requestAccounts' && n++ > 0 ? (w.calls.push(args.method), []) : inner(args));
+  await assert.rejects(() => connectEvm(w, NET), e => e.code === 'NO_ACCOUNT');
+  const declined = wallet({ perChain: true });
+  const inner2 = declined.request;
+  let m = 0;
+  declined.request = async args => {
+    if (args.method === 'eth_requestAccounts' && m++ > 0) throw Object.assign(new Error('User rejected'), { code: 4001 });
+    return inner2(args);
+  };
+  await assert.rejects(() => connectEvm(declined, NET), e => e.code === 'REJECTED');
+});
+
 test('a wallet that already grants every network is asked once', async () => {
   const w = wallet();
   await connectEvm(w, NET);
@@ -191,7 +207,9 @@ test('authorizeAccount: ok, other, cancelled; ask: true asks for a fresh connect
 
 test('connect refuses an empty, malformed or zero account, and a declined request', async () => {
   for (const accounts of [[], null, ['not an address'], ['0x' + '0'.repeat(40)], [ADDR.slice(0, -1) + 'b']]) {
-    await assert.rejects(() => connectEvm(wallet({ accounts }), NET), e => e.code === 'NO_ACCOUNT', JSON.stringify(accounts));
+    const w = wallet({ accounts });
+    await assert.rejects(() => connectEvm(w, NET), e => e.code === 'NO_ACCOUNT', JSON.stringify(accounts));
+    assert.ok(!w.calls.includes('wallet_switchEthereumChain') && !w.calls.includes('wallet_addEthereumChain'), 'no network change without a usable account');
   }
   await assert.rejects(() => connectEvm(wallet({ reject: ['eth_requestAccounts'] }), NET), e => e.code === 'REJECTED');
 });
