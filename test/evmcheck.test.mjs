@@ -7,11 +7,13 @@ const PLAIN = '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA';     // ordinary acco
 const WXTZ = '0x1044A5bE914BFDcbEc905223E7dE4063b663A1F3';      // contract with receive()
 const REFUSER = '0x2306c83638bECFf7F567d5b330602D0dDb5780af';   // contract without one
 
-/* Reply shapes from Previewnet, 2 Dec 2026 (docs/HANDOFF.md step 1). The error code was not
-   recorded, so the refusal is tried with both codes nodes commonly use. */
+/* Reply shapes from Previewnet, 2 Dec 2026 (docs/HANDOFF.md step 1). The real refusal, recorded 14 Dec 2026 from the
+   live site (owner, browser Network tab), is REVERT_PREVIEWNET: code -32005. The other two are what other nodes use,
+   kept so a node change of code alone still refuses. */
 const OK = { jsonrpc: '2.0', id: 1, result: '0x98496' };
 const REVERT3 = { jsonrpc: '2.0', id: 1, error: { code: 3, message: 'execution reverted', data: '0x' } };
 const REVERT32000 = { jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'execution reverted' } };
+const REVERT_PREVIEWNET = { jsonrpc: '2.0', error: { code: -32005, message: 'execution reverted', data: '0x' }, id: 1 };
 
 const reply = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 const node = map => async (url, opts) => {
@@ -40,11 +42,13 @@ test('classify: a gas number is ok, execution reverted refuses, anything else is
   assert.equal(classifyEstimate(OK), 'ok');
   assert.equal(classifyEstimate(REVERT3), 'refuses');
   assert.equal(classifyEstimate(REVERT32000), 'refuses');
+  assert.equal(classifyEstimate(REVERT_PREVIEWNET), 'refuses');
   assert.equal(classifyEstimate({ error: { code: 3, message: 'Execution reverted: no receive' } }), 'refuses');
   for (const other of [
     { error: { code: -32000, message: 'insufficient funds for gas * price + value' } },
     { error: { code: -32000, message: 'out of gas' } },
     { error: { code: -32603, message: 'internal error' } },
+    { error: { code: -32005, message: 'limit exceeded' } },   // the same code is a rate limit on many nodes: never a refusal
     { error: { message: 'missing revert data' } },
     { error: 'execution reverted' },
     { result: 'not hex' }, { result: 12 }, { result: '0x1', error: { message: 'execution reverted' } },

@@ -28,7 +28,10 @@ export const estimateRequest = (addr, mutez, id = 1) => ({
   params: [{ to: String(addr).toLowerCase(), value: toWeiHex(mutez) }],
 });
 
-/* json: the node's parsed JSON-RPC reply. Returns 'ok' | 'refuses' | 'unknown'. */
+/* json: the node's parsed JSON-RPC reply. Returns 'ok' | 'refuses' | 'unknown'.
+   Previewnet refuses with { code: -32005, message: 'execution reverted' } (recorded 14 Dec 2026). The match is on the
+   message, not the code: -32005 means "limit exceeded" (a rate limit) on many nodes, and treating a rate limit as a
+   refusal would block a good garden. A reworded refusal falls to 'unknown': the dialog warns but does not block. */
 export function classifyEstimate(json) {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return 'unknown';
   if ('result' in json && 'error' in json) return 'unknown';   // a reply with both contradicts itself: never block on it

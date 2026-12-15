@@ -176,8 +176,15 @@ Queued 2 to 10 Dec 2026:
 - [x] `node mutate.mjs`: all 81 caught, CI run #6 (commit f10c177, 10 Dec, run by hand). 25 new cases added 10 Dec for `js/evmcheck.js` (8), `recipientCheckView` (4) and
       `js/evmtx.js` (13), 81 in total. Not run yet: start it from the Actions tab ("tests" > Run workflow), which
       runs the `mutate` job. Every line should say "caught"; a SURVIVED or SKIPPED line is a gap to fix.
-- [ ] The JSON-RPC error code for a refusal was never recorded (the check matches the message only). One real
+- [x] The JSON-RPC error code for a refusal was never recorded (the check matches the message only). One real
       `eth_estimateGas` to `0x2306c83638bECFf7F567d5b330602D0dDb5780af` with a value settles it.
+      14 Dec (owner): with Rainbow and Rabby, a garden with this address is stopped in the dialog with the "can't
+      receive tez" note, before the wallet opens. The code itself is still unrecorded: read it from the browser's
+      Network tab (the eth_estimateGas reply from evm.previewnet).
+      Recorded 14 Dec (owner): `{ code: -32005, message: "execution reverted", data: "0x" }`. Added as a fixture in
+      `test/evmcheck.test.mjs`. The check still matches the message only, on purpose: -32005 is "limit exceeded" on
+      many nodes, so matching the code would turn a rate limit into a false refusal (a test now covers that).
+- [ ] CI: `evmcheck.test.mjs` with the recorded reply and the -32005 rate-limit case.
 - [x] (covered 14 Dec by the Rainbow e2e run below) On chain: build calldata with `buildEvmSplitTx` (js/evmtx.js) in place of `build()` in
       `docs/spike-scripts/evm-spike.mjs`, send cases A to C from the throwaway EVM key, check with `contracts/e2e.mjs`.
 - [x] Live site, Temple/Kukai: a garden with the refusing address is stopped before the wallet opens (owner, 10 Dec).
@@ -210,9 +217,12 @@ wallet connects on the network the current garden needs.
       "never names a wallet brand" still enforced the old rule (now: brands only inside the wallet list), and ui-n's
       fake wallet icon was an SVG without xmlns, which browsers can't draw, so the page removed it. Both fixed.
 - [x] (folded into the 111-case run below) `node mutate.mjs` (Run workflow): 1 new route case, 109 in total.
-- [ ] Real wallets on the live site: MetaMask or Rabby listed by name and icon; connecting adds Tezos X Previewnet and
+- [x] Real wallets on the live site: MetaMask or Rabby listed by name and icon; connecting adds Tezos X Previewnet and
       switches; an all-tz and a mixed garden paid from it; then `contracts/e2e.mjs` on the hash. Temple/Kukai from the
       header still work, and reconnect when a 0x is added.
+      14 Dec (owner): Rabby paid from the live site, tx 0x9e0e7742472a06cff9e1884391ccfb950e7dac80d611e638f0d357867d1fcb7c
+      (e2e not run on it; the Rainbow e2e run covers the route). Temple still works. Declining in the wallet shows the dialog's
+      usual decline message.
 - Known gaps: a Tezos wallet's brand is not shown once connected (the SDK does not hand it over here); the share card
       still says "creators" and has no EVM wording.
 - [x] On chain, once the dialog uses it: a real EVM wallet pays a mixed garden on Previewnet, then `contracts/e2e.mjs`
@@ -235,7 +245,7 @@ details to add the network by hand (`manualChainText`: name, RPC, chain ID 12806
 - [x] CI: `evmwallet.test.mjs` (old "any other switch error" test now covers -32002 plain and nested; new: Rainbow's
       wording leads to an add, a failed add is ADD_FAILED, a declined add stays REJECTED, the by-hand details).
       `ui-n.mjs` cases 5b (Rainbow wording, chain added) and 5c (add refused, details shown, then switching works).
-- [ ] `node mutate.mjs` (Run workflow): the old "add after any switch error" case is replaced by 3 (busy, ADD_FAILED,
+- [x] `node mutate.mjs` (Run workflow, 14 Dec: passed): the old "add after any switch error" case is replaced by 3 (busy, ADD_FAILED,
       declined add), 111 in total.
 - [x] Live site with Rainbow, Previewnet removed from its networks first: connecting asks Rainbow to add the network
       and then switches. If Rainbow refuses the add instead, the message lists the network details. Record which.
@@ -250,7 +260,7 @@ details to add the network by hand (`manualChainText`: name, RPC, chain ID 12806
       testnet, so the site can't tick it. Added: under Rainbow in the wallet list (header and dialog), the line "If it
       asks to add Tezos X Previewnet, tick Testnet". `isRainbow` moved to `js/walletbar.js` (shared with the dialog).
 - [x] CI: ui-n "no Rainbow add-network hint under another wallet". 14 Dec: passed (after fixing a broken `shortAddr` line in walletbar.js).
-- [ ] Live site with Rainbow, Previewnet removed again: the Testnet line shows under Rainbow in the wallet list.
+- [x] Live site with Rainbow, Previewnet removed again: the Testnet line shows under Rainbow in the wallet list (14 Dec).
 
 ## The owner's standing preferences
 
