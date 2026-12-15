@@ -13,7 +13,12 @@ import { tezosxNet, TEZOSX_KEY, getPayNetKey } from './config.js';
 import { manualChainText } from './evmwallet.js';
 import { getSession, onSession, connectTezos, connectEvmWallet, disconnect, listEvmWallets, lastChoice, restoreSession } from './session.js';
 
-export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
+/* Rainbow (owner, 13-14 Dec 2026): it adds a network as mainnet unless its Testnet box is ticked, and counts a
+   Previewnet balance only in its testnet mode. Takes a wallet list entry or a session. */
+export const isRainbow = w => !!w && (/^me\.rainbow/i.test(w.walletId || w.rdns || '') || /rainbow/i.test(w.name || ''));
+export const RAINBOW_ADD_HINT = 'If it asks to add Tezos X Previewnet, tick Testnet';
+
+&a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 
 /* The Tezos network this garden pays on, so a Tezos wallet is connected where it will be used. */
 export const tezosKeyForGarden = () => (routeFor(creators, tezosxNet(), 'tezos').route === 'tezosx' ? TEZOSX_KEY : getPayNetKey());
@@ -86,6 +91,7 @@ export function renderPicker(box, { tezosKey = tezosKeyForGarden, onError = () =
       if (w.icon) { const img = el('img', 'wpick-icon'); img.alt = ''; img.src = w.icon; img.onerror = () => img.remove(); b.append(img); }
       b.append(el('span', 'wpick-name', w.name));
       if (last && last.kind === 'evm' && last.evm === (w.rdns || w.id)) b.append(el('span', 'wpick-tag', 'last used'));
+      if (isRainbow(w)) b.append(el('span', 'wpick-sub', RAINBOW_ADD_HINT));
       b.onclick = () => run(b, 'evm', () => connectEvmWallet(w));
       list.append(b);
     });

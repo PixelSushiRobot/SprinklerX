@@ -69,6 +69,7 @@ try {
   check('header menu: the EVM wallet is listed by its own name', (await text('#hdrEvm0')).includes('Testwallet'), await text('#hdrEvm0'));
   await page.waitForTimeout(300);   // a broken icon is removed on load error, so let it load first
   check('header menu: with its icon', (await page.$$('#hdrEvm0 img.wpick-icon')).length === 1);
+  check('header menu: no Rainbow add-network hint under another wallet', (await page.$$('#hdrEvm0 .wpick-sub')).length === 0);
   check('header menu: section headings are generic', (await page.$$eval('#walletMenu .wpick-h', hs => hs.map(h => h.textContent))).join('|') === 'Tezos wallet|EVM wallet');
 
   // 2. connecting an EVM wallet that has never seen Tezos X: added, switched, and shown by name

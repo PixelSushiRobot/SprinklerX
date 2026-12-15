@@ -6,7 +6,7 @@ import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, recipientCheckView, explainSendError, execute as executeX } from './tezosx.js';
 import { checkEvmRecipients } from './evmcheck.js';
 import { getSession, onSession, adoptTezos } from './session.js';
-import { renderPicker, sessionLabel, addFailedText } from './walletbar.js';
+import { renderPicker, sessionLabel, addFailedText, isRainbow } from './walletbar.js';
 import { executeEvm, getBalanceWei, evmBalanceCheck } from './evmsend.js';
 import { onChain, ensureChain } from './evmwallet.js';
 import { MAX_EVM_ROUTE_RECIPIENTS } from './evmtx.js';
@@ -59,8 +59,6 @@ function payerFor(route) {
   return s.netKey === (route === 'tezosx' ? TEZOSX_KEY : getPayNetKey()) ? s : null;
 }
 const payer = () => payerFor(curRoute);
-/* Rainbow counts a Previewnet balance only in its testnet mode (owner, 13 Dec 2026) */
-const isRainbow = s => !!s && (/^me\.rainbow/i.test(s.walletId || '') || /rainbow/i.test(s.name || ''));
 const payingEvm = () => { const p = payer(); return !!p && p.kind === 'evm'; };
 /* the wallet row with nobody (or the wrong wallet) to pay: the same picker as the header */
 function showPicker() {

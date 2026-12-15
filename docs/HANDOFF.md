@@ -178,7 +178,7 @@ Queued 2 to 10 Dec 2026:
       runs the `mutate` job. Every line should say "caught"; a SURVIVED or SKIPPED line is a gap to fix.
 - [ ] The JSON-RPC error code for a refusal was never recorded (the check matches the message only). One real
       `eth_estimateGas` to `0x2306c83638bECFf7F567d5b330602D0dDb5780af` with a value settles it.
-- [ ] On chain: build calldata with `buildEvmSplitTx` (js/evmtx.js) in place of `build()` in
+- [x] (covered 14 Dec by the Rainbow e2e run below) On chain: build calldata with `buildEvmSplitTx` (js/evmtx.js) in place of `build()` in
       `docs/spike-scripts/evm-spike.mjs`, send cases A to C from the throwaway EVM key, check with `contracts/e2e.mjs`.
 - [x] Live site, Temple/Kukai: a garden with the refusing address is stopped before the wallet opens (owner, 10 Dec).
 
@@ -215,7 +215,7 @@ wallet connects on the network the current garden needs.
       header still work, and reconnect when a 0x is added.
 - Known gaps: a Tezos wallet's brand is not shown once connected (the SDK does not hand it over here); the share card
       still says "creators" and has no EVM wording.
-- [ ] On chain, once the dialog uses it: a real EVM wallet pays a mixed garden on Previewnet, then `contracts/e2e.mjs`
+- [x] On chain, once the dialog uses it: a real EVM wallet pays a mixed garden on Previewnet, then `contracts/e2e.mjs`
       confirms each share. This also covers the older `buildEvmSplitTx` on-chain item.
       13 Dec: Rainbow paid a garden from the live site (testnet mode on). `e2e.mjs verify` now also takes the 0x hash
       an EVM wallet returns: it reads the transaction from the EVM node, checks it succeeded and went to the gateway,
@@ -223,6 +223,7 @@ wallet connects on the network the current garden needs.
       then runs the same balance checks as for a Tezos send. Not yet run. Steps, from `contracts/` (no key needed):
       `node e2e.mjs prepare rb 2 2`, paste the printed line into the app, set a pot, pay from Rainbow, copy the 0x hash
       from the success screen link, `node e2e.mjs verify rb 0x…`. Expect every line PASS.
+      14 Dec (owner): run on a Rainbow send, every line PASS. The EVM wallet route is confirmed end to end on Previewnet.
 
 Queued 13 Dec 2026 (Rainbow could not connect). On the live site Rainbow, which does not ship Tezos X Previewnet,
 failed with "The wallet could not connect: Chain Id not supported"; adding the network by hand in Rainbow made it work.
@@ -236,14 +237,20 @@ details to add the network by hand (`manualChainText`: name, RPC, chain ID 12806
       `ui-n.mjs` cases 5b (Rainbow wording, chain added) and 5c (add refused, details shown, then switching works).
 - [ ] `node mutate.mjs` (Run workflow): the old "add after any switch error" case is replaced by 3 (busy, ADD_FAILED,
       declined add), 111 in total.
-- [ ] Live site with Rainbow, Previewnet removed from its networks first: connecting asks Rainbow to add the network
+- [x] Live site with Rainbow, Previewnet removed from its networks first: connecting asks Rainbow to add the network
       and then switches. If Rainbow refuses the add instead, the message lists the network details. Record which.
 - Rainbow (owner, 13 Dec): with Previewnet added, the dialog read the right balance, but Rainbow itself refused the send
       for "not enough" funds until its testnet mode was turned on; then the send worked. Rainbow treats Previewnet as a
       testnet and doesn't count its balance outside that mode. The site can't see the mode, so nothing to fix in code.
       Added: when the connected EVM wallet is Rainbow (rdns me.rainbow*, or the name), the dialog's ready note says to
       turn on testnet mode first. `js/session.js` now keeps the wallet's id (`walletId`) for this.
-- [ ] Live site with Rainbow: the ready note shows the testnet-mode hint; with another EVM wallet it doesn't (ui-n checks the latter).
+- [x] Live site with Rainbow: the ready note shows the testnet-mode hint; with another EVM wallet it doesn't (ui-n checks the latter).
+      14 Dec (owner): the hint shows. Removing Previewnet first: connecting makes Rainbow offer to add it (no ADD_FAILED),
+      but Rainbow adds it as mainnet unless its Testnet box is ticked on that screen. EIP-3085 has no field to mark a
+      testnet, so the site can't tick it. Added: under Rainbow in the wallet list (header and dialog), the line "If it
+      asks to add Tezos X Previewnet, tick Testnet". `isRainbow` moved to `js/walletbar.js` (shared with the dialog).
+- [ ] CI: ui-n "no Rainbow add-network hint under another wallet".
+- [ ] Live site with Rainbow, Previewnet removed again: the Testnet line shows under Rainbow in the wallet list.
 
 ## The owner's standing preferences
 
