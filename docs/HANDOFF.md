@@ -278,6 +278,22 @@ removed. Not in `test/mutate.mjs`: overlay.js has no unit tests, so the browser 
       14 Dec (owner): CI passed; on Shadownet the wallet was asked for the same amounts as the table, operation
       oooWyQzaw5zpHpHFt3QUHXApv7QK34ySQ5YMsVgUY9PVWsuFvPe.
 
+Queued 14 Dec 2026 (MetaMask could not send). On the live site MetaMask added Previewnet, then the send failed with
+"The requested account and/or method has not been authorized by the user" (EIP-1193 code 4100). Likely cause (not
+confirmed in MetaMask's own logs): MetaMask grants a site its accounts per network, and the grant made at connect
+was for the network MetaMask was on then, not Tezos X. Now `js/evmwallet.js` has `authorizeAccount` (quiet
+`eth_accounts`, then one `eth_requestAccounts`); `connectEvm` calls it after switching to Tezos X, and `executeEvm`
+(`js/evmsend.js`) calls it just before signing. A 4100 on the send itself gets one ask and one retry. If the wallet
+still won't allow the account, nothing is sent and the new status `account` shows: "Your wallet hasn't allowed this
+site to use 0x… on Tezos X Previewnet…" (`js/overlay.js`).
+- [ ] CI: `evmsend.test.mjs` (4 new: no grant → asked once then sent; already granted → no prompt; declined or
+      another account → nothing sent; 4100 → one retry, a second 4100 is `account`), `evmwallet.test.mjs` (3 new:
+      MetaMask-style per-network grant, one ask for other wallets, `authorizeAccount`).
+- [ ] `node mutate.mjs` (Run workflow): 4 new cases, 115 in total.
+- [ ] Live site with MetaMask: disconnect the site in MetaMask first, connect, sprinkle. Expect MetaMask to ask to
+      allow the account on Tezos X Previewnet (at connect, or just before signing), then the send to go through.
+      Rainbow and Rabby should be unchanged (no extra prompt).
+
 ## The owner's standing preferences
 
 - Wallet wording (owner, 11 Dec 2026, replaces "never a wallet brand"): describe features and actions generically

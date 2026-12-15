@@ -129,7 +129,31 @@ export async function connectEvm(provider, net) {
   const check = checkEvmAddress(first);
   if (!check.ok) throw fail('NO_ACCOUNT', 'the wallet returned no usable address');
   await ensureChain(provider, net);
+  // MetaMask grants a site its accounts per network: the grant above was for the network the wallet was on
+  // then, so ask again on Tezos X if needed (the owner hit 4100 "not authorized" on send, 14 Dec 2026)
+  const auth = await authorizeAccount(provider, check.address);
+  if (auth === 'cancelled') throw fail('REJECTED', 'declined in the wallet');
+  if (auth !== 'ok') throw fail('NO_ACCOUNT', 'the wallet did not allow this account on ' + net.evmChainName);
   return check.address;
+}
+
+const sameAddr = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
+
+/* Is `address` usable by this site on the wallet's current network? Asks without a prompt first
+   (eth_accounts), then once with one (eth_requestAccounts); `ask: true` skips the quiet check, for after the
+   wallet has just refused (4100). 'ok' | 'cancelled' | 'other' (the wallet
+   answered with other accounts or none) | 'error'. */
+export async function authorizeAccount(provider, address, { ask: askFirst = false } = {}) {
+  if (!askFirst) try {
+    const a = await provider.request({ method: 'eth_accounts' });
+    if (Array.isArray(a) && a.some(x => sameAddr(x, address))) return 'ok';
+  } catch (e) { /* fall through to asking */ }
+  try {
+    const a = await provider.request({ method: 'eth_requestAccounts' });
+    return Array.isArray(a) && a.some(x => sameAddr(x, address)) ? 'ok' : 'other';
+  } catch (e) {
+    return codes(e).includes(4001) ? 'cancelled' : 'error';
+  }
 }
 
 /* the already-connected address, without prompting; null if none or not on the Tezos X chain */

@@ -413,6 +413,7 @@ async function doSprinkleX() {
     restore(); err.textContent = ''; return;
   }
   if (r.status === 'cancelled') { restore(); err.textContent = 'you cancelled the transaction'; return; }
+  if (r.status === 'account') { restore(); err.textContent = "Your wallet hasn't allowed this site to use " + shortAddr(walletAddr) + ' on Tezos X Previewnet, so nothing was sent. In the wallet, allow this site on that network (or reconnect), then try again.'; return; }
   if (r.status === 'error') {
     console.error('[sprinkler x] tezos x send failed:', r.error);
     restore();

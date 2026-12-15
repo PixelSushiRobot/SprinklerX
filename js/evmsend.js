@@ -20,7 +20,7 @@
 import { buildPlan, planKey } from './plan.js';
 import { buildEvmSplitTx, assertEvmTxMatchesPlan, WEI_PER_MUTEZ, MAX_EVM_ROUTE_RECIPIENTS } from './evmtx.js';
 import { classifyEstimate } from './evmcheck.js';
-import { onChain } from './evmwallet.js';
+import { onChain, authorizeAccount } from './evmwallet.js';
 
 export const EVM_MIN_RESERVE_MUTEZ = 30_000n;   // 0.03 XTZ: what estimateGas needs on top of the pot
 const realSleep = ms => new Promise(r => setTimeout(r, ms));
@@ -110,6 +110,7 @@ const REFUSES = "One of the 0x recipients can't receive tez, so the whole send w
      { status: 'changed', plan }         the garden changed since the dialog opened; nothing sent
      { status: 'network', plan }         the wallet is not on the Tezos X chain; nothing sent
      { status: 'funds', check, plan }    not enough, or the balance could not be read; nothing sent
+     { status: 'account', plan }         the wallet won't let this site use `from` on this network; nothing sent
      { status: 'cancelled' }             declined in the wallet
      { status: 'error', error, plan }    the wallet threw; nothing is known to be sent
      { status: 'unknown-hash', plan }    the wallet returned something that is not a tx hash: it may have sent
@@ -149,10 +150,23 @@ export async function executeEvm({ creators, percents, potText, shownKey, net, f
   check = evmBalanceCheck(balance, plan, gasLimit * price);
   if (!check.ok) return { status: 'funds', check, plan };
 
+  // MetaMask grants accounts per network, so the connect-time grant may not cover Tezos X: check, and ask
+  // once if needed, before signing. A 4100 ("not authorized") on the send itself gets one ask and one retry.
+  const auth = await authorizeAccount(provider, from);
+  if (auth === 'cancelled') return { status: 'cancelled' };
+  if (auth !== 'ok') return { status: 'account', plan };
+  const send = () => provider.request({ method: 'eth_sendTransaction', params: [{ from, to: tx.to, value: tx.value, data: tx.data, gas: '0x' + gasLimit.toString(16) }] });
   let hash;
   try {
-    hash = await provider.request({ method: 'eth_sendTransaction', params: [{ from, to: tx.to, value: tx.value, data: tx.data, gas: '0x' + gasLimit.toString(16) }] });
-  } catch (e) { return isCancel(e) ? { status: 'cancelled' } : { status: 'error', error: e, plan }; }
+    try { hash = await send(); }
+    catch (e) {
+      if (!codes(e).includes(4100)) throw e;
+      const again = await authorizeAccount(provider, from, { ask: true });
+      if (again === 'cancelled') return { status: 'cancelled' };
+      if (again !== 'ok') return { status: 'account', plan };
+      hash = await send();
+    }
+  } catch (e) { return isCancel(e) ? { status: 'cancelled' } : codes(e).includes(4100) ? { status: 'account', plan } : { status: 'error', error: e, plan }; }
   // checked AFTER sending, as on the Tezos route: the wallet may have signed, so the outcome is unknown
   if (!hash) return { status: 'error', error: new Error('the wallet did not return a transaction hash'), plan };
   if (!isTxHash(hash)) return { status: 'unknown-hash', plan };

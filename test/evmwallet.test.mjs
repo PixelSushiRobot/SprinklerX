@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discoverWallets, safeIcon, chainParams, onChain, ensureChain, connectEvm, getActiveEvm, manualChainText } from '../js/evmwallet.js';
+import { discoverWallets, safeIcon, chainParams, onChain, ensureChain, connectEvm, getActiveEvm, manualChainText, authorizeAccount } from '../js/evmwallet.js';
 import { NETS } from '../js/config.js';
 
 const NET = NETS.previewnet;
@@ -8,9 +8,10 @@ const TX = '0x1f440';
 const ADDR = '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA';
 
 /* a fake EIP-1193 wallet. `knows`: whether it already has the Tezos X chain. `lies`: resolves a
-   switch without switching. `reject`: methods the person declines (code 4001). */
-function wallet({ chain = '0x1', knows = false, lies = false, reject = [], accounts = [ADDR], switchError = null, nestedUnknown = false, addError = null } = {}) {
-  const calls = [];
+   switch without switching. `reject`: methods the person declines (code 4001). `perChain`: like MetaMask, eth_accounts
+   answers only on a network the site was granted, and eth_requestAccounts grants the current one. */
+function wallet({ chain = '0x1', knows = false, lies = false, reject = [], accounts = [ADDR], switchError = null, nestedUnknown = false, addError = null, perChain = false } = {}) {
+  const calls = [], grants = new Set();
   const w = {
     chain,
     calls,
@@ -19,7 +20,8 @@ function wallet({ chain = '0x1', knows = false, lies = false, reject = [], accou
       if (reject.includes(method)) throw Object.assign(new Error('User rejected'), { code: 4001 });
       switch (method) {
         case 'eth_chainId': return w.chain;
-        case 'eth_accounts': case 'eth_requestAccounts': return accounts;
+        case 'eth_accounts': return !perChain || grants.has(w.chain) ? accounts : [];
+        case 'eth_requestAccounts': grants.add(w.chain); w.requests = (w.requests || 0) + 1; return accounts;
         case 'wallet_switchEthereumChain':
           if (switchError) throw switchError;
           if (!knows) throw nestedUnknown
@@ -157,6 +159,29 @@ test('connect returns the EIP-55 address and leaves the wallet on the chain', as
   assert.equal(await connectEvm(w, NET), ADDR);
   assert.equal(w.chain, TX);
   assert.equal(w.calls[0], 'eth_requestAccounts');
+});
+
+test('MetaMask-style per-network grant: connect asks again on Tezos X, so the site can use the account there', async () => {
+  const w = wallet({ perChain: true });
+  assert.equal(await connectEvm(w, NET), ADDR);
+  assert.equal(w.chain, TX);
+  assert.equal(w.requests, 2);
+  assert.deepEqual(await w.request({ method: 'eth_accounts' }), [ADDR]);
+});
+
+test('a wallet that already grants every network is asked once', async () => {
+  const w = wallet();
+  await connectEvm(w, NET);
+  assert.equal(w.calls.filter(m => m === 'eth_requestAccounts').length, 1);
+});
+
+test('authorizeAccount: ok, other, cancelled; ask: true skips the quiet check', async () => {
+  assert.equal(await authorizeAccount(wallet(), ADDR.toLowerCase()), 'ok');
+  assert.equal(await authorizeAccount(wallet({ accounts: ['0x0000000000000000000000000000000000000001'] }), ADDR), 'other');
+  assert.equal(await authorizeAccount(wallet({ perChain: true, reject: ['eth_requestAccounts'] }), ADDR), 'cancelled');
+  const w = wallet();
+  await authorizeAccount(w, ADDR, { ask: true });
+  assert.deepEqual(w.calls, ['eth_requestAccounts']);
 });
 
 test('connect refuses an empty, malformed or zero account, and a declined request', async () => {

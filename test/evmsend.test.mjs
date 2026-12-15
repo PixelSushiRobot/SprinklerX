@@ -42,13 +42,18 @@ function node(over = {}) {
   };
   return { fetchFn, asked };
 }
-/* a fake EVM wallet: records every eth_sendTransaction */
-function wallet({ chain = '0x1f440', send = async () => HASH } = {}) {
-  const sent = [];
+/* a fake EVM wallet: records every eth_sendTransaction. `accounts`: what eth_accounts answers (the site's grant on
+   this network); `granted`: what eth_requestAccounts answers, and grants. `reject`: methods declined (4001). */
+function wallet({ chain = '0x1f440', send = async () => HASH, accounts = [FROM], granted = [FROM], reject = [] } = {}) {
+  const sent = [], asked = [];
   return {
-    sent,
+    sent, asked,
     async request({ method, params }) {
+      asked.push(method);
+      if (reject.includes(method)) throw Object.assign(new Error('User rejected'), { code: 4001 });
       if (method === 'eth_chainId') return chain;
+      if (method === 'eth_accounts') return accounts;
+      if (method === 'eth_requestAccounts') { accounts = granted; return granted; }
       if (method === 'eth_sendTransaction') { sent.push(params[0]); return send(params[0]); }
       throw new Error('unexpected ' + method);
     },
@@ -158,6 +163,45 @@ test('declining in the wallet is cancelled; another wallet error is error', asyn
   assert.equal(nested.r.status, 'cancelled');
   const other = await run({ w: wallet({ send: async () => { throw new Error('boom'); } }) });
   assert.equal(other.r.status, 'error');
+});
+
+/* MetaMask, 14 Dec 2026: the site's account grant was for the network the wallet was on when it connected,
+   so on Tezos X eth_accounts was empty and the send failed with 4100 "not authorized". */
+test('no grant on this network: asked for once, then sent; the address compares in any case', async () => {
+  const w = wallet({ accounts: [], granted: [FROM.toLowerCase()] });
+  const { r } = await run({ w });
+  assert.equal(r.status, 'applied');
+  assert.equal(w.asked.filter(m => m === 'eth_requestAccounts').length, 1);
+  assert.ok(w.asked.indexOf('eth_requestAccounts') < w.asked.indexOf('eth_sendTransaction'));
+  assert.equal(w.sent.length, 1);
+});
+
+test('already granted: no prompt before the send', async () => {
+  const w = wallet();
+  await run({ w });
+  assert.ok(!w.asked.includes('eth_requestAccounts'));
+});
+
+test('the grant is declined, or covers another account: nothing is sent', async () => {
+  const declined = wallet({ accounts: [], reject: ['eth_requestAccounts'] });
+  assert.equal((await run({ w: declined })).r.status, 'cancelled');
+  assert.equal(declined.sent.length, 0);
+  const other = wallet({ accounts: [], granted: ['0x0000000000000000000000000000000000000001'] });
+  assert.equal((await run({ w: other })).r.status, 'account');
+  assert.equal(other.sent.length, 0);
+});
+
+test('4100 on the send: one ask and one retry; a second 4100 is account, not a generic error', async () => {
+  let n = 0;
+  const unauthorized = () => Object.assign(new Error('The requested account and/or method has not been authorized by the user.'), { code: 4100 });
+  const once = wallet({ send: async () => { if (n++ === 0) throw unauthorized(); return HASH; } });
+  const { r } = await run({ w: once });
+  assert.equal(r.status, 'applied');
+  assert.equal(once.sent.length, 2);
+  assert.equal(once.asked.filter(m => m === 'eth_requestAccounts').length, 1);
+  const always = wallet({ send: async () => { throw unauthorized(); } });
+  assert.equal((await run({ w: always })).r.status, 'account');
+  assert.equal(always.sent.length, 2);
 });
 
 test('a wallet that returns no hash or a bad one: error or unknown-hash, and no receipt is polled', async () => {
