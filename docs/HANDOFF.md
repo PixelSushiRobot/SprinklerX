@@ -289,10 +289,25 @@ site to use 0x… on Tezos X Previewnet…" (`js/overlay.js`).
 - [ ] CI: `evmsend.test.mjs` (4 new: no grant → asked once then sent; already granted → no prompt; declined or
       another account → nothing sent; 4100 → one retry, a second 4100 is `account`), `evmwallet.test.mjs` (3 new:
       MetaMask-style per-network grant, one ask for other wallets, `authorizeAccount`).
-- [ ] `node mutate.mjs` (Run workflow): 4 new cases, 115 in total.
+- [ ] `node mutate.mjs` (Run workflow): 4 new cases (superseded below: 116 in total).
 - [ ] Live site with MetaMask: disconnect the site in MetaMask first, connect, sprinkle. Expect MetaMask to ask to
       allow the account on Tezos X Previewnet (at connect, or just before signing), then the send to go through.
       Rainbow and Rabby should be unchanged (no extra prompt).
+      Retest 14 Dec (owner): still refused. Console: 4902 on the first switch (expected, then the add), then 4100
+      twice, so the account check passed and the retry ran. Confirmed cause: MetaMask 13.55.0 regression, issue
+      #47773 (https://github.com/MetaMask/metamask-extension/issues/47773, open, Sev1). When a site adds a network,
+      MetaMask permits it with an empty account list, so every send there is 4100 while eth_accounts and
+      eth_requestAccounts still list the account. Their workaround: disconnect the site in MetaMask and connect
+      again. Changed: after a 4100 the retry asks for a fresh connection (`wallet_requestPermissions`, falling back
+      to eth_requestAccounts where it's not supported); whether that repairs the grant in 13.55 is not confirmed.
+      If it doesn't, the dialog now says to disconnect the site in the wallet and connect again, and names the
+      MetaMask bug only when the connected wallet is MetaMask (`isMetaMask` in `js/walletbar.js`).
+- [ ] CI: `evmsend.test.mjs` "MetaMask 13.55: a fresh connection…" and the updated 4100 test; `evmwallet.test.mjs`
+      updated `authorizeAccount` test (fresh connection, fallback, declined).
+- [ ] `node mutate.mjs`: 5 cases for this (one replaced, one added), 116 in total.
+- [ ] Live with MetaMask, Previewnet already added: sprinkle. Record which happens: (a) a MetaMask connect prompt,
+      then the send goes through; or (b) the "disconnect this site" message, after which disconnecting in MetaMask,
+      connecting again here and sprinkling works.
 
 ## The owner's standing preferences
 

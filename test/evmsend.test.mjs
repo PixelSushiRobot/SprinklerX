@@ -43,8 +43,8 @@ function node(over = {}) {
   return { fetchFn, asked };
 }
 /* a fake EVM wallet: records every eth_sendTransaction. `accounts`: what eth_accounts answers (the site's grant on
-   this network); `granted`: what eth_requestAccounts answers, and grants. `reject`: methods declined (4001). */
-function wallet({ chain = '0x1f440', send = async () => HASH, accounts = [FROM], granted = [FROM], reject = [] } = {}) {
+   this network); `granted`: what eth_requestAccounts and wallet_requestPermissions grant. `reject`: methods declined (4001). */
+function wallet({ chain = '0x1f440', send = async () => HASH, accounts = [FROM], granted = [FROM], reject = []} = {}) {
   const sent = [], asked = [];
   return {
     sent, asked,
@@ -54,6 +54,7 @@ function wallet({ chain = '0x1f440', send = async () => HASH, accounts = [FROM],
       if (method === 'eth_chainId') return chain;
       if (method === 'eth_accounts') return accounts;
       if (method === 'eth_requestAccounts') { accounts = granted; return granted; }
+      if (method === 'wallet_requestPermissions') { accounts = granted; return [{ parentCapability: 'eth_accounts' }]; }
       if (method === 'eth_sendTransaction') { sent.push(params[0]); return send(params[0]); }
       throw new Error('unexpected ' + method);
     },
@@ -198,10 +199,32 @@ test('4100 on the send: one ask and one retry; a second 4100 is account, not a g
   const { r } = await run({ w: once });
   assert.equal(r.status, 'applied');
   assert.equal(once.sent.length, 2);
-  assert.equal(once.asked.filter(m => m === 'eth_requestAccounts').length, 1);
+  assert.equal(once.asked.filter(m => m === 'wallet_requestPermissions').length, 1);
   const always = wallet({ send: async () => { throw unauthorized(); } });
   assert.equal((await run({ w: always })).r.status, 'account');
   assert.equal(always.sent.length, 2);
+});
+
+/* MetaMask 13.55 (issue #47773), as the owner hit it on 14 Dec 2026: eth_accounts and eth_requestAccounts both
+   list the account, yet every send on the added network is refused with 4100 until the site is connected afresh. */
+test('MetaMask 13.55: a fresh connection (wallet_requestPermissions) after the first 4100 lets the retry through', async () => {
+  let repaired = false;
+  const unauthorized = () => Object.assign(new Error('The requested account and/or method has not been authorized by the user.'), { code: 4100 });
+  const sent = [], asked = [];
+  const w = {
+    async request({ method, params }) {
+      asked.push(method);
+      if (method === 'eth_chainId') return '0x1f440';
+      if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [FROM];
+      if (method === 'wallet_requestPermissions') { repaired = true; return [{ parentCapability: 'eth_accounts' }]; }
+      if (method === 'eth_sendTransaction') { sent.push(params[0]); if (!repaired) throw unauthorized(); return HASH; }
+      throw new Error('unexpected ' + method);
+    },
+  };
+  const { r } = await run({ w });
+  assert.equal(r.status, 'applied');
+  assert.equal(sent.length, 2);
+  assert.ok(asked.indexOf('wallet_requestPermissions') > asked.indexOf('eth_sendTransaction'));
 });
 
 test('a wallet that returns no hash or a bad one: error or unknown-hash, and no receipt is polled', async () => {

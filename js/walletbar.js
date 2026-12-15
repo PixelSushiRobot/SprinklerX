@@ -16,6 +16,8 @@ import { getSession, onSession, connectTezos, connectEvmWallet, disconnect, list
 /* Rainbow (owner, 13-14 Dec 2026): it adds a network as mainnet unless its Testnet box is ticked, and counts a
    Previewnet balance only in its testnet mode. Takes a wallet list entry or a session. */
 export const isRainbow = w => !!w && (/^me\.rainbow/i.test(w.walletId || w.rdns || '') || /rainbow/i.test(w.name || ''));
+/* MetaMask 13.55 refuses sends on a network a site added (issue #47773): named only in that error. */
+export const isMetaMask = w => !!w && (/^io\.metamask/i.test(w.walletId || w.rdns || '') || /metamask/i.test(w.name || ''));
 export const RAINBOW_ADD_HINT = 'If it asks to add Tezos X Previewnet, tick Testnet';
 
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');

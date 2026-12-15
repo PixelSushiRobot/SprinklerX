@@ -6,7 +6,7 @@ import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, recipientCheckView, explainSendError, execute as executeX } from './tezosx.js';
 import { checkEvmRecipients } from './evmcheck.js';
 import { getSession, onSession, adoptTezos } from './session.js';
-import { renderPicker, sessionLabel, addFailedText, isRainbow } from './walletbar.js';
+import { renderPicker, sessionLabel, addFailedText, isRainbow, isMetaMask } from './walletbar.js';
 import { executeEvm, getBalanceWei, evmBalanceCheck } from './evmsend.js';
 import { onChain, ensureChain } from './evmwallet.js';
 import { MAX_EVM_ROUTE_RECIPIENTS } from './evmtx.js';
@@ -413,7 +413,7 @@ async function doSprinkleX() {
     restore(); err.textContent = ''; return;
   }
   if (r.status === 'cancelled') { restore(); err.textContent = 'you cancelled the transaction'; return; }
-  if (r.status === 'account') { restore(); err.textContent = "Your wallet hasn't allowed this site to use " + shortAddr(walletAddr) + ' on Tezos X Previewnet, so nothing was sent. In the wallet, allow this site on that network (or reconnect), then try again.'; return; }
+  if (r.status === 'account') { restore(); err.textContent = "Your wallet hasn't allowed this site to use " + shortAddr(walletAddr) + ' on Tezos X Previewnet, so nothing was sent. In the wallet, disconnect this site, then connect again here and retry.' + (isMetaMask(payer()) ? ' (MetaMask 13.55 has a bug that causes this after adding a network.)' : ''); return; }
   if (r.status === 'error') {
     console.error('[sprinkler x] tezos x send failed:', r.error);
     restore();

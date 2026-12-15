@@ -10,7 +10,7 @@ const ADDR = '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA';
 /* a fake EIP-1193 wallet. `knows`: whether it already has the Tezos X chain. `lies`: resolves a
    switch without switching. `reject`: methods the person declines (code 4001). `perChain`: like MetaMask, eth_accounts
    answers only on a network the site was granted, and eth_requestAccounts grants the current one. */
-function wallet({ chain = '0x1', knows = false, lies = false, reject = [], accounts = [ADDR], switchError = null, nestedUnknown = false, addError = null, perChain = false } = {}) {
+function wallet({ chain = '0x1', knows = false, lies = false, reject = [], accounts = [ADDR], switchError = null, nestedUnknown = false, addError = null, perChain = false, noPermissions = false } = {}) {
   const calls = [], grants = new Set();
   const w = {
     chain,
@@ -22,6 +22,7 @@ function wallet({ chain = '0x1', knows = false, lies = false, reject = [], accou
         case 'eth_chainId': return w.chain;
         case 'eth_accounts': return !perChain || grants.has(w.chain) ? accounts : [];
         case 'eth_requestAccounts': grants.add(w.chain); w.requests = (w.requests || 0) + 1; return accounts;
+        case 'wallet_requestPermissions': if (noPermissions) throw Object.assign(new Error('Method not found'), { code: -32601 }); grants.add(w.chain); return [{ parentCapability: 'eth_accounts' }];
         case 'wallet_switchEthereumChain':
           if (switchError) throw switchError;
           if (!knows) throw nestedUnknown
@@ -175,13 +176,17 @@ test('a wallet that already grants every network is asked once', async () => {
   assert.equal(w.calls.filter(m => m === 'eth_requestAccounts').length, 1);
 });
 
-test('authorizeAccount: ok, other, cancelled; ask: true skips the quiet check', async () => {
+test('authorizeAccount: ok, other, cancelled; ask: true asks for a fresh connection, or falls back', async () => {
   assert.equal(await authorizeAccount(wallet(), ADDR.toLowerCase()), 'ok');
   assert.equal(await authorizeAccount(wallet({ accounts: ['0x0000000000000000000000000000000000000001'] }), ADDR), 'other');
   assert.equal(await authorizeAccount(wallet({ perChain: true, reject: ['eth_requestAccounts'] }), ADDR), 'cancelled');
   const w = wallet();
   await authorizeAccount(w, ADDR, { ask: true });
-  assert.deepEqual(w.calls, ['eth_requestAccounts']);
+  assert.deepEqual(w.calls, ['wallet_requestPermissions', 'eth_accounts']);
+  const old = wallet({ noPermissions: true });
+  assert.equal(await authorizeAccount(old, ADDR, { ask: true }), 'ok');
+  assert.deepEqual(old.calls, ['wallet_requestPermissions', 'eth_requestAccounts']);
+  assert.equal(await authorizeAccount(wallet({ reject: ['wallet_requestPermissions'] }), ADDR, { ask: true }), 'cancelled');
 });
 
 test('connect refuses an empty, malformed or zero account, and a declined request', async () => {

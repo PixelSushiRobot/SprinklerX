@@ -140,17 +140,29 @@ export async function connectEvm(provider, net) {
 const sameAddr = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 
 /* Is `address` usable by this site on the wallet's current network? Asks without a prompt first
-   (eth_accounts), then once with one (eth_requestAccounts); `ask: true` skips the quiet check, for after the
-   wallet has just refused (4100). 'ok' | 'cancelled' | 'other' (the wallet
-   answered with other accounts or none) | 'error'. */
+   (eth_accounts), then once with one (eth_requestAccounts). 'ok' | 'cancelled' | 'other' (the wallet
+   answered with other accounts or none) | 'error'.
+   `ask: true` is for after the wallet has just refused a send (4100): it asks for a fresh connection
+   (wallet_requestPermissions, a prompt) instead, then re-reads the accounts. MetaMask 13.55 permits a
+   network added by a site with an empty account list, refuses every send there, and eth_requestAccounts
+   doesn't repair it (MetaMask issue #47773; hit by the owner 14 Dec 2026). A wallet without
+   wallet_requestPermissions falls back to eth_requestAccounts. */
 export async function authorizeAccount(provider, address, { ask: askFirst = false } = {}) {
-  if (!askFirst) try {
-    const a = await provider.request({ method: 'eth_accounts' });
-    if (Array.isArray(a) && a.some(x => sameAddr(x, address))) return 'ok';
-  } catch (e) { /* fall through to asking */ }
+  const has = a => Array.isArray(a) && a.some(x => sameAddr(x, address));
+  if (askFirst) {
+    try {
+      await provider.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] });
+      return has(await provider.request({ method: 'eth_accounts' })) ? 'ok' : 'other';
+    } catch (e) {
+      if (codes(e).includes(4001)) return 'cancelled';
+      if (!codes(e).some(c => c === 4200 || c === -32601)) return 'error';   // else: not supported, ask the old way
+    }
+  } else {
+    try { if (has(await provider.request({ method: 'eth_accounts' }))) return 'ok'; }
+    catch (e) { /* fall through to asking */ }
+  }
   try {
-    const a = await provider.request({ method: 'eth_requestAccounts' });
-    return Array.isArray(a) && a.some(x => sameAddr(x, address)) ? 'ok' : 'other';
+    return has(await provider.request({ method: 'eth_requestAccounts' })) ? 'ok' : 'other';
   } catch (e) {
     return codes(e).includes(4001) ? 'cancelled' : 'error';
   }
