@@ -10,10 +10,9 @@
 
    where w_i are integer weights, C_i their running total and W = C_n. The shares add up to
    exactly the pot by construction (the sum telescopes to floor(pot * W / W) = pot), and each
-   is within one mutez of its ideal pot * w_i / W. This is not the old payoutMutez() rule
-   (floor each share, hand the remainder to the largest): the two can differ by a few mutez
-   per recipient. The L1 batch payout in overlay.js still uses payoutMutez until step 6
-   decides whether to switch it. */
+   is within one mutez of its ideal pot * w_i / W. Both routes use it: the Tezos X call and,
+   since 14 Dec 2026, the plain Tezos batch in overlay.js, which used to floor each share and
+   hand the remainder to the largest (the old payoutMutez, now removed). */
 
 export const MUTEZ_PER_TEZ = 1_000_000n;
 export const MAX_RECIPIENTS = 100;   // SprinklerTz rejects more (TOO_MANY)

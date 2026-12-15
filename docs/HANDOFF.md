@@ -149,8 +149,8 @@ ones; they are free (faucet: https://faucet.previewnet.tezosx.nomadic-labs.com).
    mechanised proof of the arithmetic plus the existing tests, labelled honestly.
 6. **A Solidity splitter**, only if EVM wallet to `0x` recipients should not route through Michelson.
 7. **Etherlink mainnet**, only after 5 and an independent audit, and after its own compatibility spike.
-8. **Smaller:** make the old L1 route use the new rounding (`payoutMutez` in `overlay.js` differs by a few
-   mutez); typed EVM names; Kukai mobile and Umami tests; update the site description once EVM wallets work.
+8. **Smaller:** ~~make the old L1 route use the new rounding~~ (done 14 Dec, see "Queued 14 Dec 2026" below);
+   typed EVM names; Kukai mobile and Umami tests; update the site description once EVM wallets work.
 
 ## To verify (queued from sessions that could not run code)
 
@@ -261,6 +261,20 @@ details to add the network by hand (`manualChainText`: name, RPC, chain ID 12806
       asks to add Tezos X Previewnet, tick Testnet". `isRainbow` moved to `js/walletbar.js` (shared with the dialog).
 - [x] CI: ui-n "no Rainbow add-network hint under another wallet". 14 Dec: passed (after fixing a broken `shortAddr` line in walletbar.js).
 - [x] Live site with Rainbow, Previewnet removed again: the Testnet line shows under Rainbow in the wallet list (14 Dec).
+
+Queued 14 Dec 2026 (owner chose it as the next step): the plain Tezos route now pays from the plan. A garden with
+only tz recipients used the old `payoutMutez` (floor each share, remainder to the largest) and showed shares
+rounded to 2 decimals, so the table was not what the wallet signed, and the split could differ by a few mutez from
+the Tezos X route. Now `js/overlay.js` builds the plan with `js/plan.js` when the dialog opens (`renderL1Plan`, state
+`l1`): the table, pot, button and success line show exact amounts; while an address resolves the rows are an
+estimate marked "≈" and switch to the plan once it resolves; a pot the plan refuses (too small for 1 mutez each,
+not a plain number, more than 6 decimals) blocks sending with the plan's reason. Just before the wallet opens the
+garden is re-planned, and a different plan sends nothing ("Your garden changed…"), as on Tezos X. `payoutMutez` is
+removed. Not in `test/mutate.mjs`: overlay.js has no unit tests, so the browser suite covers the guard.
+- [ ] CI: `ui-l1.mjs` new checks (too-small and "1e2" pots blocked; exact amounts summing to the pot; a changed
+      garden sends nothing; the wallet gets exactly the shown amounts). Other suites should be unchanged.
+- [ ] Live site with a Tezos wallet, all-tz garden of 3, pot 1: the table shows amounts like 0.333333 / 0.333334,
+      and the wallet's confirm screen shows the same.
 
 ## The owner's standing preferences
 

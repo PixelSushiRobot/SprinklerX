@@ -52,6 +52,10 @@ async function setPayNet(key) {
    the network this route pays on (Tezos X, or the payout network for L1). */
 let walletAddr = null;
 let curRoute = null;   // 'l1' | 'tezosx' while the dialog is open
+/* The plan on the Tezos route, built with js/plan.js like the Tezos X one, so the table shows the exact mutez
+   the wallet is asked for. null while a recipient is still resolving (the table shows an estimate then);
+   { error } for a pot the plan refuses; { plan, key } when it can be sent. */
+let l1 = null;
 function payerFor(route) {
   const s = getSession();
   if (!s) return null;
@@ -223,6 +227,9 @@ function renderWalletState() {
   $('payingVal').textContent = payNet().testnet ? `Tezos ${payNet().networkName} (test network)` : 'Tezos mainnet';
   setXLines(); setBalanceRow(null);
   const ready = recipientsReady(), note = $('confirmNote');
+  // the last address just resolved: now the exact plan can be built and the table shows it
+  if (ready && !l1) renderL1Plan();
+  const planErr = l1 && l1.error, sendable = ready && !!l1 && !!l1.plan;
   // KT1 = smart contract; a mainnet contract isn't originated on a testnet, so a
   // test payout to it fails simulation before signing. Catch it here with a clear msg.
   const badKT = payNet().testnet ? creators.find(c => c.addr && c.addr.startsWith('KT1')) : null;
@@ -230,15 +237,16 @@ function renderWalletState() {
   if (walletAddr) {
     $('walletK').textContent = 'From';
     $('walletVal').textContent = shortAddr(walletAddr);
-    $('confirmBtn').disabled = !ready || !!badKT;
+    $('confirmBtn').disabled = !sendable || !!badKT;
     note.textContent = badKT ? ktNote
-      : ready ? (payNet().testnet ? 'Faucet XTZ only. Sprinkle freely.' : 'Your wallet signs. Your XTZ stays yours.')
-        : creators.some(c => c._err) ? 'Remove the flagged recipient to continue.'
-          : 'Resolving addresses — one moment.';
+      : planErr ? planErr
+        : sendable ? (payNet().testnet ? 'Faucet XTZ only. Sprinkle freely.' : 'Your wallet signs. Your XTZ stays yours.')
+          : creators.some(c => c._err) ? 'Remove the flagged recipient to continue.'
+            : 'Resolving addresses — one moment.';
   } else {
     showPicker();
     $('confirmBtn').disabled = true;
-    note.textContent = badKT ? ktNote : mismatchNote() || 'Connect a Tezos wallet to sprinkle, or an EVM wallet to pay on Tezos X, a test network.';
+    note.textContent = badKT ? ktNote : planErr || mismatchNote() || 'Connect a Tezos wallet to sprinkle, or an EVM wallet to pay on Tezos X, a test network.';
   }
 }
 
@@ -300,25 +308,39 @@ function openOverlay() {
   curRoute = route.route;
   if (route.route === null) { blockedByRoute(route.blocked); return; }
   if (route.route === 'tezosx') { openXOverlay(route); return; }
-  xState = null;
-  const pot = Math.max(0, +$('amount').value || 0), split = computeSplit();
+  xState = null; l1 = null;
   $('sprinkleErr').textContent = '';
+  renderL1Plan();
   renderWalletState();
-  $('rcptAmt').textContent = pot + ' XTZ';
-  $('rcptAcross').textContent = creators.length + ' creators · one transaction';
-  $('confirmBtn').textContent = 'sprinkle ' + pot + ' XTZ';
-  const idx = creators.map((c, i) => i);
-  const maxPc = Math.max(...split, 0.0001);
-  let rows = ''; idx.forEach(i => { const c = creators[i]; const short = shortAddr(c.addr); const addrLine = (c.name && c.name !== short) ? `<span class="rcpt-addr">${escapeHTML(short)}</span>` : ''; rows += `<tr><td><img class="av" src="${escapeHTML(c.avatar || avatarSVG(c.id))}" alt=""><div class="rcpt-who"><span class="rcpt-name">${escapeHTML(c.name)}</span>${addrLine}</div></td><td class="bar-cell"><div class="rbar"><i style="width:${(split[i] / maxPc * 100).toFixed(1)}%"></i></div></td><td>${(pot * split[i] / 100).toFixed(2)} XTZ</td></tr>`; });
-  $('confirmTable').innerHTML = rows;
-  // JS avatar fallback (CSP blocks inline onerror); imgs render in idx order
-  [...$('confirmTable').querySelectorAll('img.av')].forEach((img, k) => { const c = creators[idx[k]]; img.onerror = () => { img.onerror = null; img.src = avatarSVG(c.id); }; });
-  $('confirmTable').parentElement.scrollTop = 0;
-  confirmWarnings(pot, split);
   $('confirmPane').style.display = ''; $('successPane').style.display = 'none';
   $('overlay').classList.add('show');
   // move focus into the dialog — the primary action if it's live, else the first control
   setTimeout(() => { const f = focusables(); const pref = f.find(el => el.id === 'connectBtn') || f.find(el => el.id === 'confirmBtn' && !el.disabled) || f[0]; if (pref) pref.focus(); }, 0);
+}
+
+/* The Tezos route's table, pot and button. With every address resolved they come from the plan, so each
+   row is the exact amount the wallet will be asked for. Until then the rows are an estimate from the
+   percentages, and a pot the plan refuses shows no amounts at all (the note says why). */
+function renderL1Plan() {
+  const split = computeSplit(), built = buildPlan(creators, split, $('amount').value);
+  const plan = built.plan, waiting = !plan && built.error.code === 'not-ready';
+  l1 = plan ? { plan, key: planKey(plan) } : waiting ? null : { error: built.error.message };
+  const est = Math.max(0, +$('amount').value || 0);
+  const potText = plan ? formatMutez(plan.potMutez) + ' XTZ' : waiting ? est + ' XTZ' : '—';
+  const amountOf = i => (plan ? formatMutez(plan.recipients[i].mutez) + ' XTZ' : waiting ? '≈ ' + (est * split[i] / 100).toFixed(2) + ' XTZ' : '—');
+  $('rcptAmt').textContent = potText;
+  $('rcptAcross').textContent = creators.length + (creators.length === 1 ? ' creator' : ' creators') + ' · one transaction';
+  $('confirmBtn').textContent = plan || waiting ? 'sprinkle ' + potText : 'sprinkle';
+  const maxPc = Math.max(...split, 0.0001);
+  $('confirmTable').innerHTML = creators.map((c, i) => {
+    const short = shortAddr(c.addr);
+    const addrLine = (c.name && c.name !== short) ? `<span class="rcpt-addr">${escapeHTML(short)}</span>` : '';
+    return `<tr><td><img class="av" src="${escapeHTML(c.avatar || avatarSVG(c.id))}" alt=""><div class="rcpt-who"><span class="rcpt-name">${escapeHTML(c.name)}</span>${addrLine}</div></td><td class="bar-cell"><div class="rbar"><i style="width:${(split[i] / maxPc * 100).toFixed(1)}%"></i></div></td><td>${escapeHTML(amountOf(i))}</td></tr>`;
+  }).join('');
+  // JS avatar fallback (CSP blocks inline onerror); imgs render in garden order
+  [...$('confirmTable').querySelectorAll('img.av')].forEach((img, k) => { const c = creators[k]; img.onerror = () => { img.onerror = null; img.src = avatarSVG(c.id); }; });
+  $('confirmTable').parentElement.scrollTop = 0;
+  confirmWarnings(est, split);
 }
 
 /* advisory notes under the recipient table. Neither blocks sending:
@@ -333,16 +355,6 @@ function confirmWarnings(pot, split) {
   if (pot > 0 && least < 0.1) bits.push(`[!] smallest share is ${least.toFixed(2)} XTZ.`);
   el.textContent = bits.join(' ');
   el.style.display = bits.length ? '' : 'none';
-}
-
-/* split the pot into exact-summing mutez amounts (no dust, no rounding drift) */
-function payoutMutez(pot, split) {
-  const total = Math.round(pot * 1e6);
-  const raw = split.map(pc => Math.floor(total * pc / 100));
-  let rem = total - raw.reduce((a, b) => a + b, 0);
-  const order = split.map((pc, i) => i).sort((a, b) => split[b] - split[a]);
-  for (let k = 0; rem > 0; k++, rem--) raw[order[k % raw.length]] += 1;
-  return raw;
 }
 
 /* A garden the route refuses (a KT1 mixed with 0x, Tezos X not enabled...): say why in the dialog
@@ -448,11 +460,17 @@ async function doSprinkleX() {
 
 async function doSprinkle() {
   if (onX()) return doSprinkleX();
-  if (!recipientsReady() || !walletAddr) return;
+  if (!recipientsReady() || !walletAddr || !l1 || !l1.plan) return;
   if (payNet().testnet && creators.some(c => c.addr && c.addr.startsWith('KT1'))) { renderWalletState(); return; }
-  const pot = Math.max(0, +$('amount').value || 0), split = computeSplit();
-  const amounts = payoutMutez(pot, split);
-  const recipients = creators.map((c, i) => ({ addr: c.addr, mutez: amounts[i] }));
+  // re-plan the garden now and send only if it is exactly what the table showed
+  const now = buildPlan(creators, computeSplit(), $('amount').value);
+  if (!now.plan || planKey(now.plan) !== l1.key) {
+    $('sprinkleErr').textContent = 'Your garden changed while this was open, so nothing was sent. Close this and press sprinkle again.';
+    $('confirmBtn').disabled = true;
+    return;
+  }
+  const plan = l1.plan, potText = formatMutez(plan.potMutez);
+  const recipients = plan.recipients.map(r => ({ addr: r.addr, mutez: r.mutez }));
   const btn = $('confirmBtn'), label = btn.textContent;
   btn.disabled = true; btn.textContent = 'confirm in your wallet…'; $('sprinkleErr').textContent = '';
   let hash;
@@ -469,18 +487,18 @@ async function doSprinkle() {
   const linkable = isOperationHash(hash);
   setLastHash(linkable ? hash : '');
   shareText = shareTextFor(creators.length);
-  $('successLead').textContent = pot + ' XTZ, sprinkled across ' + countWord() + (creators.length === 1 ? ' creator.' : ' creators.');
+  $('successLead').textContent = potText + ' XTZ, sprinkled across ' + countWord() + (creators.length === 1 ? ' creator.' : ' creators.');
   if (linkable) { $('txLink').href = payNet().explorer + '/' + hash; $('txLink').style.display = ''; }
   else { $('txLink').removeAttribute('href'); $('txLink').style.display = 'none'; }
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();
-  renderGarden();
+  renderGarden(potText);
   $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText('x'));
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));
 }
-function closeOverlay() { $('overlay').classList.remove('show'); xState = null; curRoute = null; const b = $('sprinkleBtn'); if (b) b.focus(); }
+function closeOverlay() { $('overlay').classList.remove('show'); xState = null; l1 = null; curRoute = null; const b = $('sprinkleBtn'); if (b) b.focus(); }
 /* focus trap helpers — only visible, enabled controls inside the dialog count
    (the hidden pane's buttons have no offsetParent, so they're excluded) */
 function focusables() { return [...$('overlay').querySelectorAll('button,a[href],input,[tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null && !el.disabled); }
