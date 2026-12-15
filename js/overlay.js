@@ -6,7 +6,7 @@ import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, recipientCheckView, explainSendError, execute as executeX } from './tezosx.js';
 import { checkEvmRecipients } from './evmcheck.js';
 import { getSession, onSession, adoptTezos } from './session.js';
-import { renderPicker, sessionLabel, addFailedText, isRainbow, isMetaMask } from './walletbar.js';
+import { renderPicker, sessionLabel, addFailedText, isRainbow, isMetaMask, RAINBOW_TIPS } from './walletbar.js';
 import { executeEvm, getBalanceWei, evmBalanceCheck } from './evmsend.js';
 import { onChain, ensureChain } from './evmwallet.js';
 import { MAX_EVM_ROUTE_RECIPIENTS } from './evmtx.js';
@@ -214,7 +214,7 @@ function renderXWalletState() {
   note.textContent = !ready ? (creators.some(c => c._err) ? 'Remove the flagged recipient to continue.' : 'Resolving addresses — one moment.')
     : rv.block ? rv.note
       : tooMany ? `An EVM wallet can pay up to ${MAX_EVM_ROUTE_RECIPIENTS} recipients at once for now. Remove some to continue.`
-        : check.ok ? (evm && isRainbow(payer()) ? "Test network only. In Rainbow, turn on testnet mode first, or it may say you don't have enough." : 'Test network only. Your wallet has the final say.')
+        : check.ok ? 'Test network only. Your wallet has the final say.'
           : check.unknown ? "Couldn't read your balance on Tezos X just now, so nothing can be sent yet."
             : 'Add test XTZ to continue.';
 }
@@ -417,7 +417,7 @@ async function doSprinkleX() {
   if (r.status === 'error') {
     console.error('[sprinkler x] tezos x send failed:', r.error);
     restore();
-    err.textContent = evm ? 'The wallet could not send this, so nothing was sent' + (r.error && r.error.message ? ': ' + r.error.message : '.') : explainSendError(r.error);
+    err.textContent = evm ? 'The wallet could not send this, so nothing was sent' + (r.error && r.error.message ? ': ' + r.error.message : '.') + (isRainbow(payer()) ? ' ' + RAINBOW_TIPS : '') : explainSendError(r.error);
     return;
   }
   if (r.status === 'unknown-hash') {

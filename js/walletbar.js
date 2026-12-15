@@ -13,12 +13,14 @@ import { tezosxNet, TEZOSX_KEY, getPayNetKey } from './config.js';
 import { manualChainText } from './evmwallet.js';
 import { getSession, onSession, connectTezos, connectEvmWallet, disconnect, listEvmWallets, lastChoice, restoreSession } from './session.js';
 
-/* Rainbow (owner, 13-14 Dec 2026): it adds a network as mainnet unless its Testnet box is ticked, and counts a
-   Previewnet balance only in its testnet mode. Takes a wallet list entry or a session. */
+/* Rainbow (owner, 13-14 Dec 2026): needs Previewnet set as a testnet and its testnet mode on; see RAINBOW_TIPS.
+   Takes a wallet list entry or a session. */
 export const isRainbow = w => !!w && (/^me\.rainbow/i.test(w.walletId || w.rdns || '') || /rainbow/i.test(w.name || ''));
 /* MetaMask 13.55 refuses sends on a network a site added (issue #47773): named only in that error. */
+/* Shown only when a send from Rainbow fails (owner, 14 Dec 2026): Rainbow adds a network as mainnet unless it is
+   marked as a testnet, and counts a Previewnet balance only in testnet mode, so it can refuse a send for "not enough". */
+export const RAINBOW_TIPS = 'Using Rainbow? Check two things in Rainbow, then try again: Tezos X Previewnet is set as a Testnet in its network settings, and Testnet mode is turned on.';
 export const isMetaMask = w => !!w && (/^io\.metamask/i.test(w.walletId || w.rdns || '') || /metamask/i.test(w.name || ''));
-export const RAINBOW_ADD_HINT = 'If it asks to add Tezos X Previewnet, tick Testnet';
 
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 
@@ -93,7 +95,6 @@ export function renderPicker(box, { tezosKey = tezosKeyForGarden, onError = () =
       if (w.icon) { const img = el('img', 'wpick-icon'); img.alt = ''; img.src = w.icon; img.onerror = () => img.remove(); b.append(img); }
       b.append(el('span', 'wpick-name', w.name));
       if (last && last.kind === 'evm' && last.evm === (w.rdns || w.id)) b.append(el('span', 'wpick-tag', 'last used'));
-      if (isRainbow(w)) b.append(el('span', 'wpick-sub', RAINBOW_ADD_HINT));
       b.onclick = () => run(b, 'evm', () => connectEvmWallet(w));
       list.append(b);
     });

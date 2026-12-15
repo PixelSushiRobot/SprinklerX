@@ -319,6 +319,19 @@ site to use 0x… on Tezos X Previewnet…" (`js/overlay.js`).
       Owner, same day: removed the "If it asks to add Tezos X Previewnet, tick Testnet" line under Rainbow in the
       wallet list (`js/walletbar.js`) and its ui-n check. The testnet-mode note in the dialog stays.
 
+Queued 14 Dec 2026 (owner, after the MetaMask fix):
+- Rainbow tips moved: the dialog's ready note no longer mentions Rainbow (every wallet sees "Test network only. Your
+  wallet has the final say."). When a send from Rainbow fails, the error ends with `RAINBOW_TIPS`
+  (`js/walletbar.js`): "Using Rainbow? Check two things in Rainbow, then try again: Tezos X Previewnet is set as a
+  Testnet in its network settings, and Testnet mode is turned on." Other wallets don't see it.
+- Phantom left out of the wallet list (`isUnsupportedWallet` in `js/evmwallet.js`, by rdns `app.phantom`, name, or
+  `provider.isPhantom`; also skipped as the `window.ethereum` fallback): it has no Previewnet support yet and its
+  icon didn't show.
+- [ ] CI: `evmwallet.test.mjs` "Phantom is left out of the list…"; ui-n unchanged.
+- [ ] `node mutate.mjs` (Run workflow): 1 new case (Phantom), 117 in total; also confirms the 3 fixed above.
+- [ ] Live: Phantom installed → not in the wallet list. Rainbow with Testnet mode off → the failed-send message
+      ends with the two tips; the ready note no longer mentions Rainbow.
+
 ## The owner's standing preferences
 
 - Wallet wording (owner, 11 Dec 2026, replaces "never a wallet brand"): describe features and actions generically
