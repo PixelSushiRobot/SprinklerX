@@ -183,13 +183,13 @@ Queued 2 to 10 Dec 2026:
 - [x] Live site, Temple/Kukai: a garden with the refusing address is stopped before the wallet opens (owner, 10 Dec).
 
 Queued 10 Dec 2026 (EVM wallet route, step 1: `js/evmwallet.js`, not yet used by the app):
-- [ ] CI: new `test/evmwallet.test.mjs` (16 tests: discovery, cleaning names and icons, switch / add chain,
+- [x] (green in CI, 14 Dec) CI: new `test/evmwallet.test.mjs` (16 tests: discovery, cleaning names and icons, switch / add chain,
       a wallet that claims to switch but does not, declines, connect, getActiveEvm).
-- [ ] With a real EVM wallet (once the dialog uses it): the wallet is listed, connecting adds Tezos X Previewnet
+- [x] (Rainbow, 13-14 Dec) With a real EVM wallet (once the dialog uses it): the wallet is listed, connecting adds Tezos X Previewnet
       if missing and switches to it, and declining shows a plain message. Try one wallet that already has the chain.
 
 Queued 12 Dec 2026 (EVM wallet route, step 2: `js/evmsend.js`, not yet used by the app):
-- [ ] CI: new `test/evmsend.test.mjs` (18 tests: good send, changed garden, no route, over 80, faulty builder,
+- [x] (green in CI, 14 Dec) CI: new `test/evmsend.test.mjs` (18 tests: good send, changed garden, no route, over 80, faulty builder,
       wrong chain, funds against the 0.03 XTZ floor and the estimated fee, unreadable balance, refusing recipient,
       other estimate failures, decline, bad hash, reverted receipt, timeout with one send only).
 - [x] CI: `test/evmsend.test.mjs` passed, run #9 (commit 5d0f758, 12 Dec). `evmwallet.test.mjs` passed, run #7 (bfbca5c).
@@ -209,7 +209,7 @@ wallet connects on the network the current garden needs.
       Run #11 (commit 1d749f8): 192 unit tests passed; 11 of 13 suites passed. 2 checks failed, both in the tests: ui-b's
       "never names a wallet brand" still enforced the old rule (now: brands only inside the wallet list), and ui-n's
       fake wallet icon was an SVG without xmlns, which browsers can't draw, so the page removed it. Both fixed.
-- [ ] `node mutate.mjs` (Run workflow): 1 new route case, 109 in total.
+- [x] (folded into the 111-case run below) `node mutate.mjs` (Run workflow): 1 new route case, 109 in total.
 - [ ] Real wallets on the live site: MetaMask or Rabby listed by name and icon; connecting adds Tezos X Previewnet and
       switches; an all-tz and a mixed garden paid from it; then `contracts/e2e.mjs` on the hash. Temple/Kukai from the
       header still work, and reconnect when a 0x is added.
@@ -232,7 +232,7 @@ Cause: Rainbow refuses the switch with that message and code -32603, not the 490
 decline (4001) or "a request is already open" (-32002). If the add fails too, the new code ADD_FAILED shows the
 details to add the network by hand (`manualChainText`: name, RPC, chain ID 128064, XTZ, Blockscout), in the header
 (`js/walletbar.js`, `addFailedText`) and on the dialog's "switch network" button (`js/overlay.js`).
-- [ ] CI: `evmwallet.test.mjs` (old "any other switch error" test now covers -32002 plain and nested; new: Rainbow's
+- [x] CI: `evmwallet.test.mjs` (old "any other switch error" test now covers -32002 plain and nested; new: Rainbow's
       wording leads to an add, a failed add is ADD_FAILED, a declined add stays REJECTED, the by-hand details).
       `ui-n.mjs` cases 5b (Rainbow wording, chain added) and 5c (add refused, details shown, then switching works).
 - [ ] `node mutate.mjs` (Run workflow): the old "add after any switch error" case is replaced by 3 (busy, ADD_FAILED,
@@ -249,7 +249,7 @@ details to add the network by hand (`manualChainText`: name, RPC, chain ID 12806
       but Rainbow adds it as mainnet unless its Testnet box is ticked on that screen. EIP-3085 has no field to mark a
       testnet, so the site can't tick it. Added: under Rainbow in the wallet list (header and dialog), the line "If it
       asks to add Tezos X Previewnet, tick Testnet". `isRainbow` moved to `js/walletbar.js` (shared with the dialog).
-- [ ] CI: ui-n "no Rainbow add-network hint under another wallet".
+- [x] CI: ui-n "no Rainbow add-network hint under another wallet". 14 Dec: passed (after fixing a broken `shortAddr` line in walletbar.js).
 - [ ] Live site with Rainbow, Previewnet removed again: the Testnet line shows under Rainbow in the wallet list.
 
 ## The owner's standing preferences
