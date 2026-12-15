@@ -18,7 +18,7 @@ import { getSession, onSession, connectTezos, connectEvmWallet, disconnect, list
 export const isRainbow = w => !!w && (/^me\.rainbow/i.test(w.walletId || w.rdns || '') || /rainbow/i.test(w.name || ''));
 export const RAINBOW_ADD_HINT = 'If it asks to add Tezos X Previewnet, tick Testnet';
 
-&a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
+export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 
 /* The Tezos network this garden pays on, so a Tezos wallet is connected where it will be used. */
 export const tezosKeyForGarden = () => (routeFor(creators, tezosxNet(), 'tezos').route === 'tezosx' ? TEZOSX_KEY : getPayNetKey());
