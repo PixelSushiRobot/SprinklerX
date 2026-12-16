@@ -14,7 +14,11 @@
 import { cleanName } from './evmprofile.js';
 import { checkEvmAddress } from './evm-address.js';
 
-const SAFE_ICON = /^(https:\/\/[^\s"'<>]+|data:image\/(png|svg\+xml|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+)$/;
+/* An icon is shown only through img.src (js/walletbar.js), where an SVG cannot run scripts or load other
+   files, so an SVG sent as plain or percent-encoded text is as safe as a base64 one. Phantom's icon did not
+   show before this was allowed (owner, 15-16 Dec 2026; that Phantom sends plain text is a guess, unconfirmed).
+   Other image types must still be base64; any other scheme is refused. */
+const SAFE_ICON = /^(https:\/\/[^\s"'<>]+|data:image\/(png|svg\+xml|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+|data:image\/svg\+xml(;charset=[\w-]+)?,[\s\S]+)$/;
 export const safeIcon = u => (typeof u === 'string' && u.length < 100_000 && SAFE_ICON.test(u) ? u : null);
 
 const isProvider = p => !!p && typeof p.request === 'function';

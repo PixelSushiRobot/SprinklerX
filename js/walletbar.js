@@ -1,11 +1,11 @@
 /* The wallet button in the header, and the wallet picker it shares with the confirm dialog.
 
    Wording (docs/HANDOFF.md, owner 11 Dec 2026): actions are generic ("connect wallet", "Tezos
-   wallet", "EVM wallet"); a list of installed wallets shows each one's own name (no icons: owner, 15 Dec 2026,
-   after Phantom's failed to show); a
+   wallet", "EVM wallet"); a list of installed wallets shows each one's own name and icon (icons were
+   off for a day, 15 Dec 2026, and are back since Phantom's shows); a
    connected wallet shows its name when known.
 
-   Everything a wallet supplies (its name) is set with textContent from values already
+   Everything a wallet supplies (name, icon) is set with textContent / img.src from values already
    cleaned in js/evmwallet.js. Nothing here goes through innerHTML. */
 import { $ } from './dom.js';
 import { creators } from './state.js';
@@ -24,8 +24,12 @@ export const RAINBOW_TIPS = 'Using Rainbow? Check two things in Rainbow, then tr
 export const isMetaMask = w => !!w && (/^io\.metamask/i.test(w.walletId || w.rdns || '') || /metamask/i.test(w.name || ''));
 
 /* A wallet's own name without a trailing "Wallet" (owner, 15 Dec 2026): "Rabby Wallet" -> "Rabby", "Coinbase Wallet" ->
-   "Coinbase". A name that is only "Wallet" stays as it is. */
-export const brandName = n => { const s = String(n || '').replace(/\s+wallet$/i, '').trim(); return s || String(n || ''); };
+   "Coinbase". A name that is only "Wallet" stays as it is. Temple, which is also the Tezos wallet, is
+   "Temple (EVM)" (owner, 16 Dec 2026). `rdns` is the wallet's EIP-6963 id, when there is one. */
+export const brandName = (n, rdns = '') => {
+  const s = String(n || '').replace(/\s+wallet$/i, '').trim() || String(n || '');
+  return /^temple$/i.test(s) || /\.templewallet/i.test(rdns) ? 'Temple (EVM)' : s;
+};
 
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 
@@ -35,7 +39,7 @@ export const tezosKeyForGarden = () => (routeFor(creators, tezosxNet(), 'tezos')
 /* "Rabby · 0xcDf6…2cBA", or "Tezos wallet · tz1a…" when the brand is not known */
 export function sessionLabel(s) {
   if (!s) return '';
-  const who = s.name ? brandName(s.name) : (s.kind === 'evm' ? 'EVM wallet' : 'Tezos wallet');
+  const who = s.name ? brandName(s.name, s.walletId) : (s.kind === 'evm' ? 'EVM wallet' : 'Tezos wallet');
   return who + ' · ' + shortAddr(s.address);
 }
 
@@ -98,7 +102,8 @@ export function renderPicker(box, { tezosKey = tezosKeyForGarden, onError = () =
     if (!wallets.length) { list.append(el('p', 'wpick-empty', 'No EVM wallet found in this browser.')); return; }
     wallets.forEach((w, i) => {
       const b = el('button', 'wpick-item'); b.type = 'button'; b.id = idPrefix + 'Evm' + i; b.dataset.wallet = w.rdns || w.id;
-      b.append(el('span', 'wpick-name', brandName(w.name)));
+      if (w.icon) { const img = el('img', 'wpick-icon'); img.alt = ''; img.src = w.icon; img.onerror = () => img.remove(); b.append(img); }
+      b.append(el('span', 'wpick-name', brandName(w.name, w.rdns)));
       if (last && last.kind === 'evm' && last.evm === (w.rdns || w.id)) b.append(el('span', 'wpick-tag', 'last used'));
       b.onclick = () => run(b, 'evm', () => connectEvmWallet(w));
       list.append(b);
@@ -159,6 +164,7 @@ function renderBar() {
   const b = el('button', 'btn ghost wc-btn hdr-wallet'); b.type = 'button'; b.id = 'hdrWallet';
   b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
   if (s) {
+    if (s.icon) { const img = el('img', 'wpick-icon'); img.alt = ''; img.src = s.icon; img.onerror = () => img.remove(); b.append(img); }
     b.append(el('span', '', sessionLabel(s)));
     b.title = 'Connected wallet';
   } else b.append(el('span', '', 'connect wallet'));

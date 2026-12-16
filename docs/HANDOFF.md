@@ -352,6 +352,14 @@ Queued 14 Dec 2026 (owner, after the MetaMask fix):
 - [ ] Live: Phantom shows in the list (if not, run in the console
       `addEventListener('eip6963:announceProvider', e => console.log(e.detail.info.name)); dispatchEvent(new Event('eip6963:requestProvider'))`
       and see whether Phantom answers at all); on a phone-width window the menu stays on screen.
+- Owner, 16 Dec 2026: icons are back, in the list and on the header button. The icon filter (`safeIcon`,
+  `js/evmwallet.js`) now also accepts an SVG sent as plain or percent-encoded text (`data:image/svg+xml,…`), which
+  it used to refuse; the likely reason Phantom's icon never showed (unconfirmed). Safe because icons are only set
+  as img.src, where an SVG can't run scripts. Temple in the EVM list reads "Temple (EVM)" (`brandName`, by name or
+  an rdns containing ".templewallet"; Temple's real rdns is not recorded).
+- [ ] CI: `evmwallet.test.mjs` icon filter (plain SVG accepted; png without base64, empty SVG, javascript: refused);
+      ui-n icon check back, names incl. "Temple (EVM)".
+- [ ] Live: Phantom's icon shows; Temple's EVM entry reads "Temple (EVM)".
 
 ## The owner's standing preferences
 

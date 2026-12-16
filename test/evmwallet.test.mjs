@@ -76,7 +76,9 @@ test('names are cleaned and icons must be https or a data: image', async () => {
   assert.equal(list[0].icon, null);
   assert.equal(list[1].name, 'EVM wallet');
   assert.equal(list[1].icon, 'https://example.com/i.png');
-  for (const bad of ['http://x/i.png', 'data:text/html;base64,PHA+', 'https://x/"onerror=', 'data:image/svg+xml,<svg onload=1>', 1, null]) assert.equal(safeIcon(bad), null, String(bad));
+  for (const bad of ['http://x/i.png', 'data:text/html;base64,PHA+', 'https://x/"onerror=', 'data:image/png,notbase64', 'data:image/svg+xml,', 'javascript:alert(1)', 1, null]) assert.equal(safeIcon(bad), null, String(bad));
+  // an SVG as plain or percent-encoded text is shown (only ever through img.src, where it can't run scripts)
+  for (const ok of ['data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>', 'data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E']) assert.equal(safeIcon(ok), ok, ok);
 });
 
 test('with no answers, a lone window.ethereum is offered; with none, the list is empty', async () => {

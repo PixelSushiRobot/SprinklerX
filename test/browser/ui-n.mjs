@@ -69,10 +69,11 @@ try {
   await openMenu();
   check('header menu: a Tezos wallet option', await visible('#hdrTezos'));
   check('header menu: the EVM wallet is listed by its own name', (await text('#hdrEvm0')).includes('Testwallet'), await text('#hdrEvm0'));
-  check('header menu: no wallet icons (owner, 15 Dec 2026)', (await page.$$('#walletMenu img')).length === 0 && (await page.$$('#hdrWallet img')).length === 0);
+  await page.waitForTimeout(300);   // a broken icon is removed on load error, so let it load first
+  check('header menu: with its icon', (await page.$$('#hdrEvm0 img.wpick-icon')).length === 1);
   check('header menu: section headings are generic', (await page.$$eval('#walletMenu .wpick-h', hs => hs.map(h => h.textContent))).join('|') === 'Tezos wallet|EVM wallet');
-  const bn = await page.evaluate(async () => { const { brandName } = await import('/js/walletbar.js'); return ['Rabby Wallet', 'Coinbase wallet', 'MetaMask', 'Wallet', 'Testwallet'].map(brandName); });
-  check('wallet names drop a trailing "Wallet"', bn.join('|') === 'Rabby|Coinbase|MetaMask|Wallet|Testwallet', bn.join('|'));
+  const bn = await page.evaluate(async () => { const { brandName } = await import('/js/walletbar.js'); return [brandName('Rabby Wallet'), brandName('Coinbase wallet'), brandName('MetaMask'), brandName('Wallet'), brandName('Testwallet'), brandName('Temple Wallet'), brandName('Temple'), brandName('Templeton'), brandName('X', 'com.templewallet')]; });
+  check('wallet names drop a trailing "Wallet"; Temple is "Temple (EVM)"', bn.join('|') === 'Rabby|Coinbase|MetaMask|Wallet|Testwallet|Temple (EVM)|Temple (EVM)|Templeton|Temple (EVM)', bn.join('|'));
   check('header menu: the Tezos option reads "Connect Tezos Wallet" with no note', (await text('#hdrTezos')) === 'Connect Tezos Wallet', await text('#hdrTezos'));
   // narrow screen: the open menu stays inside the viewport (owner, 15 Dec 2026)
   await page.setViewportSize({ width: 360, height: 800 });

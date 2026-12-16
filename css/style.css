@@ -448,6 +448,12 @@
       z-index: 1
     }
 
+    .wpick-icon {
+      width: 18px;
+      height: 18px;
+      flex: none
+    }
+
     .wpick-tag {
       margin-left: auto;
       font-size: var(--fs-2xs);
