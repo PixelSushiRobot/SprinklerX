@@ -72,8 +72,6 @@ try {
   await page.waitForTimeout(300);   // a broken icon is removed on load error, so let it load first
   check('header menu: with its icon', (await page.$$('#hdrEvm0 img.wpick-icon')).length === 1);
   check('header menu: section headings are generic', (await page.$$eval('#walletMenu .wpick-h', hs => hs.map(h => h.textContent))).join('|') === 'Tezos wallet|EVM wallet');
-  const bn = await page.evaluate(async () => { const { brandName } = await import('/js/walletbar.js'); return [brandName('Rabby Wallet'), brandName('Coinbase wallet'), brandName('MetaMask'), brandName('Wallet'), brandName('Testwallet'), brandName('Temple Wallet'), brandName('Temple'), brandName('Templeton'), brandName('X', 'com.templewallet')]; });
-  check('wallet names drop a trailing "Wallet"; Temple is "Temple (EVM)"', bn.join('|') === 'Rabby|Coinbase|MetaMask|Wallet|Testwallet|Temple (EVM)|Temple (EVM)|Templeton|Temple (EVM)', bn.join('|'));
   check('header menu: the Tezos option reads "Connect Tezos Wallet" with no note', (await text('#hdrTezos')) === 'Connect Tezos Wallet', await text('#hdrTezos'));
   // narrow screen: the open menu stays inside the viewport (owner, 15 Dec 2026)
   await page.setViewportSize({ width: 360, height: 800 });

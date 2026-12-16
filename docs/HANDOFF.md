@@ -355,11 +355,13 @@ Queued 14 Dec 2026 (owner, after the MetaMask fix):
 - Owner, 16 Dec 2026: icons are back, in the list and on the header button. The icon filter (`safeIcon`,
   `js/evmwallet.js`) now also accepts an SVG sent as plain or percent-encoded text (`data:image/svg+xml,…`), which
   it used to refuse; the likely reason Phantom's icon never showed (unconfirmed). Safe because icons are only set
-  as img.src, where an SVG can't run scripts. Temple in the EVM list reads "Temple (EVM)" (`brandName`, by name or
-  an rdns containing ".templewallet"; Temple's real rdns is not recorded).
+  as img.src, where an SVG can't run scripts.
 - [ ] CI: `evmwallet.test.mjs` icon filter (plain SVG accepted; png without base64, empty SVG, javascript: refused);
-      ui-n icon check back, names incl. "Temple (EVM)".
-- [ ] Live: Phantom's icon shows; Temple's EVM entry reads "Temple (EVM)".
+      ui-n icon check back.
+- [ ] Live: Phantom's icon shows. 16 Dec (owner): it still doesn't; waiting on what Phantom sends as its icon.
+- Owner, 16 Dec 2026: wallet names are shown exactly as each wallet announces them ("Rabby Wallet", "Temple
+  Wallet", "MetaMask", "Rainbow"). The 15 Dec trimming of "Wallet" and the "Temple (EVM)" name are removed
+  (`brandName` deleted).
 
 
 Queued 16 Dec 2026 (owner asked to check the release): Octez Connect 5.0.6 is out (11 Dec, `latest`, signed tag,
