@@ -23,6 +23,10 @@ export const isRainbow = w => !!w && (/^me\.rainbow/i.test(w.walletId || w.rdns 
 export const RAINBOW_TIPS = 'Using Rainbow? Check two things in Rainbow, then try again: Tezos X Previewnet is set as a Testnet in its network settings, and Testnet mode is turned on.';
 export const isMetaMask = w => !!w && (/^io\.metamask/i.test(w.walletId || w.rdns || '') || /metamask/i.test(w.name || ''));
 
+/* A wallet's own name without a trailing "Wallet" (owner, 15 Dec 2026): "Rabby Wallet" -> "Rabby", "Coinbase Wallet" ->
+   "Coinbase". A name that is only "Wallet" stays as it is. */
+export const brandName = n => { const s = String(n || '').replace(/\s+wallet$/i, '').trim(); return s || String(n || ''); };
+
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 
 /* The Tezos network this garden pays on, so a Tezos wallet is connected where it will be used. */
@@ -31,7 +35,7 @@ export const tezosKeyForGarden = () => (routeFor(creators, tezosxNet(), 'tezos')
 /* "Rabby · 0xcDf6…2cBA", or "Tezos wallet · tz1a…" when the brand is not known */
 export function sessionLabel(s) {
   if (!s) return '';
-  const who = s.name || (s.kind === 'evm' ? 'EVM wallet' : 'Tezos wallet');
+  const who = s.name ? brandName(s.name) : (s.kind === 'evm' ? 'EVM wallet' : 'Tezos wallet');
   return who + ' · ' + shortAddr(s.address);
 }
 
@@ -78,14 +82,14 @@ export function renderPicker(box, { tezosKey = tezosKeyForGarden, onError = () =
   };
 
   const tezSec = el('div', 'wpick-sec');
-  tezSec.append(el('div', 'wpick-h', 'Tezos'));
+  tezSec.append(el('div', 'wpick-h', 'Tezos wallet'));
   const tb = el('button', 'wpick-item'); tb.type = 'button'; tb.id = tezosId || idPrefix + 'Tezos';
   tb.append(el('span', 'wpick-name', 'Connect Tezos Wallet'));
   tb.onclick = () => run(tb, 'tezos', () => connectTezos(tezosKey()));
   tezSec.append(tb);
 
   const evmSec = el('div', 'wpick-sec');
-  evmSec.append(el('div', 'wpick-h', 'EVM'));
+  evmSec.append(el('div', 'wpick-h', 'EVM wallet'));
   const list = el('div', 'wpick-list'); list.append(el('p', 'wpick-empty', 'looking for wallets…'));
   evmSec.append(list);
   // ask again each time the list opens: a wallet that answered late, or loaded after the page, still shows up
@@ -94,7 +98,7 @@ export function renderPicker(box, { tezosKey = tezosKeyForGarden, onError = () =
     if (!wallets.length) { list.append(el('p', 'wpick-empty', 'No EVM wallet found in this browser.')); return; }
     wallets.forEach((w, i) => {
       const b = el('button', 'wpick-item'); b.type = 'button'; b.id = idPrefix + 'Evm' + i; b.dataset.wallet = w.rdns || w.id;
-      b.append(el('span', 'wpick-name', w.name));
+      b.append(el('span', 'wpick-name', brandName(w.name)));
       if (last && last.kind === 'evm' && last.evm === (w.rdns || w.id)) b.append(el('span', 'wpick-tag', 'last used'));
       b.onclick = () => run(b, 'evm', () => connectEvmWallet(w));
       list.append(b);

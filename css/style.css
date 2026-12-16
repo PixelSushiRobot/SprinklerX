@@ -342,7 +342,7 @@
     }
 
     .hdr-wallet {
-      height: 30px;   /* same as the theme buttons (#themeToggle button) */
+      height: 32px;   /* the theme toggle's outer box: 30px buttons inside a 1px border */
       padding-top: 0;
       padding-bottom: 0;
       display: inline-flex;
