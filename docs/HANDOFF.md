@@ -336,6 +336,18 @@ Queued 14 Dec 2026 (owner, after the MetaMask fix):
   hovered/focused box lifted so its accent border shows). ui-n now checks that no icon is drawn.
 - [ ] Live: the wallet list with two or more EVM wallets installed shows one line between boxes, and hovering
       a box outlines all four sides.
+- Owner, 15 Dec 2026 (wallet list and header):
+  - Section headings are "Tezos" and "EVM"; the Tezos option reads "Connect Tezos Wallet" with no note under it.
+  - The header wallet button is 30px tall, like the theme buttons.
+  - The header menu is at most 100vw - 16px wide, and `placeMenu()` (`js/walletbar.js`) shifts it right when its left
+    edge would pass the screen, on open and on resize.
+  - Phantom was missing from the list. The live code had no Phantom filter, so the likely cause is timing: the
+    list was found once per page, 0.4 s after asking, and a wallet that answered later (or loaded after the page)
+    never showed. The list now asks again every time it opens (`listEvmWallets({ refresh: true })`). Not confirmed.
+- [ ] CI: ui-n new checks (headings "Tezos|EVM", "Connect Tezos Wallet", button height, menu inside a 360px screen).
+- [ ] Live: Phantom shows in the list (if not, run in the console
+      `addEventListener('eip6963:announceProvider', e => console.log(e.detail.info.name)); dispatchEvent(new Event('eip6963:requestProvider'))`
+      and see whether Phantom answers at all); on a phone-width window the menu stays on screen.
 
 ## The owner's standing preferences
 

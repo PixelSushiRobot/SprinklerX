@@ -78,17 +78,18 @@ export function renderPicker(box, { tezosKey = tezosKeyForGarden, onError = () =
   };
 
   const tezSec = el('div', 'wpick-sec');
-  tezSec.append(el('div', 'wpick-h', 'Tezos wallet'));
+  tezSec.append(el('div', 'wpick-h', 'Tezos'));
   const tb = el('button', 'wpick-item'); tb.type = 'button'; tb.id = tezosId || idPrefix + 'Tezos';
-  tb.append(el('span', 'wpick-name', 'connect Tezos wallet'), el('span', 'wpick-sub', 'Temple, Kukai, Umami and more'));
+  tb.append(el('span', 'wpick-name', 'Connect Tezos Wallet'));
   tb.onclick = () => run(tb, 'tezos', () => connectTezos(tezosKey()));
   tezSec.append(tb);
 
   const evmSec = el('div', 'wpick-sec');
-  evmSec.append(el('div', 'wpick-h', 'EVM wallet'));
+  evmSec.append(el('div', 'wpick-h', 'EVM'));
   const list = el('div', 'wpick-list'); list.append(el('p', 'wpick-empty', 'looking for wallets…'));
   evmSec.append(list);
-  listEvmWallets().then(wallets => {
+  // ask again each time the list opens: a wallet that answered late, or loaded after the page, still shows up
+  listEvmWallets({ refresh: true }).then(wallets => {
     list.textContent = '';
     if (!wallets.length) { list.append(el('p', 'wpick-empty', 'No EVM wallet found in this browser.')); return; }
     wallets.forEach((w, i) => {
@@ -132,7 +133,20 @@ function openMenu() {
   m.append(err);
   m.hidden = false;
   $('hdrWallet').setAttribute('aria-expanded', 'true');
+  placeMenu();
 }
+
+/* Keep the menu inside the screen on narrow layouts: it hangs from the wallet button's right edge, and is
+   shifted right when that would push its left edge past the screen (owner, 15 Dec 2026). */
+const EDGE = 8;
+function placeMenu() {
+  const m = $('walletMenu');
+  if (!m || m.hidden) return;
+  m.style.right = '0px';
+  const left = m.getBoundingClientRect().left;
+  if (left < EDGE) m.style.right = (left - EDGE) + 'px';
+}
+window.addEventListener('resize', () => { if (menuOpen) placeMenu(); });
 
 function renderBar() {
   if (!bar) return;

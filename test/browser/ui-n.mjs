@@ -64,11 +64,21 @@ try {
   await page.evaluate(() => sessionStorage.clear());
   await fresh();
   check('header: a "connect wallet" button next to the theme toggle', /connect wallet/i.test(await text('#hdrWallet')) && (await visible('#themeToggle')), await text('#hdrWallet'));
+  const hb = await page.$eval('#hdrWallet', b => b.getBoundingClientRect().height), tb = await page.$eval('#themeToggle button', b => b.getBoundingClientRect().height);
+  check('header: the wallet button is as tall as the theme buttons', Math.abs(hb - tb) < 0.5, hb + ' vs ' + tb);
   await openMenu();
   check('header menu: a Tezos wallet option', await visible('#hdrTezos'));
   check('header menu: the EVM wallet is listed by its own name', (await text('#hdrEvm0')).includes('Testwallet'), await text('#hdrEvm0'));
   check('header menu: no wallet icons (owner, 15 Dec 2026)', (await page.$$('#walletMenu img')).length === 0 && (await page.$$('#hdrWallet img')).length === 0);
-  check('header menu: section headings are generic', (await page.$$eval('#walletMenu .wpick-h', hs => hs.map(h => h.textContent))).join('|') === 'Tezos wallet|EVM wallet');
+  check('header menu: section headings are generic', (await page.$$eval('#walletMenu .wpick-h', hs => hs.map(h => h.textContent))).join('|') === 'Tezos|EVM');
+  check('header menu: the Tezos option reads "Connect Tezos Wallet" with no note', (await text('#hdrTezos')) === 'Connect Tezos Wallet', await text('#hdrTezos'));
+  // narrow screen: the open menu stays inside the viewport (owner, 15 Dec 2026)
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.waitForTimeout(200);
+  const mr = await page.$eval('#walletMenu', m => { const r = m.getBoundingClientRect(); return [r.left, r.right, innerWidth]; });
+  check('header menu at 360px: inside the screen on both sides', mr[0] >= 0 && mr[1] <= mr[2], mr.join(' / '));
+  await page.setViewportSize({ width: 1200, height: 1000 });
+  await page.waitForTimeout(200);
 
   // 2. connecting an EVM wallet that has never seen Tezos X: added, switched, and shown by name
   await setEvm({ knows: false, chain: '0x1' });
@@ -154,7 +164,7 @@ try {
   check('disconnect: the header is back to "connect wallet"', /connect wallet/i.test(await text('#hdrWallet')), await text('#hdrWallet'));
   await page.click('#sprinkleBtn'); await page.waitForTimeout(1200);
   check('dialog: not connected shows the picker, with the Tezos option kept as #connectBtn', (await visible('#connectBtn')) && (await visible('#dlgEvm0')));
-  check('dialog: the remembered kind (EVM) is listed first', await page.$eval('#walletVal .wpick', p => p.firstElementChild.textContent.startsWith('EVM wallet')));
+  check('dialog: the remembered kind (EVM) is listed first', await page.$eval('#walletVal .wpick', p => p.firstElementChild.textContent.startsWith('EVM')));
   check('dialog: the remembered wallet is tagged "last used"', (await text('#dlgEvm0')).includes('last used'), await text('#dlgEvm0'));
   await page.click('#ovClose');
 

@@ -342,6 +342,9 @@
     }
 
     .hdr-wallet {
+      height: 30px;   /* same as the theme buttons (#themeToggle button) */
+      padding-top: 0;
+      padding-bottom: 0;
       display: inline-flex;
       align-items: center;
       gap: var(--sp-2);
@@ -359,7 +362,7 @@
       right: 0;
       top: calc(100% + var(--sp-2));
       z-index: 50;
-      width: 280px;
+      width: min(280px, calc(100vw - 16px));   /* placeMenu() in js/walletbar.js keeps it on screen */
       background: var(--panel);
       border: 1px solid var(--line);
       padding: var(--sp-3)
@@ -443,12 +446,6 @@
     .wpick-item:focus-visible {
       position: relative;
       z-index: 1
-    }
-
-    .wpick-sub {
-      flex-basis: 100%;
-      font-size: var(--fs-2xs);
-      color: var(--muted)
     }
 
     .wpick-tag {
