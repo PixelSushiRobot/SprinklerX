@@ -185,6 +185,11 @@ public key could inject a wallet peer), auto-joined unvalidated Matrix room
 invites, and trusted unauthenticated `ChangeAccountRequest` / `Disconnect`
 messages. `5.0.5` (published 2026-11-13) ports the upstream fix.
 
+**Update (2026-12-16):** bumped to `5.0.6` (released 2026-12-11 from a signed tag with npm provenance).
+It checks sign requests against their signing type, accepts wallet requests and disconnects only from
+the connection's own peer, and stops logging connection seeds. None of its behaviour changes affect
+this app, which never calls `requestSignPayload` or `sendNotification`.
+
 Impact on Sprinkler X was limited: recipients come from the garden, never from
 the connected account, so a swapped account can't redirect a payout, and a
 rogue peer can't sign with the user's key. The realistic harm was a spoofed
@@ -412,10 +417,11 @@ escaped, the payout primitive stays module-scoped, and recipients are shown befo
   balance can wrongly block or allow a send the wallet would still simulate, and a wrong status could
   mislead the success screen. They cannot change what is signed. An unreadable balance blocks the send
   and shows no number.
-- **`js/kukai-link.js` patches `window.open`.** It is temporary and active only while a Tezos X client
+- ~~**`js/kukai-link.js` patches `window.open`.**~~ Removed 2026-12-16: Octez Connect 5.0.6 links Kukai to
+  Previewnet itself. It was temporary and active only while a Tezos X client
   exists. It rewrites only URLs that start with exactly `https://wallet.kukai.app` followed by the end,
   `/`, `?` or `#`, and replaces that with a fixed constant from `js/config.js`, never with text taken
-  from the URL. Look-alike hosts are tested. Remove it once the wallet SDK links Kukai to Previewnet.
+  from the URL. Look-alike hosts were tested.
 - **`tz` recipients are paid on Tezos X, not on Tezos L1.** The dialog says so, but a recipient who
   does not know to look there will not see the tez. This is inherent to the design.
 - **Funds sent to a `0x` address nobody controls are gone.** Checksum validation catches typos in a

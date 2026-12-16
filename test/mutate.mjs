@@ -42,7 +42,6 @@ const MUTANTS = [
   ['js/chain.js', "if (/^\\d+$/.test(String(v))) return BigInt(v);", 'return BigInt(v);', 'accept a non-numeric balance'],
   ['js/chain.js', "if (items.every(o => o && o.status === 'applied')) return", 'if (items.some(o => o && o.status === \'applied\')) return', 'call a group applied if any part applied'],
   ['js/chain.js', "if (now() - t0 >= timeoutMs) return { state: 'timeout' };", "if (now() - t0 >= timeoutMs) return { state: 'failed' };", 'report a timeout as a failure'],
-  ['js/kukai-link.js', "!(next === '' ||", '!(false ||', 'rewrite look-alike Kukai hosts'],
   ['js/config.js', "[n.type, n.name].some(", "[n.type].some(", 'ignore the custom network name'],
   ['js/config.js', "net.ids.includes(x.toLowerCase())", "true", 'accept an account on any network'],
   ['js/state.js', '/^0x[0-9a-f]{8,}$/i', '/^0x/i', 'treat every 0x-word as an address attempt'],

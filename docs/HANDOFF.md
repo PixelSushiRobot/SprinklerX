@@ -89,7 +89,7 @@ ones; they are free (faucet: https://faucet.previewnet.tezosx.nomadic-labs.com).
 1. **Wallet network encoding.** Use `{ type: 'custom', name: 'tezosx-previewnet' }`. Temple rejects the typed
    `tezosx-previewnet`; Kukai accepts both. Kukai answers with the typed form even when asked for the custom
    one, so `accountOnNet` accepts either.
-2. **Kukai web opens the mainnet wallet** (`wallet.kukai.app`) because Octez Connect 5.0.5's wallet list has no
+2. ~~**Kukai web opens the mainnet wallet**~~ (fixed by Octez Connect 5.0.6, 16 Dec; see "Queued 16 Dec 2026") because 5.0.5's wallet list had no
    Previewnet link. `js/kukai-link.js` rewrites that one URL to `previewnet.tezosx.kukai.app`. It is a
    **temporary hack on `window.open`**. Octez Connect 5.0.6 was planned for 9 Dec 2026 (rc.1 did NOT fix it).
    Check whether it adds the link, then delete `kukai-link.js`, its import in `wallet.js` and `kukaiLink` in
@@ -360,6 +360,19 @@ Queued 14 Dec 2026 (owner, after the MetaMask fix):
 - [ ] CI: `evmwallet.test.mjs` icon filter (plain SVG accepted; png without base64, empty SVG, javascript: refused);
       ui-n icon check back, names incl. "Temple (EVM)".
 - [ ] Live: Phantom's icon shows; Temple's EVM entry reads "Temple (EVM)".
+
+
+Queued 16 Dec 2026 (owner asked to check the release): Octez Connect 5.0.6 is out (11 Dec, `latest`, signed tag,
+npm provenance). It is 5.0.6-rc.2 plus wallet list v1.0.7, which has the Kukai web link for Tezos X Previewnet
+(PR #96). Its behaviour changes don't touch this app: stricter `requestSignPayload` checks and `sendNotification`
+lengths (not used here), Safari desktop-wallet links in the same tab, and wallet-side peer checks. Done:
+`SDK_VERSION` 5.0.5 → 5.0.6 in `js/wallet.js`; the Kukai rewrite removed (`js/kukai-link.js` and
+`test/kukai-link.test.mjs` to delete, the import and `setKukaiLink` call in `wallet.js`, `kukaiLink` in
+`config.js`, its mutation case; `test/config.test.mjs` now expects no `kukaiLink`). Mutation: 115 cases.
+- [ ] CI after deleting the two files.
+- [ ] Live, Tezos X garden (has a 0x): Kukai web opens `previewnet.tezosx.kukai.app` (not `wallet.kukai.app`),
+      connects and sends. If it opens the mainnet wallet, restore the two files and the three lines.
+- [ ] Live: Temple on Previewnet and on Shadownet (all-tz garden) still connect and send.
 
 ## The owner's standing preferences
 

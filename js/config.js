@@ -33,11 +33,7 @@ export const NETS = {
     testnet: true,
     tezosx: true,
     enabled: true,
-    contract: 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK',
-    // TEMPORARY: Octez Connect 5.0.5 (and 5.0.6-rc.1) open the mainnet Kukai wallet for Kukai web
-    // whatever the network, which rejects Previewnet. Remove once the SDK's Kukai entry has a
-    // Previewnet link (check 5.0.6, planned 9 Dec 2026). See js/kukai-link.js.
-    kukaiLink: 'https://previewnet.tezosx.kukai.app'
+    contract: 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK'
   }
 };
 export const TEZOSX_KEY = 'previewnet';

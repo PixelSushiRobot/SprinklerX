@@ -15,11 +15,12 @@
    putting the payout primitive on `window` where any other script on the
    page could call it. See SECURITY_AUDIT.md finding #2. */
 import { NETS, getPayNetKey, accountOnNet } from './config.js';
-import { setKukaiLink } from './kukai-link.js';
 
 // 5.0.5 fixes the pairing/session advisory (rogue peer injection, unauthenticated
-// ChangeAccountRequest/Disconnect) that affects <= 5.0.4. See SECURITY_AUDIT.md #3.
-const SDK_VERSION = '5.0.5';
+// ChangeAccountRequest/Disconnect) that affects <= 5.0.4. See SECURITY_AUDIT.md #3. 5.0.6 (11 Dec 2026)
+// checks sign requests and wallet peers more strictly and bundles wallet list v1.0.7, whose Kukai entry
+// has the Tezos X Previewnet link, so the old js/kukai-link.js rewrite is gone (owner, 16 Dec 2026).
+const SDK_VERSION = '5.0.6';
 
 let DAppClientCtor = null;
 let loadError = null;
@@ -62,7 +63,6 @@ async function ensure(key = getPayNetKey()) {
   if (client && clientNet === key) return client;
   if (client) { try { await client.clearActiveAccount(); } catch (e) { } }  // drop the old network's session
   client = build(key); clientNet = key;
-  setKukaiLink(NETS[key].kukaiLink || null);   // temporary Kukai workaround, Tezos X only (js/kukai-link.js)
   return client;
 }
 

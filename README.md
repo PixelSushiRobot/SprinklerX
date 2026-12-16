@@ -53,7 +53,8 @@ not formally verified.
   - A mixed `tz` + `0x` operation of 100 recipients worked.
   - Temple and Kukai web connected and signed on Previewnet through Octez Connect 5.0.5.
     Temple needs `{ type: 'custom', name: 'tezosx-previewnet' }`. Kukai web works with either,
-    but only if the SDK's Kukai link is rewritten to `previewnet.tezosx.kukai.app`.
+    but only with the SDK's Kukai link pointing at `previewnet.tezosx.kukai.app` (rewritten by the app
+    until Octez Connect 5.0.6, whose wallet list has it).
 
 - **A Tezos wallet can pay a garden that includes `0x` addresses, on Tezos X Previewnet, in the
   app.** Paste a `0x` address like any other recipient. A garden with no `0x` is paid exactly as
@@ -67,8 +68,8 @@ not formally verified.
     reported as failed. If confirmation times out, it says so and offers no second send, so
     nobody is paid twice.
   - Wallet network is `{ type: 'custom', name: 'tezosx-previewnet' }`. A wallet account on any
-    other network is refused for this route. A small, temporary rewrite in `js/kukai-link.js`
-    sends Kukai web to its Previewnet build until the SDK does (remove it then).
+    other network is refused for this route. Kukai web opens its Previewnet build through the
+    wallet SDK's own list (Octez Connect 5.0.6 and later).
 - **Names and avatars for `0x` addresses** (`js/evmprofile.js`): a pasted `0x` is looked up on
   [Web3.bio](https://api.web3.bio) (ENS, Basenames, Lens, Farcaster; no key). A name is shown only if
   the profile's **own address equals the pasted one**, so an account that merely links to it is ignored.
@@ -140,7 +141,6 @@ js/
   tezosx.js        the Tezos X send flow, with no DOM: plan, check, send, report
   chain.js         Tezos X balance and operation-status reads
   token.js         the saved / shared form of a recipient (used by grid.js, lists.js, draft.js)
-  kukai-link.js    TEMPORARY: sends Kukai web to its Previewnet build (remove with SDK 5.0.6+)
   evmprofile.js    name and avatar for a 0x from Web3.bio, only if it resolves back to that address
   evm-address.js   0x validation: EIP-55 checksum, zero address, missing 0x
   keccak.js        small Keccak-256, only for the EIP-55 checksum
