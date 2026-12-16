@@ -358,7 +358,11 @@ Queued 14 Dec 2026 (owner, after the MetaMask fix):
   as img.src, where an SVG can't run scripts.
 - [ ] CI: `evmwallet.test.mjs` icon filter (plain SVG accepted; png without base64, empty SVG, javascript: refused);
       ui-n icon check back.
-- [ ] Live: Phantom's icon shows. 16 Dec (owner): it still doesn't; waiting on what Phantom sends as its icon.
+- [ ] Live: Phantom's icon shows. 16 Dec (owner): it still didn't. Phantom announces rdns `app.phantom`, a
+      3708-character `data:image/png;base64,iVBORw0KGgo…` icon, so the plain-SVG guess was wrong. Now `safeIcon`
+      removes whitespace inside a base64 payload before checking (likely cause, unconfirmed), and a refused icon is
+      logged as "[sprinkler x] wallet icon refused: <name> <start> <length>". If Phantom's icon is still missing
+      and nothing is logged, the icon passed the check and the image failed to load instead.
 - Owner, 16 Dec 2026: wallet names are shown exactly as each wallet announces them ("Rabby Wallet", "Temple
   Wallet", "MetaMask", "Rainbow"). The 15 Dec trimming of "Wallet" and the "Temple (EVM)" name are removed
   (`brandName` deleted).

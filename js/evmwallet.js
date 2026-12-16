@@ -15,11 +15,26 @@ import { cleanName } from './evmprofile.js';
 import { checkEvmAddress } from './evm-address.js';
 
 /* An icon is shown only through img.src (js/walletbar.js), where an SVG cannot run scripts or load other
-   files, so an SVG sent as plain or percent-encoded text is as safe as a base64 one. Phantom's icon did not
-   show before this was allowed (owner, 15-16 Dec 2026; that Phantom sends plain text is a guess, unconfirmed).
-   Other image types must still be base64; any other scheme is refused. */
+   files, so an SVG sent as plain or percent-encoded text is as safe as a base64 one. Other image types must
+   be base64; any other scheme is refused.
+   Phantom (owner, 16 Dec 2026) announces a 3708-character base64 PNG that this check refused. The likely cause
+   is line breaks or spaces inside the base64, which browsers ignore in a data: URL but the pattern did not
+   allow; so whitespace is now removed from a base64 payload before checking (unconfirmed for Phantom). A refused
+   icon is logged with the wallet's name, so the next one can be diagnosed from the console. */
 const SAFE_ICON = /^(https:\/\/[^\s"'<>]+|data:image\/(png|svg\+xml|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+|data:image\/svg\+xml(;charset=[\w-]+)?,[\s\S]+)$/;
-export const safeIcon = u => (typeof u === 'string' && u.length < 100_000 && SAFE_ICON.test(u) ? u : null);
+const BASE64_IMG = /^(data:image\/(?:png|svg\+xml|webp|jpeg|gif);base64,)([\s\S]*)$/i;
+export const safeIcon = u => {
+  if (typeof u !== 'string' || u.length >= 100_000) return null;
+  const m = u.match(BASE64_IMG);
+  const v = m ? m[1].toLowerCase() + m[2].replace(/\s+/g, '') : u;
+  return SAFE_ICON.test(v) ? v : null;
+};
+
+const iconOf = info => {
+  const icon = safeIcon(info.icon);
+  if (!icon && info.icon) console.warn('[sprinkler x] wallet icon refused:', String(info.name).slice(0, 40), String(info.icon).slice(0, 60), String(info.icon).length);
+  return icon;
+};
 
 const isProvider = p => !!p && typeof p.request === 'function';
 
@@ -37,7 +52,7 @@ export function discoverWallets({ win = window, waitMs = 400 } = {}) {
       found.set(id, {
         id,
         name: cleanName(d.info.name) || 'EVM wallet',
-        icon: safeIcon(d.info.icon),
+        icon: iconOf(d.info),
         rdns: typeof d.info.rdns === 'string' ? d.info.rdns.slice(0, 100) : '',
         provider: d.provider,
       });

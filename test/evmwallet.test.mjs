@@ -79,6 +79,9 @@ test('names are cleaned and icons must be https or a data: image', async () => {
   for (const bad of ['http://x/i.png', 'data:text/html;base64,PHA+', 'https://x/"onerror=', 'data:image/png,notbase64', 'data:image/svg+xml,', 'javascript:alert(1)', 1, null]) assert.equal(safeIcon(bad), null, String(bad));
   // an SVG as plain or percent-encoded text is shown (only ever through img.src, where it can't run scripts)
   for (const ok of ['data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>', 'data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E']) assert.equal(safeIcon(ok), ok, ok);
+  // a base64 icon with line breaks or spaces in it (as Phantom may send) is accepted, with the whitespace removed
+  assert.equal(safeIcon('data:image/png;base64,iVBO\nRw0K GgoA\r\n'), 'data:image/png;base64,iVBORw0KGgoA');
+  assert.equal(safeIcon('data:image/png;base64,iVBO<RS'), null);
 });
 
 test('with no answers, a lone window.ethereum is offered; with none, the list is empty', async () => {
