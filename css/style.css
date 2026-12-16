@@ -433,16 +433,22 @@
       cursor: default
     }
 
+    /* stacked wallet boxes share one border instead of doubling it (owner, 15 Dec 2026); the hovered
+       one is lifted so its accent border shows on all four sides */
+    .wpick-item + .wpick-item {
+      margin-top: -1px
+    }
+
+    .wpick-item:hover:not(:disabled),
+    .wpick-item:focus-visible {
+      position: relative;
+      z-index: 1
+    }
+
     .wpick-sub {
       flex-basis: 100%;
       font-size: var(--fs-2xs);
       color: var(--muted)
-    }
-
-    .wpick-icon {
-      width: 18px;
-      height: 18px;
-      flex: none
     }
 
     .wpick-tag {

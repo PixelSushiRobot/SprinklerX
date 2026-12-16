@@ -324,13 +324,18 @@ Queued 14 Dec 2026 (owner, after the MetaMask fix):
   wallet has the final say."). When a send from Rainbow fails, the error ends with `RAINBOW_TIPS`
   (`js/walletbar.js`): "Using Rainbow? Check two things in Rainbow, then try again: Tezos X Previewnet is set as a
   Testnet in its network settings, and Testnet mode is turned on." Other wallets don't see it.
-- Phantom left out of the wallet list (`isUnsupportedWallet` in `js/evmwallet.js`, by rdns `app.phantom`, name, or
-  `provider.isPhantom`; also skipped as the `window.ethereum` fallback): it has no Previewnet support yet and its
-  icon didn't show.
-- [ ] CI: `evmwallet.test.mjs` "Phantom is left out of the list…"; ui-n unchanged.
-- [ ] `node mutate.mjs` (Run workflow): 1 new case (Phantom), 117 in total; also confirms the 3 fixed above.
-- [ ] Live: Phantom installed → not in the wallet list. Rainbow with Testnet mode off → the failed-send message
+- Phantom stays in the wallet list (owner, 15 Dec 2026, reversing a same-day removal): it says "unsupported
+  network" when asked to add Previewnet, which is enough, and it will work once Phantom supports Previewnet. If its
+  add fails, the dialog shows the add-it-by-hand details (ADD_FAILED).
+- [ ] CI: unit tests and browser suites after the Rainbow-tips change (no new tests).
+- [ ] `node mutate.mjs` (Run workflow): 116 in total; confirms the 3 fixed above.
+- [ ] Live: Rainbow with Testnet mode off → the failed-send message
       ends with the two tips; the ready note no longer mentions Rainbow.
+- Owner, 15 Dec 2026: no wallet icons anywhere (the list and the header button), since Phantom's didn't show;
+  names only. Stacked wallet boxes in the list share one border (`.wpick-item + .wpick-item { margin-top: -1px }`,
+  hovered/focused box lifted so its accent border shows). ui-n now checks that no icon is drawn.
+- [ ] Live: the wallet list with two or more EVM wallets installed shows one line between boxes, and hovering
+      a box outlines all four sides.
 
 ## The owner's standing preferences
 

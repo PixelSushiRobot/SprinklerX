@@ -1,10 +1,11 @@
 /* The wallet button in the header, and the wallet picker it shares with the confirm dialog.
 
    Wording (docs/HANDOFF.md, owner 11 Dec 2026): actions are generic ("connect wallet", "Tezos
-   wallet", "EVM wallet"); a list of installed wallets shows each one's own name and icon; a
+   wallet", "EVM wallet"); a list of installed wallets shows each one's own name (no icons: owner, 15 Dec 2026,
+   after Phantom's failed to show); a
    connected wallet shows its name when known.
 
-   Everything a wallet supplies (name, icon) is set with textContent / img.src from values already
+   Everything a wallet supplies (its name) is set with textContent from values already
    cleaned in js/evmwallet.js. Nothing here goes through innerHTML. */
 import { $ } from './dom.js';
 import { creators } from './state.js';
@@ -55,8 +56,8 @@ export function connectErrorText(e, kind) {
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 
-/* Draws the picker into `box`: a Tezos wallet option, then the installed EVM wallets by name and
-   icon. The remembered kind goes first. onError(text) shows a failed connect; tezosKey() is the
+/* Draws the picker into `box`: a Tezos wallet option, then the installed EVM wallets by name.
+   The remembered kind goes first. onError(text) shows a failed connect; tezosKey() is the
    network a Tezos wallet should connect on. */
 export function renderPicker(box, { tezosKey = tezosKeyForGarden, onError = () => {}, idPrefix = 'pick', tezosId = null } = {}) {
   box.textContent = '';
@@ -92,7 +93,6 @@ export function renderPicker(box, { tezosKey = tezosKeyForGarden, onError = () =
     if (!wallets.length) { list.append(el('p', 'wpick-empty', 'No EVM wallet found in this browser.')); return; }
     wallets.forEach((w, i) => {
       const b = el('button', 'wpick-item'); b.type = 'button'; b.id = idPrefix + 'Evm' + i; b.dataset.wallet = w.rdns || w.id;
-      if (w.icon) { const img = el('img', 'wpick-icon'); img.alt = ''; img.src = w.icon; img.onerror = () => img.remove(); b.append(img); }
       b.append(el('span', 'wpick-name', w.name));
       if (last && last.kind === 'evm' && last.evm === (w.rdns || w.id)) b.append(el('span', 'wpick-tag', 'last used'));
       b.onclick = () => run(b, 'evm', () => connectEvmWallet(w));
@@ -141,7 +141,6 @@ function renderBar() {
   const b = el('button', 'btn ghost wc-btn hdr-wallet'); b.type = 'button'; b.id = 'hdrWallet';
   b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
   if (s) {
-    if (s.icon) { const img = el('img', 'wpick-icon'); img.alt = ''; img.src = s.icon; img.onerror = () => img.remove(); b.append(img); }
     b.append(el('span', '', sessionLabel(s)));
     b.title = 'Connected wallet';
   } else b.append(el('span', '', 'connect wallet'));

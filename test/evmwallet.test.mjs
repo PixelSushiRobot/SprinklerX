@@ -67,19 +67,6 @@ test('broken announcements are ignored', async () => {
   assert.equal(list.length, 0);
 });
 
-test('Phantom is left out of the list (no Previewnet support yet), by id, name or provider flag', async () => {
-  const keep = wallet();
-  const list = await discoverWallets({ win: page([
-    { info: { ...info('u1', 'Phantom'), rdns: 'app.phantom' }, provider: wallet() },
-    { info: info('u2', 'Renamed'), provider: Object.assign(wallet(), { isPhantom: true }) },
-    { info: { ...info('u3', 'Phantom'), rdns: 'io.other' }, provider: wallet() },
-    { info: info('u4', 'Keep'), provider: keep },
-  ]), waitMs: 20 });
-  assert.deepEqual(list.map(w => w.name), ['Keep']);
-  const injected = await discoverWallets({ win: page([], Object.assign(wallet(), { isPhantom: true })), waitMs: 20 });
-  assert.equal(injected.length, 0);
-});
-
 test('names are cleaned and icons must be https or a data: image', async () => {
   const list = await discoverWallets({ win: page([
     { info: info('u1', 'Evil\u202Egnp.exe\u200B   wallet', 'javascript:alert(1)'), provider: wallet() },

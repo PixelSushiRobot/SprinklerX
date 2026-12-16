@@ -100,7 +100,6 @@ const MUTANTS = [
   ['js/evmtx.js', "if (sum !== plan.potMutez) fail('shares do not add up to the pot');", '', 'skip the EVM sum check'],
   // EVM wallet discovery and connection (js/evmwallet.js)
   ['js/evmwallet.js', 'if ([...found.values()].some(w => w.provider === d.provider)) return;', '', 'list the same wallet twice'],
-  ['js/evmwallet.js', 'if (isUnsupportedWallet({ rdns: d.info.rdns, name: d.info.name, provider: d.provider })) return;', '', 'list Phantom, which cannot pay on Previewnet'],
   ['js/evmwallet.js', "cleanName(d.info.name) || 'EVM wallet'", "d.info.name || 'EVM wallet'", 'show a wallet name with hidden characters'],
   ['js/evmwallet.js', 'icon: safeIcon(d.info.icon),', 'icon: d.info.icon,', 'show any icon URL a wallet sends'],
   ['js/evmwallet.js', 'if (!list.length && isProvider(win.ethereum))', 'if (isProvider(win.ethereum))', 'add window.ethereum even when wallets announced'],
