@@ -19,20 +19,32 @@ import { checkEvmAddress } from './evm-address.js';
    be base64; any other scheme is refused.
    Phantom (owner, 16 Dec 2026) announces a 3708-character base64 PNG that this check refused. The likely cause
    is line breaks or spaces inside the base64, which browsers ignore in a data: URL but the pattern did not
-   allow; so whitespace is now removed from a base64 payload before checking (unconfirmed for Phantom). A refused
-   icon is logged with the wallet's name, so the next one can be diagnosed from the console. */
+   allow; so whitespace is removed from a base64 payload before checking. It was still refused after that, so
+   the payload is also percent-decoded first (%3D for "=", %2B for "+"), as a browser does when it reads a
+   data: URL (unconfirmed for Phantom). A refused icon is logged with the wallet's name and the exact characters
+   that failed, so the next miss can be fixed from the console. */
 const SAFE_ICON = /^(https:\/\/[^\s"'<>]+|data:image\/(png|svg\+xml|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+|data:image\/svg\+xml(;charset=[\w-]+)?,[\s\S]+)$/;
 const BASE64_IMG = /^(data:image\/(?:png|svg\+xml|webp|jpeg|gif);base64,)([\s\S]*)$/i;
+const pctDecode = s => { try { return decodeURIComponent(s); } catch { return s; } };
+const b64Payload = s => pctDecode(s).replace(/\s+/g, '');
 export const safeIcon = u => {
   if (typeof u !== 'string' || u.length >= 100_000) return null;
   const m = u.match(BASE64_IMG);
-  const v = m ? m[1].toLowerCase() + m[2].replace(/\s+/g, '') : u;
+  const v = m ? m[1].toLowerCase() + b64Payload(m[2]) : u;
   return SAFE_ICON.test(v) ? v : null;
+};
+
+/* The characters in a base64 icon that the check refused, for the console: "U+005F _", "U+002D -". */
+export const badIconChars = u => {
+  const m = typeof u === 'string' && u.match(BASE64_IMG);
+  if (!m) return 'not a base64 image';
+  return [...new Set(b64Payload(m[2]).replace(/[A-Za-z0-9+/=]/g, ''))].slice(0, 10)
+    .map(c => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') + ' ' + JSON.stringify(c)).join(', ') || 'none';
 };
 
 const iconOf = info => {
   const icon = safeIcon(info.icon);
-  if (!icon && info.icon) console.warn('[sprinkler x] wallet icon refused:', String(info.name).slice(0, 40), String(info.icon).slice(0, 60), String(info.icon).length);
+  if (!icon && info.icon) console.warn('[sprinkler x] wallet icon refused:', String(info.name).slice(0, 40), String(info.icon).slice(0, 60), String(info.icon).length, 'bad characters:', badIconChars(info.icon));
   return icon;
 };
 

@@ -363,6 +363,13 @@ Queued 14 Dec 2026 (owner, after the MetaMask fix):
       removes whitespace inside a base64 payload before checking (likely cause, unconfirmed), and a refused icon is
       logged as "[sprinkler x] wallet icon refused: <name> <start> <length>". If Phantom's icon is still missing
       and nothing is logged, the icon passed the check and the image failed to load instead.
+      16 Dec (owner), later: still refused after the whitespace fix ("Phantom data:image/png;base64,iVBORw0KGgo…
+      3708"). Now the base64 payload is also percent-decoded before checking (`%3D`, `%2B`; likely cause,
+      unconfirmed), and the console line ends with "bad characters: U+…" naming exactly what failed. If it still
+      fails, that list says what to allow next (e.g. base64url `-` `_`, which browsers don't accept anyway).
+- [ ] CI: `evmwallet.test.mjs` percent-encoded base64 icon accepted; decoded `<` and broken `%ZZ` refused;
+      `badIconChars` output. Mutation (116 cases): the icon-filter case now targets `iconOf` (its old line was
+      gone, so it would have been skipped), plus a new case for the percent-decoding.
 - Owner, 16 Dec 2026: wallet names are shown exactly as each wallet announces them ("Rabby Wallet", "Temple
   Wallet", "MetaMask", "Rainbow"). The 15 Dec trimming of "Wallet" and the "Temple (EVM)" name are removed
   (`brandName` deleted).

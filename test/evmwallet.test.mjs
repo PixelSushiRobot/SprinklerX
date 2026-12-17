@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discoverWallets, safeIcon, chainParams, onChain, ensureChain, connectEvm, getActiveEvm, manualChainText, authorizeAccount } from '../js/evmwallet.js';
+import { discoverWallets, safeIcon, chainParams, onChain, ensureChain, connectEvm, getActiveEvm, manualChainText, authorizeAccount, badIconChars } from '../js/evmwallet.js';
 import { NETS } from '../js/config.js';
 
 const NET = NETS.previewnet;
@@ -82,6 +82,14 @@ test('names are cleaned and icons must be https or a data: image', async () => {
   // a base64 icon with line breaks or spaces in it (as Phantom may send) is accepted, with the whitespace removed
   assert.equal(safeIcon('data:image/png;base64,iVBO\nRw0K GgoA\r\n'), 'data:image/png;base64,iVBORw0KGgoA');
   assert.equal(safeIcon('data:image/png;base64,iVBO<RS'), null);
+  // percent-encoded base64 ("%3D" for "=", "%2B" for "+") is decoded, as a browser does
+  assert.equal(safeIcon('data:image/png;base64,iVBO%2BRw0K%3D%3D'), 'data:image/png;base64,iVBO+Rw0K==');
+  assert.equal(safeIcon('data:image/png;base64,iVBO%3Csvg'), null);   // decodes to "<": still refused
+  assert.equal(safeIcon('data:image/png;base64,iVBO%ZZ'), null);      // broken escape: left as is, refused
+  // the console names the refused characters
+  assert.equal(badIconChars('data:image/png;base64,ab_c-d_'), 'U+005F "_", U+002D "-"');
+  assert.equal(badIconChars('data:image/png;base64,abcd'), 'none');
+  assert.equal(badIconChars('https://x/i.png'), 'not a base64 image');
 });
 
 test('with no answers, a lone window.ethereum is offered; with none, the list is empty', async () => {
