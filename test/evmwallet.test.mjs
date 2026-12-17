@@ -89,7 +89,12 @@ test('names are cleaned and icons must be https or a data: image', async () => {
   // the console names the refused characters
   assert.equal(badIconChars('data:image/png;base64,ab_c-d_'), 'U+005F "_", U+002D "-"');
   assert.equal(badIconChars('data:image/png;base64,abcd'), 'none');
-  assert.equal(badIconChars('https://x/i.png'), 'not a base64 image');
+  assert.match(badIconChars('https://x/i.png'), /^not a base64 image, starts with U\+0068 "h", U\+0074 "t"/);
+  // Phantom (owner's log, 16 Dec 2026): a line break before "data:" is trimmed, as a browser does
+  assert.equal(safeIcon('\ndata:image/png;base64,iVBORw0KGgoA\n'), 'data:image/png;base64,iVBORw0KGgoA');
+  assert.equal(safeIcon('\uFEFF  data:image/png;base64,iVBORw0KGgoA'), 'data:image/png;base64,iVBORw0KGgoA');
+  assert.equal(safeIcon('\njavascript:alert(1)'), null);
+  assert.equal(badIconChars('\ndata:image/png;base64,abcd'), 'none');
 });
 
 test('with no answers, a lone window.ethereum is offered; with none, the list is empty', async () => {

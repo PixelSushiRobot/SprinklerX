@@ -368,8 +368,12 @@ Queued 14 Dec 2026 (owner, after the MetaMask fix):
       unconfirmed), and the console line ends with "bad characters: U+…" naming exactly what failed. If it still
       fails, that list says what to allow next (e.g. base64url `-` `_`, which browsers don't accept anyway).
 - [ ] CI: `evmwallet.test.mjs` percent-encoded base64 icon accepted; decoded `<` and broken `%ZZ` refused;
-      `badIconChars` output. Mutation (116 cases): the icon-filter case now targets `iconOf` (its old line was
-      gone, so it would have been skipped), plus a new case for the percent-decoding.
+      `badIconChars` output. Mutation (117 cases): the icon-filter case now targets `iconOf` (its old line was
+      gone, so it would have been skipped), plus new cases for the percent-decoding and the trim.
+- [ ] Live: Phantom's icon shows after the trim. 16 Dec (owner): the log said "not a base64 image" with a line
+      break before "data:", so Phantom's icon starts with whitespace; `safeIcon` now trims the whole string first
+      (the whitespace and percent-decoding changes above were not the cause, but are kept since browsers accept
+      both). A miss now logs the first characters as U+ codes.
 - Owner, 16 Dec 2026: wallet names are shown exactly as each wallet announces them ("Rabby Wallet", "Temple
   Wallet", "MetaMask", "Rainbow"). The 15 Dec trimming of "Wallet" and the "Temple (EVM)" name are removed
   (`brandName` deleted).

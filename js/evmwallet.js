@@ -21,25 +21,31 @@ import { checkEvmAddress } from './evm-address.js';
    is line breaks or spaces inside the base64, which browsers ignore in a data: URL but the pattern did not
    allow; so whitespace is removed from a base64 payload before checking. It was still refused after that, so
    the payload is also percent-decoded first (%3D for "=", %2B for "+"), as a browser does when it reads a
-   data: URL (unconfirmed for Phantom). A refused icon is logged with the wallet's name and the exact characters
-   that failed, so the next miss can be fixed from the console. */
+   data: URL. The console then said "not a base64 image" with a line break before "data:": the real cause
+   (owner's log, 16 Dec 2026) is whitespace BEFORE the URL, which browsers also ignore. So the whole icon string
+   is trimmed first. A refused icon is logged with the wallet's name and the exact characters that failed, or
+   the first characters when the string isn't recognised as an image at all. */
 const SAFE_ICON = /^(https:\/\/[^\s"'<>]+|data:image\/(png|svg\+xml|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+|data:image\/svg\+xml(;charset=[\w-]+)?,[\s\S]+)$/;
 const BASE64_IMG = /^(data:image\/(?:png|svg\+xml|webp|jpeg|gif);base64,)([\s\S]*)$/i;
 const pctDecode = s => { try { return decodeURIComponent(s); } catch { return s; } };
 const b64Payload = s => pctDecode(s).replace(/\s+/g, '');
-export const safeIcon = u => {
-  if (typeof u !== 'string' || u.length >= 100_000) return null;
+export const safeIcon = raw => {
+  if (typeof raw !== 'string' || raw.length >= 100_000) return null;
+  const u = raw.trim();   // also drops a leading byte-order mark
   const m = u.match(BASE64_IMG);
   const v = m ? m[1].toLowerCase() + b64Payload(m[2]) : u;
   return SAFE_ICON.test(v) ? v : null;
 };
 
+const codeOf = c => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') + ' ' + JSON.stringify(c);
+
 /* The characters in a base64 icon that the check refused, for the console: "U+005F _", "U+002D -". */
-export const badIconChars = u => {
-  const m = typeof u === 'string' && u.match(BASE64_IMG);
-  if (!m) return 'not a base64 image';
+export const badIconChars = raw => {
+  const u = typeof raw === 'string' ? raw.trim() : '';
+  const m = u.match(BASE64_IMG);
+  if (!m) return 'not a base64 image, starts with ' + ([...String(raw)].slice(0, 6).map(codeOf).join(', ') || 'nothing');
   return [...new Set(b64Payload(m[2]).replace(/[A-Za-z0-9+/=]/g, ''))].slice(0, 10)
-    .map(c => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') + ' ' + JSON.stringify(c)).join(', ') || 'none';
+    .map(codeOf).join(', ') || 'none';
 };
 
 const iconOf = info => {

@@ -102,6 +102,7 @@ const MUTANTS = [
   ['js/evmwallet.js', "cleanName(d.info.name) || 'EVM wallet'", "d.info.name || 'EVM wallet'", 'show a wallet name with hidden characters'],
   ['js/evmwallet.js', 'const icon = safeIcon(info.icon);', 'const icon = info.icon;', 'show any icon URL a wallet sends'],
   ['js/evmwallet.js', 'const b64Payload = s => pctDecode(s).replace', 'const b64Payload = s => s.replace', 'refuse a percent-encoded base64 icon'],
+  ['js/evmwallet.js', 'const u = raw.trim();', 'const u = raw;', "refuse Phantom's icon (whitespace before data:)"],
   ['js/evmwallet.js', 'if (!list.length && isProvider(win.ethereum))', 'if (isProvider(win.ethereum))', 'add window.ethereum even when wallets announced'],
   ['js/evmwallet.js', "if (!(await onChain(provider, net))) throw fail('WRONG_NETWORK'", "if (false) throw fail('WRONG_NETWORK'", 'trust a wallet that says it switched'],
   ['js/evmwallet.js', 'if (isBusy(e)) throw fail(', 'if (false) throw fail(', 'add the chain while the wallet has a request open'],
