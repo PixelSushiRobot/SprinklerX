@@ -11,7 +11,8 @@
    On load it is used only to pick up a wallet that is ALREADY connected, without a prompt
    (eth_accounts for an EVM wallet, getActive for a Tezos one); nothing ever connects on its own. */
 import * as tez from './wallet.js';
-import { discoverWallets, connectEvm } from './evmwallet.js';
+import { discoverWallets, connectEvm, safeIcon } from './evmwallet.js';
+import { cleanName } from './evmprofile.js';
 import { checkEvmAddress } from './evm-address.js';
 import { tezosxNet, getPayNetKey } from './config.js';
 import { store } from './store.js';
@@ -56,6 +57,18 @@ function listenEvm(provider) {
 }
 
 /* ---- Tezos wallet ---- */
+/* Fill in the Tezos wallet's name and icon after connecting (js/wallet.js walletBrand). Done after the
+   session is set, so a slow or missing answer never holds up the connect; applied only if the same
+   Tezos session is still the current one. Cleaned the same way as an EVM wallet's name and icon. */
+async function brandTezos() {
+  const was = s;
+  if (!was || was.kind !== 'tezos') return;
+  const b = await tez.walletBrand();
+  if (!b || s !== was) return;
+  const name = cleanName(b.name), icon = safeIcon(b.icon);
+  if (name || icon) set({ ...s, name, icon });
+}
+
 const loadFail = () => Object.assign(new Error(tez.walletLoadError() || 'wallet library did not load'), { code: 'LOAD' });
 
 /* key: the network this garden pays on (js/overlay.js and js/walletbar.js work it out) */
@@ -66,6 +79,7 @@ export async function connectTezos(key) {
   dropEvmListeners();
   store.wallet.set({ kind: 'tezos' });
   set({ kind: 'tezos', address, name: '', icon: null, netKey: key });
+  brandTezos();
   return address;
 }
 /* A Tezos account the wallet already has on `key`, found without a prompt. Asking on another
@@ -77,7 +91,7 @@ export async function adoptTezos(key) {
     if (!(await tez.walletReady())) return null;
     const address = await tez.getActive(key);
     if (!address) { if (s && s.kind === 'tezos') set(null); return null; }
-    if (!s || s.kind !== 'tezos' || s.address !== address || s.netKey !== key) set({ kind: 'tezos', address, name: '', icon: null, netKey: key });
+    if (!s || s.kind !== 'tezos' || s.address !== address || s.netKey !== key) { set({ kind: 'tezos', address, name: '', icon: null, netKey: key }); brandTezos(); }
     return address;
   } catch (e) { return null; }
 }

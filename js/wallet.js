@@ -101,6 +101,28 @@ export async function sendOperation(op, key) {
   const res = await c.requestOperation({ operationDetails: [op] });
   return res.transactionHash || res.opHash || (res.transactionHashes && res.transactionHashes[0]) || '';
 }
+/* The connected Tezos wallet's own name and icon ("Temple", "Kukai"), as the wallet sent them when it
+   paired; { name, icon } with raw values, or null. js/session.js cleans them like the EVM ones. Tries the
+   SDK's getWalletInfo() first, then the paired peer that matches the active account (getPeers()). Either
+   may be missing in a given SDK build, or the wallet may send no icon, so this never throws. Display only. */
+export async function walletBrand() {
+  const c = client;
+  if (!c) return null;
+  try {
+    if (typeof c.getWalletInfo === 'function') {
+      const w = await c.getWalletInfo();
+      if (w && (w.name || w.icon)) return { name: w.name || '', icon: w.icon || null };
+    }
+  } catch (e) { /* not reported: fall back to the peer */ }
+  try {
+    if (typeof c.getPeers !== 'function') return null;
+    const peers = (await c.getPeers()) || [];
+    const acc = await c.getActiveAccount();
+    const id = acc && acc.origin && acc.origin.id;
+    const p = peers.find(x => x && id && (x.senderId === id || x.id === id || x.publicKey === id)) || (peers.length === 1 ? peers[0] : null);
+    return p && (p.name || p.icon) ? { name: p.name || '', icon: p.icon || null } : null;
+  } catch (e) { return null; }
+}
 export async function disconnect() { if (client) await client.clearActiveAccount(); }
 // rebuild for a new payout network, clearing any prior session
 export async function setNetwork() { await ensure(); }
