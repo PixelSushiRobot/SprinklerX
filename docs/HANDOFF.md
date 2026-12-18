@@ -387,8 +387,13 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
 `test/kukai-link.test.mjs` to delete, the import and `setKukaiLink` call in `wallet.js`, `kukaiLink` in
 `config.js`, its mutation case; `test/config.test.mjs` now expects no `kukaiLink`). Mutation: 115 cases.
 - [ ] CI after deleting the two files.
-- [ ] Live, Tezos X garden (has a 0x): Kukai web opens `previewnet.tezosx.kukai.app` (not `wallet.kukai.app`),
+- [x] Live, Tezos X garden (has a 0x): Kukai web opens `previewnet.tezosx.kukai.app` (not `wallet.kukai.app`),
       connects and sends. If it opens the mainnet wallet, restore the two files and the three lines.
+      **17 Dec: it opened the mainnet wallet (owner).** 5.0.6's Kukai entry keys the Previewnet link by the
+      typed name `tezosx-previewnet` (and points at `previewnet.kukai.app`), while the app asks for `custom`,
+      so the SDK falls back to `links.mainnet`. Restored `js/kukai-link.js` (now also covering link-element
+      clicks, which 5.0.6 uses instead of `window.open`), `test/kukai-link.test.mjs`, `kukaiLink` in
+      `config.js`. Recheck live that Kukai web opens `previewnet.tezosx.kukai.app`.
 - [ ] Live: Temple on Previewnet and on Shadownet (all-tz garden) still connect and send.
 
 ## The owner's standing preferences

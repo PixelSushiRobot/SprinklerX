@@ -30,6 +30,9 @@ export const NETS = {
     evmChainName: 'Tezos X Previewnet',
     evmGateway: '0xff00000000000000000000000000000000000007',
     evmExplorer: 'https://blockscout.previewnet.tezosx.nomadic-labs.com',   // EVM transactions: /tx/<hash>
+    // Kukai web's Previewnet wallet (given by the owner). js/kukai-link.js sends "Use Browser" here, because
+    // Octez Connect 5.0.6 still opens the mainnet wallet for a custom network (restored 17 Dec 2026).
+    kukaiLink: 'https://previewnet.tezosx.kukai.app',
     testnet: true,
     tezosx: true,
     enabled: true,

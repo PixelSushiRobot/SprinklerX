@@ -32,7 +32,7 @@ test('Previewnet uses the wallet network that worked in Temple and Kukai web', (
 test('Previewnet endpoints are the ones recorded in docs/TEZOSX_SPIKES.md', () => {
   assert.equal(NETS.previewnet.rpc, 'https://michelson.previewnet.tezosx.nomadic-labs.com');
   assert.equal(NETS.previewnet.api, 'https://api.previewnet.tezosx.tzkt.io/v1');
-  assert.equal(NETS.previewnet.kukaiLink, undefined);   // the Kukai rewrite is gone with SDK 5.0.6 (16 Dec 2026)
+  assert.equal(NETS.previewnet.kukaiLink, 'https://previewnet.tezosx.kukai.app');   // restored 17 Dec 2026
   assert.equal(NETS.previewnet.evmRpc, 'https://evm.previewnet.tezosx.nomadic-labs.com');
   assert.equal(NETS.previewnet.evmChainId, 128064);
   assert.equal(NETS.previewnet.evmChainName, 'Tezos X Previewnet');
