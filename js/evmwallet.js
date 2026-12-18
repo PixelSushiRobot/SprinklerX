@@ -29,6 +29,16 @@ const SAFE_ICON = /^(https:\/\/[^\s"'<>]+|data:image\/(png|svg\+xml|webp|jpeg|gi
 const BASE64_IMG = /^(data:image\/(?:png|svg\+xml|webp|jpeg|gif);base64,)([\s\S]*)$/i;
 const pctDecode = s => { try { return decodeURIComponent(s); } catch { return s; } };
 const b64Payload = s => pctDecode(s).replace(/\s+/g, '');
+/* A wallet's name as shown in the app: cleaned (cleanName), then without a trailing browser word that some
+   wallets add ("Temple Wallet Chrome" → "Temple Wallet", owner 17 Dec 2026). Used for EVM and Tezos wallets.
+   If nothing would be left, the cleaned name is kept. */
+const BROWSER_TAIL = /[\s\-–—·|(]*\b(?:for\s+)?(?:google\s+)?(?:chrome|chromium|firefox|brave|edge|opera|safari)(?:\s+(?:extension|browser|web\s*store))?\)?\s*$/i;
+export const walletName = raw => {
+  const n = cleanName(raw);
+  const t = n.replace(BROWSER_TAIL, '').trim();
+  return t || n;
+};
+
 export const safeIcon = raw => {
   if (typeof raw !== 'string' || raw.length >= 100_000) return null;
   const u = raw.trim();   // also drops a leading byte-order mark
@@ -69,7 +79,7 @@ export function discoverWallets({ win = window, waitMs = 400 } = {}) {
       if ([...found.values()].some(w => w.provider === d.provider)) return;   // the same wallet announced twice
       found.set(id, {
         id,
-        name: cleanName(d.info.name) || 'EVM wallet',
+        name: walletName(d.info.name) || 'EVM wallet',
         icon: iconOf(d.info),
         rdns: typeof d.info.rdns === 'string' ? d.info.rdns.slice(0, 100) : '',
         provider: d.provider,

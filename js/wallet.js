@@ -25,6 +25,7 @@ const SDK_VERSION = '5.0.6';
 let DAppClientCtor = null;
 let loadError = null;
 let client = null, clientNet = null;
+let switching = false;
 
 const readyPromise = (async () => {
   try {
@@ -49,6 +50,7 @@ function build(key) {
   // On Tezos X an account the wallet reports on another network is not a usable account: it is
   // announced as "no account", so the dialog never shows it as connected. (L1 is unchanged.)
   c.subscribeToEvent('ACTIVE_ACCOUNT_SET', (account) => {
+    if (switching && !account) return;   // connect({ fresh }) is pairing a new wallet
     const usable = account && (!n.tezosx || accountOnNet(account, n));
     window.dispatchEvent(new CustomEvent('tez-account', { detail: (usable && account.address) || null }));
   });
@@ -77,11 +79,19 @@ async function activeOn(c, key) {
   return acc;
 }
 
-// returns the connected address, prompting the wallet if needed
-export async function connect(key = getPayNetKey()) {
+/* returns the connected address, prompting the wallet if needed. `fresh`: forget the active account and
+   pair again, so the user can pick a different Tezos wallet (js/session.js). While that runs, the SDK's
+   "no account" event is not passed on, so the open wallet menu stays put until the new pairing answers. */
+export async function connect(key = getPayNetKey(), { fresh = false } = {}) {
   const c = await ensure(key);
-  const active = await c.getActiveAccount();
-  if (!active) await c.requestPermissions();   // network is set on the client
+  if (fresh) {
+    switching = true;
+    try { await c.clearActiveAccount(); await c.requestPermissions(); }
+    finally { switching = false; }
+  } else {
+    const active = await c.getActiveAccount();
+    if (!active) await c.requestPermissions();   // network is set on the client
+  }
   const acc = await activeOn(c, key);
   return acc ? acc.address : null;
 }

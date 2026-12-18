@@ -29,10 +29,10 @@ export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 export const tezosKeyForGarden = () => (routeFor(creators, tezosxNet(), 'tezos').route === 'tezosx' ? TEZOSX_KEY : getPayNetKey());
 
 /* "Rabby · 0xcDf6…2cBA", or "Tezos wallet · tz1a…" when the brand is not known */
+export const sessionWho = s => (s ? s.name || (s.kind === 'evm' ? 'EVM wallet' : 'Tezos wallet') : '');   // the wallet's own name, as it announces it
 export function sessionLabel(s) {
   if (!s) return '';
-  const who = s.name || (s.kind === 'evm' ? 'EVM wallet' : 'Tezos wallet');   // the wallet's own name, as it announces it
-  return who + ' · ' + shortAddr(s.address);
+  return sessionWho(s) + ' · ' + shortAddr(s.address);
 }
 
 /* The wallet refused to add the network: give the details to add it by hand. */
@@ -157,7 +157,9 @@ function renderBar() {
   b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
   if (s) {
     if (s.icon) { const img = el('img', 'wpick-icon'); img.alt = ''; img.src = s.icon; img.onerror = () => img.remove(); b.append(img); }
-    b.append(el('span', '', sessionLabel(s)));
+    // name and address in separate spans: a long name is the part that gets cut ("…"), the address always
+    // shows whole, as 6…4 for both kinds (owner, 17 Dec 2026). Same text as sessionLabel().
+    b.append(el('span', 'hdr-who', sessionWho(s) + ' · '), el('span', 'hdr-addr', shortAddr(s.address)));
     b.title = 'Connected wallet';
   } else b.append(el('span', '', 'connect wallet'));
   b.onclick = e => { e.stopPropagation(); if (menuOpen) closeMenu(); else openMenu(); };

@@ -11,8 +11,7 @@
    On load it is used only to pick up a wallet that is ALREADY connected, without a prompt
    (eth_accounts for an EVM wallet, getActive for a Tezos one); nothing ever connects on its own. */
 import * as tez from './wallet.js';
-import { discoverWallets, connectEvm, safeIcon } from './evmwallet.js';
-import { cleanName } from './evmprofile.js';
+import { discoverWallets, connectEvm, safeIcon, walletName } from './evmwallet.js';
 import { checkEvmAddress } from './evm-address.js';
 import { tezosxNet, getPayNetKey } from './config.js';
 import { store } from './store.js';
@@ -65,16 +64,23 @@ async function brandTezos() {
   if (!was || was.kind !== 'tezos') return;
   const b = await tez.walletBrand();
   if (!b || s !== was) return;
-  const name = cleanName(b.name), icon = safeIcon(b.icon);
+  const name = walletName(b.name), icon = safeIcon(b.icon);
   if (name || icon) set({ ...s, name, icon });
 }
 
 const loadFail = () => Object.assign(new Error(tez.walletLoadError() || 'wallet library did not load'), { code: 'LOAD' });
 
-/* key: the network this garden pays on (js/overlay.js and js/walletbar.js work it out) */
+/* key: the network this garden pays on (js/overlay.js and js/walletbar.js work it out).
+   Picking "Connect Tezos Wallet" while a Tezos wallet is already connected (header: "use another wallet")
+   asks for a new pairing, so another Tezos wallet can be chosen; without this the SDK silently reused the
+   connected one and nothing happened (owner, 17 Dec 2026). If that new pairing fails or is cancelled, the
+   old pairing is already gone, so the session is cleared rather than left showing a wallet that cannot pay. */
 export async function connectTezos(key) {
   if (!(await tez.walletReady())) throw loadFail();
-  const address = await tez.connect(key);
+  const fresh = !!(s && s.kind === 'tezos');
+  let address;
+  try { address = await tez.connect(key, { fresh }); }
+  catch (e) { if (fresh && s && s.kind === 'tezos') set(null); throw e; }
   if (!address) throw Object.assign(new Error('the wallet returned no account'), { code: 'NO_ACCOUNT' });
   dropEvmListeners();
   store.wallet.set({ kind: 'tezos' });

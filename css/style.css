@@ -357,6 +357,17 @@
       text-overflow: ellipsis
     }
 
+    /* only the wallet's name is shortened; the address keeps its full 6…4 form */
+    .hdr-wallet .hdr-who {
+      min-width: 0;
+      white-space: pre
+    }
+
+    .hdr-wallet .hdr-addr {
+      flex: none;
+      overflow: visible
+    }
+
     .wmenu {
       position: absolute;
       right: 0;
