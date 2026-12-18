@@ -53,7 +53,8 @@ function build(key) {
   // On Tezos X an account the wallet reports on another network is not a usable account: it is
   // announced as "no account", so the dialog never shows it as connected. (L1 is unchanged.)
   c.subscribeToEvent('ACTIVE_ACCOUNT_SET', (account) => {
-    if (switching && !account) return;   // connect({ fresh }) is pairing a new wallet
+    if (client && client !== c) return;   // a client for the other network, replaced in ensure()
+    if (switching && !account) return;   // ensure() or connect({ fresh }) is dropping the old pairing
     const usable = account && (!n.tezosx || accountOnNet(account, n));
     window.dispatchEvent(new CustomEvent('tez-account', { detail: (usable && account.address) || null }));
   });
@@ -66,11 +67,15 @@ function build(key) {
    storage shared by every client, so a client built for another network would send its request down the
    old pairing: Kukai, paired on mainnet, got a Previewnet request, opened its mainnet site (no new link,
    so js/kukai-link.js had nothing to rewrite) and answered NETWORK_NOT_SUPPORTED (owner, 18 Dec 2026).
-   Each step is optional in a given SDK build, so a missing or failing one is skipped. */
+   Each step is optional in a given SDK build, so a missing or failing one is skipped, and each gets at most
+   3 s: a step that never answered left "Connect Tezos Wallet" doing nothing (owner, 18 Dec 2026). The old
+   client is not destroyed: destroy() also tore down the SDK's shared popup, so the new client could not
+   show the wallet list. */
+const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
 async function dropPairing(c) {
   if (!c) return;
   for (const m of ['clearActiveAccount', 'removeAllPeers', 'removeAllAccounts']) {
-    try { if (typeof c[m] === 'function') await c[m](); } catch (e) { /* skip this step */ }
+    try { if (typeof c[m] === 'function') await within(c[m](), 3000); } catch (e) { /* skip this step */ }
   }
 }
 
@@ -79,8 +84,10 @@ async function ensure(key = getPayNetKey()) {
   if (loadError) throw new Error(loadError);
   if (client && clientNet === key) return client;
   if (client) {
-    await dropPairing(client);   // drop the old network's session and pairing
-    try { if (typeof client.destroy === 'function') await client.destroy(); } catch (e) { /* already gone */ }
+    const old = client;
+    client = null;   // the old client's events are ignored from here (build)
+    switching = true;
+    try { await dropPairing(old); } finally { switching = false; }   // drop the old network's session and pairing
   }
   client = build(key); clientNet = key;
   setKukaiLink(!!NETS[key].tezosx);   // the Kukai rewrite only while the Tezos X client exists
