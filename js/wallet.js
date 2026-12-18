@@ -62,11 +62,26 @@ function build(key) {
 // `key` defaults to the chosen payout network (the existing L1 flow). A garden with a 0x recipient
 // passes the Tezos X key instead: switching between the two rebuilds the client and drops the
 // session, so the wallet has to be connected again on the other network.
+/* Forget a wallet pairing completely, not just the active account. The SDK keeps paired wallets (peers) in
+   storage shared by every client, so a client built for another network would send its request down the
+   old pairing: Kukai, paired on mainnet, got a Previewnet request, opened its mainnet site (no new link,
+   so js/kukai-link.js had nothing to rewrite) and answered NETWORK_NOT_SUPPORTED (owner, 18 Dec 2026).
+   Each step is optional in a given SDK build, so a missing or failing one is skipped. */
+async function dropPairing(c) {
+  if (!c) return;
+  for (const m of ['clearActiveAccount', 'removeAllPeers', 'removeAllAccounts']) {
+    try { if (typeof c[m] === 'function') await c[m](); } catch (e) { /* skip this step */ }
+  }
+}
+
 async function ensure(key = getPayNetKey()) {
   await readyPromise;
   if (loadError) throw new Error(loadError);
   if (client && clientNet === key) return client;
-  if (client) { try { await client.clearActiveAccount(); } catch (e) { } }  // drop the old network's session
+  if (client) {
+    await dropPairing(client);   // drop the old network's session and pairing
+    try { if (typeof client.destroy === 'function') await client.destroy(); } catch (e) { /* already gone */ }
+  }
   client = build(key); clientNet = key;
   setKukaiLink(!!NETS[key].tezosx);   // the Kukai rewrite only while the Tezos X client exists
   return client;
@@ -92,7 +107,7 @@ export async function connect(key = getPayNetKey(), { fresh = false } = {}) {
   console.info('[sprinkler x] Tezos wallet connect on', key, '(' + NETS[key].networkName + ')');
   if (fresh) {
     switching = true;
-    try { await c.clearActiveAccount(); await c.requestPermissions(); }
+    try { await dropPairing(c); await c.requestPermissions(); }
     finally { switching = false; }
   } else {
     const active = await c.getActiveAccount();

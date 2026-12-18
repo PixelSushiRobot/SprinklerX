@@ -182,7 +182,7 @@ function renderResults(q) {
   const head = c ? (creators.some(x => x.id === c.id) ? rowDup(q, c) : rowManual(q, c)) : (refused ? rowEvmRefused(refused) : '');
   // a single character blasts every source with a near-match-all query for little
   // value — wait for a second character before hitting the network
-  if (q.length < 2 && !c) { cur = null; box.innerHTML = rowNote('keep typing…'); box.classList.add('show'); wireResults(box); return; }
+  if (q.length < 2 && !c) { clearTimeout(searchTimer); ++searchSeq; cur = null; box.innerHTML = rowNote('keep typing…'); box.classList.add('show'); wireResults(box); return; }
   const lists = matchLists(q);   // local, so they show right away while the network searches
   box.innerHTML = head + listsBlock(lists) + rowNote('searching…'); box.classList.add('show'); wireResults(box);
   clearTimeout(searchTimer);
@@ -190,9 +190,11 @@ function renderResults(q) {
   searchTimer = setTimeout(() => {
     // one buffer per generation: 3 creator sources + campaigns, each painting as it lands
     cur = { seq, head, lists, order: [], byAddr: new Map(), camps: [], pending: true, remaining: 4 };
-    const settle = () => { if (seq !== searchSeq) return; if (--cur.remaining <= 0) cur.pending = false; paint(); };
+    // cur can be dropped (null) or replaced while a source is still answering, e.g. the query was cut to one
+    // character: then this generation is over and its late answers are ignored (owner's console, 18 Dec 2026)
+    const settle = () => { if (seq !== searchSeq || !cur || cur.seq !== seq) return; if (--cur.remaining <= 0) cur.pending = false; paint(); };
     searchSources(q).forEach(({ p }) => p.then(rows => { if (seq === searchSeq) mergeCreators(rows); }).catch(() => { }).finally(settle));
-    ttcrowdSearch(q).then(rows => { if (seq === searchSeq) cur.camps = rows; }).catch(() => { }).finally(settle);
+    ttcrowdSearch(q).then(rows => { if (seq === searchSeq && cur) cur.camps = rows; }).catch(() => { }).finally(settle);
     paint();   // initial head + "searching…" for this generation
   }, 250);
 }

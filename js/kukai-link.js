@@ -66,4 +66,20 @@ export function installKukaiLink(win = globalThis.window) {
   A.click = function () { before(this); return click.call(this); };
   const dispatch = win.EventTarget.prototype.dispatchEvent;
   A.dispatchEvent = function (ev) { if (ev && ev.type === 'click') before(this); return dispatch.call(this, ev); };
+
+  /* A real click on a link the SDK shows (a plain <a href target=_blank>, possibly inside its shadow DOM)
+     goes through neither of the two above. Catch it in the capture phase, before the browser follows it,
+     and change that link's href; composedPath() reaches into shadow roots. Middle-click (auxclick) and
+     Enter on a focused link both arrive as these events too. 18 Dec 2026: no "wallet link" line appeared,
+     so the 5.0.6 popup's Kukai web link is clicked this way. */
+  const onUserClick = ev => {
+    const path = typeof ev.composedPath === 'function' ? ev.composedPath() : [ev.target];
+    for (const n of path) {
+      if (n && typeof n.href === 'string' && typeof n.tagName === 'string' && n.tagName.toUpperCase() === 'A') { before(n); return; }
+    }
+  };
+  if (typeof win.addEventListener === 'function') {
+    win.addEventListener('click', onUserClick, true);
+    win.addEventListener('auxclick', onUserClick, true);
+  }
 }
