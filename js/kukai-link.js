@@ -17,16 +17,26 @@
    with window.open, so both are covered. */
 import { NETS } from './config.js';
 
-const FROM = 'https://wallet.kukai.app';
+/* Kukai web hosts the SDK may open: the mainnet wallet (its fallback), and the two Previewnet names that
+   are not the owner's (5.0.6's own entry uses previewnet.kukai.app). Each is matched exactly. */
+const FROM = ['https://wallet.kukai.app', 'https://previewnet.kukai.app', 'https://tezosx-previewnet.kukai.app'];
 let on = false;
 
-/* The rewritten URL, or the same value when it is not exactly the mainnet Kukai web wallet. */
+/* The rewritten URL, or the same value when it is not exactly one of the Kukai web hosts above. */
 export function kukaiRewrite(url, to = NETS.previewnet.kukaiLink) {
-  if (typeof url !== 'string' || !url.startsWith(FROM)) return url;
-  const rest = url.slice(FROM.length);
-  if (rest !== '' && !'/?#'.includes(rest[0])) return url;   // wallet.kukai.app.evil.com, wallet.kukai.appx
-  return to + rest;
+  if (typeof url !== 'string') return url;
+  for (const f of FROM) {
+    if (!url.startsWith(f)) continue;
+    const rest = url.slice(f.length);
+    if (rest !== '' && !'/?#'.includes(rest[0])) continue;   // wallet.kukai.app.evil.com, wallet.kukai.appx
+    return to + rest;
+  }
+  return url;
 }
+
+/* For the console: which host a wallet link went to, never the pairing data after it. */
+const hostOf = u => { try { return new URL(String(u)).origin; } catch { return String(u).slice(0, 40); } };
+const note = (how, from, to) => console.info('[sprinkler x] wallet link (' + how + '):', hostOf(from), from === to ? '(unchanged)' : '→ ' + hostOf(to), on ? '' : '[Tezos X rewrite off]');
 
 export function setKukaiLink(enabled) { on = !!enabled; }
 
@@ -35,13 +45,23 @@ export function installKukaiLink(win = globalThis.window) {
   if (installed || !win) return;
   installed = true;
   const fix = u => (on ? kukaiRewrite(typeof u === 'string' ? u : (u && u.href) || u) : u);
+  const isKukai = u => typeof u === 'string' && /^https:\/\/[^/?#]*kukai\.app([/?#]|$)/i.test(u);
 
   const open = win.open;
-  if (typeof open === 'function') win.open = function (url, ...rest) { return open.call(this, fix(url), ...rest); };
+  if (typeof open === 'function') win.open = function (url, ...rest) {
+    const to = fix(url);
+    if (isKukai(typeof url === 'string' ? url : url && url.href)) note('window.open', url, to);
+    return open.call(this, to, ...rest);
+  };
 
   const A = win.HTMLAnchorElement && win.HTMLAnchorElement.prototype;
   if (!A) return;
-  const before = a => { if (on && a && typeof a.href === 'string') { const n = kukaiRewrite(a.href); if (n !== a.href) a.href = n; } };
+  const before = a => {
+    if (!a || typeof a.href !== 'string' || !isKukai(a.href)) return;
+    const from = a.href, n = on ? kukaiRewrite(from) : from;
+    note('link', from, n);
+    if (n !== from) a.href = n;
+  };
   const click = A.click;
   A.click = function () { before(this); return click.call(this); };
   const dispatch = win.EventTarget.prototype.dispatchEvent;

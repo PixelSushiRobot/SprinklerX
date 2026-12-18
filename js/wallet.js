@@ -88,6 +88,8 @@ async function activeOn(c, key) {
    "no account" event is not passed on, so the open wallet menu stays put until the new pairing answers. */
 export async function connect(key = getPayNetKey(), { fresh = false } = {}) {
   const c = await ensure(key);
+  // which network the wallet is asked for: Kukai only goes to Previewnet when this says previewnet
+  console.info('[sprinkler x] Tezos wallet connect on', key, '(' + NETS[key].networkName + ')');
   if (fresh) {
     switching = true;
     try { await c.clearActiveAccount(); await c.requestPermissions(); }

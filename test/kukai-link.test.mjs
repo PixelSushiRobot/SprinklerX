@@ -9,6 +9,9 @@ test('rewrites only the exact mainnet Kukai web host, keeping path, query and fr
   assert.equal(kukaiRewrite('https://wallet.kukai.app', TO), TO);
   assert.equal(kukaiRewrite('https://wallet.kukai.app/x#y', TO), TO + '/x#y');
   assert.equal(kukaiRewrite('https://wallet.kukai.app#y', TO), TO + '#y');
+  assert.equal(kukaiRewrite('https://previewnet.kukai.app/?type=tzip10&data=abc', TO), TO + '/?type=tzip10&data=abc');
+  assert.equal(kukaiRewrite('https://tezosx-previewnet.kukai.app', TO), TO);
+  assert.equal(kukaiRewrite(TO + '?data=1', TO), TO + '?data=1');
 });
 
 test('leaves look-alike and other hosts alone', () => {
