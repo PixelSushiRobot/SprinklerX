@@ -394,6 +394,10 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       so the SDK falls back to `links.mainnet`. Restored `js/kukai-link.js` (now also covering link-element
       clicks, which 5.0.6 uses instead of `window.open`), `test/kukai-link.test.mjs`, `kukaiLink` in
       `config.js`. Recheck live that Kukai web opens `previewnet.tezosx.kukai.app`.
+      **18 Dec: still the mainnet site, and no `wallet link` console line** after also catching link
+      clicks and dropping old pairings. 5.0.6 lists Kukai web as WalletConnect (`verify.walletconnect.org`
+      appeared), so the rewrite never sees the link. `SDK_VERSION` set back to 5.0.5 in `js/wallet.js`,
+      keeping the rewrite (the 2 Dec on-chain pair). Recheck live: Kukai web on a `0x` garden, then Temple.
 - [ ] Live: Temple on Previewnet and on Shadownet (all-tz garden) still connect and send.
 
 ## The owner's standing preferences

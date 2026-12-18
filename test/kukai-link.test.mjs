@@ -23,11 +23,13 @@ test('leaves look-alike and other hosts alone', () => {
 
 test('window.open and link clicks are rewritten only while switched on', () => {
   const opened = [];
-  class Anchor { constructor() { this.href = ''; } click() { opened.push(this.href); } }
+  const listeners = {};
+  class Anchor { constructor() { this.href = ''; this.tagName = 'A'; } click() { opened.push(this.href); } }
   const win = {
     open: url => { opened.push(url); return null; },
     HTMLAnchorElement: Anchor,
-    EventTarget: { prototype: { dispatchEvent() { opened.push(this.href); return true; } } }
+    EventTarget: { prototype: { dispatchEvent() { opened.push(this.href); return true; } } },
+    addEventListener: (type, fn, capture) => { assert.equal(capture, true); listeners[type] = fn; }
   };
   installKukaiLink(win);
   const url = 'https://wallet.kukai.app?type=tzip10&data=abc';
@@ -41,5 +43,16 @@ test('window.open and link clicks are rewritten only while switched on', () => {
   win.open(url); a().click(); a().dispatchEvent({ type: 'click' });
   const want = 'https://previewnet.tezosx.kukai.app?type=tzip10&data=abc';
   assert.deepEqual(opened.splice(0), [want, want, want]);
+
+  // a real click on a link inside a shadow root: the capture listener sees it in composedPath()
+  const link = a(), span = { tagName: 'SPAN' };
+  listeners.click({ composedPath: () => [span, link, { tagName: 'DIV' }] });
+  assert.equal(link.href, want);
+  const other = new win.HTMLAnchorElement(); other.href = 'https://temple.xyz/?data=1';
+  listeners.auxclick({ composedPath: () => [other] });
+  assert.equal(other.href, 'https://temple.xyz/?data=1');
+
   setKukaiLink(false);
+  const off = a(); listeners.click({ composedPath: () => [off] });
+  assert.equal(off.href, url);
 });

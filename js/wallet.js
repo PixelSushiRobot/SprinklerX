@@ -22,7 +22,11 @@ import { installKukaiLink, setKukaiLink } from './kukai-link.js';
 // checks sign requests and wallet peers more strictly and bundles wallet list v1.0.7, whose Kukai entry
 // has a Previewnet link, but only under the typed network name, so with our custom network Kukai web still
 // opened the mainnet wallet. js/kukai-link.js is back (removed 16 Dec, restored 17 Dec 2026).
-const SDK_VERSION = '5.0.6';
+// Back on 5.0.5 (18 Dec 2026, owner's live test): 5.0.6 lists Kukai web as a WalletConnect wallet, so
+// "Use Browser" no longer goes through window.open with ?type=tzip10, js/kukai-link.js never sees it, and
+// Kukai opens its mainnet site and answers NETWORK_NOT_SUPPORTED. 5.0.5 + the rewrite is the pair that sent
+// on chain (docs/TEZOSX_SPIKES.md, 2 Dec). Return to 5.0.6 once its Kukai entry works with a custom network.
+const SDK_VERSION = '5.0.5';
 installKukaiLink();
 
 let DAppClientCtor = null;
