@@ -88,6 +88,8 @@ function mismatchNote() {
 }
 
 const shortAddr = a => a ? a.slice(0, 6) + '…' + a.slice(-4) : '';
+/* The dialog's "From": the wallet's own name and the short address, as in the header (js/walletbar.js). */
+const fromLabel = () => (payer() ? sessionLabel(payer()) : shortAddr(walletAddr));
 function recipientsReady() { return full() && creators.every(c => c.addr && !c._loading && !c._err); }
 export function syncConfirmReady() { if ($('overlay').classList.contains('show')) renderWalletState(); }
 
@@ -188,7 +190,7 @@ function renderXWalletState() {
   }
   const evm = payingEvm();
   $('walletK').textContent = 'From';
-  $('walletVal').textContent = evm ? sessionLabel(payer()) : shortAddr(walletAddr);
+  $('walletVal').textContent = fromLabel();   // "Temple Wallet · tz1abc…wxyz", for both kinds (owner, 18 Dec 2026)
   const tooMany = evm && plan.recipients.length > MAX_EVM_ROUTE_RECIPIENTS;
   if (xState.balance === undefined) {
     setXLines({ note: destinationNote(plan) });
@@ -236,7 +238,7 @@ function renderWalletState() {
   const ktNote = 'Contract (KT1) addresses only exist on mainnet — switch to Mainnet to send here, or remove it to test on ' + payNet().networkName + '.';
   if (walletAddr) {
     $('walletK').textContent = 'From';
-    $('walletVal').textContent = shortAddr(walletAddr);
+    $('walletVal').textContent = fromLabel();
     $('confirmBtn').disabled = !sendable || !!badKT;
     note.textContent = badKT ? ktNote
       : planErr ? planErr
