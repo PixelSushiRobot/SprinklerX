@@ -78,7 +78,9 @@ function build(key) {
 const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
 async function dropPairing(c) {
   if (!c) return;
-  for (const m of ['clearActiveAccount', 'removeAllPeers', 'removeAllAccounts']) {
+  // Only the active account, as before 18 Dec. Removing all peers and accounts as well wiped WalletConnect's
+  // session records under the SDK (console: "WalletConnectCommunicationClient … No matching …", owner 18 Dec 2026).
+  for (const m of ['clearActiveAccount']) {
     try { if (typeof c[m] === 'function') await within(c[m](), 3000); } catch (e) { /* skip this step */ }
   }
 }
