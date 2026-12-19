@@ -15,7 +15,7 @@
    putting the payout primitive on `window` where any other script on the
    page could call it. See SECURITY_AUDIT.md finding #2. */
 import { NETS, getPayNetKey, accountOnNet } from './config.js';
-import { installKukaiLink, setKukaiLink } from './kukai-link.js';
+import { setKukaiLink } from './kukai-link.js';
 
 // 5.0.5 fixes the pairing/session advisory (rogue peer injection, unauthenticated
 // ChangeAccountRequest/Disconnect) that affects <= 5.0.4. See SECURITY_AUDIT.md #3. 5.0.6 (11 Dec 2026)
@@ -26,8 +26,10 @@ import { installKukaiLink, setKukaiLink } from './kukai-link.js';
 // "Use Browser" no longer goes through window.open with ?type=tzip10, js/kukai-link.js never sees it, and
 // Kukai opens its mainnet site and answers NETWORK_NOT_SUPPORTED. 5.0.5 + the rewrite is the pair that sent
 // on chain (docs/TEZOSX_SPIKES.md, 2 Dec). Return to 5.0.6 once its Kukai entry works with a custom network.
+// Restored exactly (18 Dec 2026) from e06faa5, the last commit where Kukai web worked: js/kukai-link.js and
+// test/kukai-link.test.mjs as they were, wired by setKukaiLink(NETS[key].kukaiLink || null) in ensure().
+// The 17 Dec rewrite missed that the SDK opens a blank window and sets its location afterwards.
 const SDK_VERSION = '5.0.5';
-installKukaiLink();
 
 let DAppClientCtor = null;
 let loadError = null;
@@ -96,7 +98,7 @@ async function ensure(key = getPayNetKey()) {
     try { await dropPairing(old); } finally { switching = false; }   // drop the old network's session and pairing
   }
   client = build(key); clientNet = key;
-  setKukaiLink(!!NETS[key].tezosx);   // the Kukai rewrite only while the Tezos X client exists
+  setKukaiLink(NETS[key].kukaiLink || null);   // temporary Kukai workaround, Tezos X only (js/kukai-link.js)
   return client;
 }
 
