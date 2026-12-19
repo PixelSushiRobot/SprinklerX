@@ -4,6 +4,11 @@
 >
 > **Status (2 Dec 2026): all eight steps below are done.** Start with `docs/HANDOFF.md`: it says what is
 > verified, what is not, the traps, and what to do next. This file is kept as the record of the MVP scope.
+>
+> **Since then (18 Dec 2026):** some of the "Out of scope" list below has been built after the MVP: the EVM
+> wallet routes (EIP-6963 discovery, `tz`, mixed and `0x` gardens through SprinklerTz, in `js/evm*.js`) and
+> names for a pasted `0x` (`js/evmprofile.js`). The app stays on Octez Connect 5.0.5 with the Kukai link
+> rewrite (`js/kukai-link.js`), because 5.0.6 did not fix Kukai web for this app.
 
 ## Goal
 
@@ -17,7 +22,7 @@ A Tezos wallet can pay a garden that includes `0x` recipients (mixed or all `0x`
 | Rounding       | Cumulative flooring in BigInt mutez, one shared function, so the confirm screen matches what gets paid.                                     |
 | `0x` leg       | SprinklerTz pays each `0x` recipient directly with one `%call_evm`. Revisit a two-contract design only if spike 1.1 shows a large cost gap. |
 | Units          | Mutez everywhere. EVM values are `mutez × 10¹²`.                                                                                            |
-| Wallet library | Octez Connect 5.0.6 (5.0.5 until 16 Dec 2026), network `{ type: 'custom', name: 'tezosx-previewnet' }`: it worked in Temple and Kukai web, while the typed `tezosx-previewnet` failed in Temple. Kukai web needed the SDK's wallet link rewritten to `previewnet.tezosx.kukai.app` until 5.0.6 added it. No ECAD fork. |
+| Wallet library | Octez Connect 5.0.5 (5.0.6 was tried 16–18 Dec and rolled back), network `{ type: 'custom', name: 'tezosx-previewnet' }`: it worked in Temple and Kukai web, while the typed `tezosx-previewnet` failed in Temple. Kukai web needs the SDK's wallet link rewritten to `previewnet.tezosx.kukai.app` (`js/kukai-link.js`); 5.0.6 did not fix this for the app. No ECAD fork. |
 | Wording        | "Tezos wallet" when describing features. Wallet pickers and the connected wallet use the wallet's own name (see PLAN.md).                   |
 | Short balance  | Show the numbers and link to the faucet or bridge. No bridging inside the app.                                                              |
 | Old routes     | L1 and Shadownet batch payouts stay available.                                                                                              |

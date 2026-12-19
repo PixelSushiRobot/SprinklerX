@@ -21,7 +21,7 @@ links, saved lists, the garden card). It is a plain static site: no bundler, no 
 | A Tezos wallet pays a garden with `0x` recipients on Previewnet, in one call to SprinklerTz | Temple: 3 sends on chain. Kukai web: 1 send on chain through the app. Checked with `contracts/e2e.mjs`: every recipient got exactly its signed share, no one else was paid, the contract held 0. |
 | A garden of only `tz` addresses is paid exactly as before, on Tezos L1 | Headless-browser checks with a stubbed wallet. **Never sent for real on mainnet** (it spends real tez). |
 | One bad `0x` recipient refuses the whole garden and pays no one | Temple and Kukai both refused; `e2e.mjs verify --nothing` showed nothing moved. |
-| An EVM wallet pays `tz`, mixed and `0x` gardens through the gateway, **in the app** | Rainbow: a 2 `tz` + 2 `0x` garden from the live site, `e2e.mjs verify` every line PASS (14 Dec). Rabby: paid from the live site (14 Dec, e2e not run). All-`0x` from an EVM wallet: script only (`docs/TEZOSX_SPIKES.md`, case C). MetaMask 13.55: refused by MetaMask's own bug (#47773), see "Queued 14 Dec". |
+| An EVM wallet pays `tz`, mixed and `0x` gardens through the gateway, **in the app** | Rainbow: a 2 `tz` + 2 `0x` garden from the live site, `e2e.mjs verify` every line PASS (14 Dec). Rabby: paid from the live site (14 Dec, e2e not run). All-`0x` from an EVM wallet: script only (`docs/TEZOSX_SPIKES.md`, case C). MetaMask: paid from the live site after disconnecting and reconnecting the site in MetaMask (14 Dec, tx `0xa38d857b…f059`); MetaMask 13.55's bug #47773 refuses the first send until then, see "Queued 14 Dec". |
 | A `0x` that can't receive tez is caught before the wallet opens | Rainbow and Rabby (14 Dec): stopped in the dialog with the "can't receive tez" note. Not re-checked with Temple or Kukai. |
 | Kukai web opens its Previewnet build on the Tezos X route | 18 Dec (owner), Octez Connect 5.0.5 plus the original `js/kukai-link.js` from `e06faa5`. |
 | The header and the dialog show the connected wallet's name, icon and address | Owner, 16–18 Dec (Rabby, Temple, Kukai). |
@@ -31,8 +31,8 @@ links, saved lists, the garden card). It is a plain static site: no bundler, no 
 
 - **No Solidity splitter.** An EVM wallet paying `0x` recipients goes EVM → gateway → SprinklerTz → gateway → EVM.
   It works, but costs millions of gas even for 2 recipients.
-- **MetaMask 13.55 can't send** on a network a site added (MetaMask bug #47773). The app's workaround (ask for a
-  fresh connection, then tell the user to disconnect and reconnect) is not confirmed to work.
+- **MetaMask 13.55 needs one disconnect and reconnect** on a network a site added (MetaMask bug #47773): the first send
+  is refused until the site is disconnected in MetaMask and connected again. The app tells the user so. Confirmed 14 Dec.
 - **SprinklerTz is not formally verified.** It enforces `sum == pot`, 1 to 100 recipients and no zero amounts.
   The planned Mi-Cho-Coq proof was never started (Mi-Cho-Coq looked maintained in Nov 2026, Coq 9.2).
 - **Nothing on Etherlink mainnet.** Mainnet runs an older kernel: no `materialize_alias`, and `tz1` EVM aliases
@@ -133,7 +133,7 @@ for this app, so the app stays on 5.0.5 with `js/kukai-link.js`; trap 2).
 1. **Real-wallet re-checks (owner, small).** Temple and Kukai on a garden of 1 `tz` plus
    `0x2306c83638bECFf7F567d5b330602D0dDb5780af`: the dialog should name it and block sending before the wallet
    opens, as it did for Rainbow and Rabby. Temple on Shadownet (all-`tz` garden) still connects and sends.
-   MetaMask once #47773 is fixed (or to confirm the fresh-connection workaround).
+   MetaMask once #47773 is fixed: the send should go through without the disconnect and reconnect.
 2. **The share text and garden card.** They still say "creators" and "WATERED WITH … XTZ", with nothing marking a
    Tezos X test-network send or an EVM wallet. The most visible gap for users.
 3. **Formal verification of SprinklerTz.** State: the emitted transfers sum to exactly `AMOUNT`, and the contract

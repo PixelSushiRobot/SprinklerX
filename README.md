@@ -20,7 +20,7 @@ all-or-nothing transaction, using native atomic composability (NAC).
 **What works today** (updated 18 Dec 2026), on **Tezos X Previewnet, a test network** (free test tez):
 - A Tezos wallet (Temple, Kukai web) pays a garden that includes `0x` addresses, in one transaction.
 - An EVM wallet (Rainbow, Rabby) pays `tz`, mixed and `0x` gardens, in one transaction through the
-  Tezos X gateway. MetaMask 13.55 is blocked by a MetaMask bug (see `docs/HANDOFF.md`).
+  Tezos X gateway. MetaMask works too, after one disconnect and reconnect (a MetaMask bug).
 - A garden of only `tz` addresses, paid from a Tezos wallet, is paid exactly as the original Sprinkler
   did, on Tezos L1.
 
@@ -86,9 +86,9 @@ Everything here is a test-network prototype, not audited, and the contract is no
     a `0x` that can't receive tez is named in the dialog and blocks sending. A failed or slow check
     counts as unknown and never blocks.
   - Rainbow: a mixed garden (2 `tz` + 2 `0x`) paid from the live site, and `contracts/e2e.mjs verify`
-    confirmed every share (14 Dec 2026). Rabby: paid from the live site (14 Dec). MetaMask 13.55: every
-    send is refused by a MetaMask bug ([issue #47773][mm47773]); the app asks for a fresh connection
-    and, if that fails, tells the user to disconnect the site in MetaMask and connect again.
+    confirmed every share (14 Dec 2026). Rabby and MetaMask: paid from the live site (14 Dec). MetaMask 13.55
+    refuses the first send on a network a site added ([issue #47773][mm47773]); the app asks for a fresh
+    connection and, if that fails, tells the user to disconnect the site in MetaMask and connect again, which works.
 - **The header wallet button** shows the connected wallet's own name, icon and short address, for Tezos
   and EVM wallets, with "use another wallet" and disconnect. The confirm dialog's "From" shows the same.
 
@@ -124,7 +124,7 @@ Everything here is a test-network prototype, not audited, and the contract is no
     made, so I can't say each went through the app's page.
   - Both wallets refused a garden containing a `0x` contract that rejects tez, and nothing was paid.
   - **EVM wallets:** see the EVM wallet section above (Rainbow confirmed end to end, Rabby paid,
-    MetaMask 13.55 blocked by its own bug).
+    MetaMask paid after one disconnect and reconnect).
 
 **Not done**
 - The `0x` pre-check has stopped a refusing address before the wallet opened with Rainbow and Rabby,
@@ -135,7 +135,7 @@ Everything here is a test-network prototype, not audited, and the contract is no
 - A Solidity splitter, so an EVM wallet paying only `0x` recipients doesn't route through Michelson
   (it works today, but costs millions of gas even for 2 recipients).
 - Formal verification of the contracts. Nothing is verified yet.
-- Wallet tests: Kukai mobile, Umami, and MetaMask once its bug is fixed.
+- Wallet tests: Kukai mobile, Umami, and MetaMask without the reconnect once its bug is fixed.
 - Typing a name like `vitalik.eth` to find an `0x` address.
 - Anything on Etherlink mainnet.
 - The share text and card still say "creators" and "WATERED WITH ... XTZ", with nothing marking a

@@ -161,6 +161,12 @@ is commit #64, which maps the Previewnet network type to its genesis id in `core
 post's schedule is rc.2 on 3 Dec and the final 5.0.6 on 9 Dec, with "the remaining fixes"
 in rc.2. I don't know whether those include a Kukai link, so recheck rc.2 and 5.0.6.
 
+**Final 5.0.6 (16–18 Dec 2026), in the app: did not work, rolled back to 5.0.5.** Its wallet list (v1.0.7)
+gives Kukai a Previewnet link, but keyed `tezosx-previewnet` (the typed network) and pointing at
+`previewnet.kukai.app`, while the app connects with `custom`. With the rewrite removed, Kukai web opened
+`wallet.kukai.app` and answered `NETWORK_NOT_SUPPORTED` (owner). The app is back on 5.0.5 with the original
+`js/kukai-link.js`, and Kukai web opens `previewnet.tezosx.kukai.app` and connects again (owner, 18 Dec).
+
 ### Kukai web: works with the link rewritten
 
 Rewriting the SDK's `window.open` target from `wallet.kukai.app` to
@@ -240,7 +246,7 @@ address.**
 - Nothing was run through a browser wallet against v1, and the EVM-wallet route has not been
   re-run on v1.
 
-## Step 7 results: the app with real wallets (in progress)
+## Step 7 results: the app with real Tezos wallets (EVM wallets: see docs/HANDOFF.md, 13–14 Dec)
 
 Run 1-2 Dec 2026 against the live site (https://sprinklerx.psr.fyi/; 16 of its files were byte-identical
 to commit `e4c68cd` when compared). Sends were made by the project owner from Temple and Kukai web;
@@ -366,10 +372,10 @@ unknown, never as a refusal.
 
 - Octez Connect with `tezosx-previewnet` on Kukai mobile and **Umami**. Temple works, and
   Kukai web works with the link rewrite, see above.
-- Octez Connect 5.0.6-rc.2 and the final 5.0.6 (planned 3 and 9 Dec): check whether
-  Kukai's wallet-list entry gets a Previewnet link.
-- Mixed gardens from an EVM wallet (EVM → Michelson → EVM), and anything on the EVM
-  wallet routes, which are parked.
+- A newer Octez Connect than 5.0.6: check whether Kukai web opens its Previewnet build on the app's
+  `custom` network without the rewrite (5.0.6 did not, see above).
+- The EVM route's recipient limit for `0x` recipients (80 is the cap, measured with `tz` only). Mixed
+  gardens from an EVM wallet now work in the app (Rainbow, 14 Dec, confirmed by `contracts/e2e.mjs`).
 - A `0x` smart-contract wallet that does accept tez, and a `0x` recipient whose receive
   logic uses a lot of gas.
 - The 100-recipient mixed operation with a Tezos wallet in a real wallet (these ran with

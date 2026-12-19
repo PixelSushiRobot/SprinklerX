@@ -1,8 +1,15 @@
 # Sprinkler X plan
 
 > Full plan. Current working scope is in docs/MVP.md.
+>
+> **Status (18 Dec 2026):** this is the original plan, kept as the record of the decisions. Much of it is
+> now built: the Tezos wallet route to `0x` (MVP, 2 Dec), the `0x` pre-check (10 Dec), and the EVM wallet
+> route in the app for `tz`, mixed and `0x` gardens through SprinklerTz (13–14 Dec; Rainbow, Rabby and
+> MetaMask paid from the live site). Not built: SprinklerEvm, the proofs, Etherlink mainnet. For what is
+> verified and what to do next, read `docs/HANDOFF.md`, not this file.
 
-This is the full plan as it stands now, with every decision and spike result folded in. Nothing in it has been started beyond what's listed as done.
+This is the full plan as it stood on 2 Dec, with every decision and spike result folded in. The route table
+below has a "Now" column; the rest of the text is unchanged.
 
 ## Goal
 
@@ -42,13 +49,13 @@ The network follows from who is paying and who is being paid; it's not a setting
 
 ## Routes
 
-| Wallet | Recipients    | Path                                                        | Status                                               |
-| ------ | ------------- | ----------------------------------------------------------- | ---------------------------------------------------- |
-| Tezos  | all `tz`      | Today's L1 batch payout                                     | Works today                                          |
-| EVM    | all `tz`      | Gateway → SprinklerTz                                       | Proven in a spike                                    |
-| Tezos  | includes `0x` | SprinklerTz pays `tz` directly and `0x` through `%call_evm` | Each half proven; the combined operation is untested |
-| EVM    | mixed         | Depends on spike 1.2. Parked.                               | Untested                                             |
-| EVM    | all `0x`      | SprinklerEvm (Solidity), or a plain batch                   | Not built                                            |
+| Wallet | Recipients    | Path                                                        | Status (2 Dec)                                       | Now (18 Dec)                                                              |
+| ------ | ------------- | ----------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| Tezos  | all `tz`      | Today's L1 batch payout                                     | Works today                                          | Works                                                                     |
+| EVM    | all `tz`      | Gateway → SprinklerTz                                       | Proven in a spike                                    | In the app; paid from the live site                                       |
+| Tezos  | includes `0x` | SprinklerTz pays `tz` directly and `0x` through `%call_evm` | Each half proven; the combined operation is untested | In the app; Temple and Kukai web paid, on chain                           |
+| EVM    | mixed         | Depends on spike 1.2. Parked.                               | Untested                                             | In the app through SprinklerTz; Rainbow paid, `e2e.mjs` confirmed (14 Dec) |
+| EVM    | all `0x`      | SprinklerEvm (Solidity), or a plain batch                   | Not built                                            | Works through SprinklerTz (no SprinklerEvm); costly in gas                |
 
 ## Phases
 

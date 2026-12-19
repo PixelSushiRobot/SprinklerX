@@ -190,6 +190,15 @@ It checks sign requests against their signing type, accepts wallet requests and 
 the connection's own peer, and stops logging connection seeds. None of its behaviour changes affect
 this app, which never calls `requestSignPayload` or `sendNotification`.
 
+**Update (2026-12-18): rolled back to `5.0.5`.** With 5.0.6, Kukai web on the Tezos X route opened the
+mainnet wallet and was refused (`NETWORK_NOT_SUPPORTED`). 5.0.5 with the Kukai link rewrite below is the
+setup that worked. 5.0.5 still has the pairing fix described above. What is given up is 5.0.6's extra
+hardening: sign requests checked against their signing type, wallet requests and disconnects accepted only
+from the connection's own peer, and no logging of connection seeds. The first two concern calls this app
+never makes (`requestSignPayload`, `sendNotification`) or a peer the app paired itself; seed logging goes
+to the user's own console. Move to a newer release once Kukai web is shown to open its Previewnet build
+with it (`docs/HANDOFF.md`, trap 2).
+
 Impact on Sprinkler X was limited: recipients come from the garden, never from
 the connected account, so a swapped account can't redirect a payout, and a
 rogue peer can't sign with the user's key. The realistic harm was a spoofed
@@ -343,8 +352,10 @@ review before the wallet signs.**
 
 What was added since the sections above, reviewed against the same bar: can an adversary get the
 wallet to sign something unintended, or inject script. **This is the author's own review, not an
-independent audit**, and it covers the Tezos wallet to Tezos X route only. EVM wallet routes do not
-exist yet. Nothing here has been run on Etherlink mainnet.
+independent audit**, and it covers the Tezos wallet to Tezos X route only. **The EVM wallet route
+(`js/evmwallet.js`, `evmtx.js`, `evmsend.js`, `evmcheck.js`, `session.js`, `walletbar.js`, added 10–14 Dec
+2026) is not reviewed in this document.** Its own design notes are in the comments of those files and in
+`docs/HANDOFF.md`; a review against the same bar is still to do. Nothing here has been run on Etherlink mainnet.
 
 ### What the new code does to keep the earlier invariants
 
@@ -417,11 +428,12 @@ escaped, the payout primitive stays module-scoped, and recipients are shown befo
   balance can wrongly block or allow a send the wallet would still simulate, and a wrong status could
   mislead the success screen. They cannot change what is signed. An unreadable balance blocks the send
   and shows no number.
-- ~~**`js/kukai-link.js` patches `window.open`.**~~ Removed 2026-12-16: Octez Connect 5.0.6 links Kukai to
-  Previewnet itself. It was temporary and active only while a Tezos X client
-  exists. It rewrites only URLs that start with exactly `https://wallet.kukai.app` followed by the end,
-  `/`, `?` or `#`, and replaces that with a fixed constant from `js/config.js`, never with text taken
-  from the URL. Look-alike hosts were tested.
+- **`js/kukai-link.js` patches `window.open`.** Removed 2026-12-16 and restored unchanged on 2026-12-18
+  (from `e06faa5`), with the SDK back on 5.0.5. It is temporary and active only while a Tezos X client
+  exists. It wraps the window `window.open` returns, because the SDK opens a blank window and sets its
+  location afterwards. It rewrites only URLs that start with exactly `https://wallet.kukai.app` followed
+  by the end, `/`, `?` or `#`, and replaces that with a fixed constant from `js/config.js`, never with
+  text taken from the URL. Look-alike hosts are tested (`test/kukai-link.test.mjs`).
 - **`tz` recipients are paid on Tezos X, not on Tezos L1.** The dialog says so, but a recipient who
   does not know to look there will not see the tez. This is inherent to the design.
 - **Funds sent to a `0x` address nobody controls are gone.** Checksum validation catches typos in a
@@ -433,5 +445,6 @@ escaped, the payout primitive stays module-scoped, and recipients are shown befo
 - **Not exercised:** Kukai mobile, Umami, a `0x` smart-contract wallet that accepts tez, a
   100-recipient mixed garden through a real wallet, and Etherlink mainnet. Real wallets that have used
   the route: Temple (three sends on chain) and Kukai web (one send, 2 Dec 2026, checked against the
-  chain); each was a small send on a test network.
+  chain); each was a small send on a test network. (EVM wallets that have paid, outside this review's
+  scope: Rainbow, checked against the chain on 14 Dec, Rabby and MetaMask.)
 
