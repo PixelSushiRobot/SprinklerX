@@ -342,6 +342,26 @@ refused recipient reverts the whole transaction, with no one paid. D is the firs
   21,000 would fail, so any app route must set gas explicitly from an estimate.
 - The `0x` shares are credited to the recipient's EVM balance, as on the Tezos wallet route.
 
+## Pre-checking a `0x` recipient (2 Dec 2026; behind `js/evmcheck.js`)
+
+Moved here from `docs/HANDOFF.md` on 18 Dec 2026, when the step that planned it was done.
+
+When a `0x` recipient cannot receive tez, SprinklerTz does not fail by itself: it runs and is `backtracked` when
+the gateway's `call_evm` to that address returns `400 Bad Request:` with an empty reason (the EVM node says only
+`execution reverted`, `data: 0x`). There is no hidden message to recover. Temple shows its generic error, Kukai
+only `PARAMETERS_INVALID`, so no wallet explains it.
+
+`eth_estimateGas` with `to` = the recipient and `value` = its share (mutez x 10^12, hex), no `from` needed:
+- an ordinary account succeeds (about `0x98496` gas);
+- a contract with `receive()` (WXTZ `0x1044A5bE914BFDcbEc905223E7dE4063b663A1F3`) succeeds;
+- a contract without one (`0x2306c83638bECFf7F567d5b330602D0dDb5780af`, 1627 bytes of code) fails with
+  `execution reverted`. Recorded 14 Dec (owner, browser Network tab): `{ code: -32005, message: "execution
+  reverted", data: "0x" }`.
+
+The EVM RPC `https://evm.previewnet.tezosx.nomadic-labs.com` sends `Access-Control-Allow-Origin: *`, so the page
+can call it. The check is advisory (state can change before the send) and a failed or slow lookup counts as
+unknown, never as a refusal.
+
 ## Not yet tested
 
 - Octez Connect with `tezosx-previewnet` on Kukai mobile and **Umami**. Temple works, and

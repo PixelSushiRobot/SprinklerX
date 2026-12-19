@@ -14,14 +14,17 @@ wallet forges and signs; Sprinkler X never touches the funds.
 ## Status: work in progress
 
 Sprinkler X is a port of Sprinkler to [Tezos X](https://previewnet.tezosx.nomadic-labs.com/),
-so a Tezos wallet can pay `0x` recipients and, later, an EVM wallet can pay `tz` recipients in one
+so a Tezos wallet can pay `0x` recipients and an EVM wallet can pay `tz` recipients in one
 all-or-nothing transaction, using native atomic composability (NAC).
 
-**What works today:** a Tezos wallet (Temple, Kukai web) can pay a garden that includes `0x`
-addresses on **Tezos X Previewnet, a test network** (free test tez), in one transaction. A garden of
-only `tz` addresses is paid exactly as the original Sprinkler did, on Tezos L1. **There is no EVM
-wallet route yet.** Everything here is a test-network prototype, not audited, and the contract is
-not formally verified.
+**What works today** (updated 18 Dec 2026), on **Tezos X Previewnet, a test network** (free test tez):
+- A Tezos wallet (Temple, Kukai web) pays a garden that includes `0x` addresses, in one transaction.
+- An EVM wallet (Rainbow, Rabby) pays `tz`, mixed and `0x` gardens, in one transaction through the
+  Tezos X gateway. MetaMask 13.55 is blocked by a MetaMask bug (see `docs/HANDOFF.md`).
+- A garden of only `tz` addresses, paid from a Tezos wallet, is paid exactly as the original Sprinkler
+  did, on Tezos L1.
+
+Everything here is a test-network prototype, not audited, and the contract is not formally verified.
 
 **Goal**
 - Tezos wallet to `tz` recipients: unchanged, stays on L1.
@@ -53,8 +56,9 @@ not formally verified.
   - A mixed `tz` + `0x` operation of 100 recipients worked.
   - Temple and Kukai web connected and signed on Previewnet through Octez Connect 5.0.5.
     Temple needs `{ type: 'custom', name: 'tezosx-previewnet' }`. Kukai web works with either,
-    but only with the SDK's Kukai link pointing at `previewnet.tezosx.kukai.app` (rewritten by the app
-    until Octez Connect 5.0.6, whose wallet list has it).
+    but only with the SDK's Kukai link pointing at `previewnet.tezosx.kukai.app`, which the app
+    rewrites (`js/kukai-link.js`). Octez Connect 5.0.6 did not fix this for the app (18 Dec 2026), so the
+    app stays on 5.0.5 with the rewrite.
 
 - **A Tezos wallet can pay a garden that includes `0x` addresses, on Tezos X Previewnet, in the
   app.** Paste a `0x` address like any other recipient. A garden with no `0x` is paid exactly as
@@ -68,8 +72,27 @@ not formally verified.
     reported as failed. If confirmation times out, it says so and offers no second send, so
     nobody is paid twice.
   - Wallet network is `{ type: 'custom', name: 'tezosx-previewnet' }`. A wallet account on any
-    other network is refused for this route. Kukai web opens its Previewnet build through the
-    wallet SDK's own list (Octez Connect 5.0.6 and later).
+    other network is refused for this route. Kukai web is sent to its Previewnet build by
+    `js/kukai-link.js` (a temporary rewrite of the SDK's mainnet Kukai link).
+- **An EVM wallet can pay any garden, on Tezos X Previewnet, in the app.** The wallet list finds
+  installed EVM wallets (EIP-6963) and shows each by its own name and icon. Connecting adds and switches
+  to Tezos X Previewnet (chain 128064). The payment is one EVM transaction to the Tezos X gateway, which
+  calls SprinklerTz with the same `%split` list a Tezos wallet sends, so `tz` and `0x` recipients are
+  paid in one all-or-nothing call (`js/evmtx.js`, `js/evmsend.js`).
+  - It checks the EVM balance, estimates gas from the node and sets it explicitly, and waits for the
+    receipt, with no second send on a timeout.
+  - The route is capped at 80 recipients (see Known limits).
+  - Before the wallet opens, every `0x` recipient is checked against the EVM node (`js/evmcheck.js`), and
+    a `0x` that can't receive tez is named in the dialog and blocks sending. A failed or slow check
+    counts as unknown and never blocks.
+  - Rainbow: a mixed garden (2 `tz` + 2 `0x`) paid from the live site, and `contracts/e2e.mjs verify`
+    confirmed every share (14 Dec 2026). Rabby: paid from the live site (14 Dec). MetaMask 13.55: every
+    send is refused by a MetaMask bug ([issue #47773][mm47773]); the app asks for a fresh connection
+    and, if that fails, tells the user to disconnect the site in MetaMask and connect again.
+- **The header wallet button** shows the connected wallet's own name, icon and short address, for Tezos
+  and EVM wallets, with "use another wallet" and disconnect. The confirm dialog's "From" shows the same.
+
+[mm47773]: https://github.com/MetaMask/metamask-extension/issues/47773
 - **Names and avatars for `0x` addresses** (`js/evmprofile.js`): a pasted `0x` is looked up on
   [Web3.bio](https://api.web3.bio) (ENS, Basenames, Lens, Farcaster; no key). A name is shown only if
   the profile's **own address equals the pasted one**, so an account that merely links to it is ignored.
@@ -79,15 +102,17 @@ not formally verified.
 - `js/` modules behind that: `plan.js` (exact BigInt mutez, cumulative-flooring rounding),
   `micheline.js` (builds and re-checks the operation), `route.js` and `tezosx.js` (route and
   send flow), `chain.js` (balance and operation status), `evm-address.js` and `keccak.js` (EIP-55,
-  and the rules the chain does not enforce), `token.js` (the saved and shared form of a recipient).
-- `test/` has 127 unit tests (`npm test` in that folder), and `node test/mutate.mjs` breaks the code
-  56 ways on purpose to confirm the tests catch it (all 56 caught when last run). `npm run shape` in
+  and the rules the chain does not enforce), `token.js` (the saved and shared form of a recipient),
+  `evmwallet.js` `evmtx.js` `evmsend.js` `evmcheck.js` (the EVM wallet route), `session.js` and
+  `walletbar.js` (one wallet session for both kinds, and the header button).
+- `test/` has about 150 unit tests (`npm test` in that folder), and `node test/mutate.mjs` breaks the code
+  on purpose, about 116 ways, to confirm the tests catch it (see `docs/HANDOFF.md` for the last run). `npm run shape` in
   `contracts/` asks the node whether the app's own operation is accepted by the deployed contract.
   `contracts/e2e.mjs` checks a real send against the chain: it makes fresh recipients and then confirms
   each was paid exactly its signed share and no one else was.
 - `test/browser/` (`npm run browser` in `test/`, needs Chrome) drives the real page in a headless browser
-  with a **stub in place of the wallet** and every outside API stubbed: 9 suites, about 130 checks, all
-  passing when last run. It covers the dialog, the refusals, the balance row and the exact operation handed
+  with a **stub in place of the wallet** and every outside API stubbed (`test/browser/ui-*.mjs`, one suite
+  per file). It covers the dialog, the refusals, the balance row and the exact operation handed
   to the wallet. It does not show that a real wallet accepts it.
 - **Picking this up?** Start with [`docs/HANDOFF.md`](docs/HANDOFF.md): state, what is and isn't verified,
   traps, and next steps in order.
@@ -98,24 +123,28 @@ not formally verified.
     and `e2e.mjs` confirmed the fresh recipients got exactly their shares. I did not watch them being
     made, so I can't say each went through the app's page.
   - Both wallets refused a garden containing a `0x` contract that rejects tez, and nothing was paid.
+  - **EVM wallets:** see the EVM wallet section above (Rainbow confirmed end to end, Rabby paid,
+    MetaMask 13.55 blocked by its own bug).
 
 **Not done**
-- The wallet's explanation of a refused send is wrong or missing in places. Temple's is parsed to name
-  the bad `0x` address; Kukai gives only a code. The improved message was tested against the real Temple
-  error but **has not been seen in a real wallet yet**.
+- The `0x` pre-check has stopped a refusing address before the wallet opened with Rainbow and Rabby,
+  but has **not been re-checked with Temple or Kukai**. If it is skipped, the wallet's own explanation is
+  the fallback: Temple's is parsed to name the bad `0x`, Kukai gives only a code.
 - The amounts are computed by the client, so the contract proves the shares add up to the pot
   but not that the split is fair. The split math is tested for exactness, not for fairness.
-- The all-`tz` L1 route still uses its old rounding (`payoutMutez` in `overlay.js`), not the new one.
-- Solidity splitter (for EVM to EVM), and any EVM wallet route.
+- A Solidity splitter, so an EVM wallet paying only `0x` recipients doesn't route through Michelson
+  (it works today, but costs millions of gas even for 2 recipients).
 - Formal verification of the contracts. Nothing is verified yet.
-- Wallet tests: Kukai mobile and Umami.
+- Wallet tests: Kukai mobile, Umami, and MetaMask once its bug is fixed.
+- Typing a name like `vitalik.eth` to find an `0x` address.
 - Anything on Etherlink mainnet.
 - The share text and card still say "creators" and "WATERED WITH ... XTZ", with nothing marking a
   Tezos X test-network send.
 
 **Known limits**
 - EVM wallet to `tz` recipients stopped working at 85 brand-new recipients (gas estimation
-  fails; the cause is not known). 80 is the safe ceiling for now.
+  fails; the cause is not known). The EVM route is capped at 80 for every garden; the limit for
+  `0x` recipients has not been measured.
 - Previewnet changes without notice, and Etherlink mainnet runs an older kernel, so these
   results are for Previewnet only.
 
@@ -159,6 +188,13 @@ js/
   garden.js        the shareable "garden" canvas card
   overlay.js       confirm dialog, hidden network toggle, sprinkle flow
   wallet.js        Octez Connect (tzip-10) integration
+  kukai-link.js    temporary: sends Kukai web to its Previewnet build on the Tezos X route
+  evmwallet.js     EVM wallet discovery (EIP-6963), connect, switch to Tezos X, account grant
+  evmtx.js         builds the EVM transaction to the gateway (packed %split parameter), 80-recipient cap
+  evmsend.js       EVM send flow: balance, gas estimate, sign, receipt wait, no second send
+  evmcheck.js      pre-checks each 0x recipient can receive tez (eth_estimateGas)
+  session.js       the one connected wallet, Tezos or EVM, with its name and icon
+  walletbar.js     the header wallet button and menu
   main.js          bootstraps everything else
 ```
 

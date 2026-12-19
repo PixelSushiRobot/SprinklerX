@@ -2,7 +2,7 @@
 
 Written for the next agent (or person). Read this first, then `docs/MVP.md` (the scope that was worked),
 then `docs/TEZOSX_SPIKES.md` (every measured result). `docs/PLAN.md` is the older, wider plan.
-Last updated 2 Dec 2026. Everything here is a **test-network prototype**: nothing has touched Etherlink
+Last updated 18 Dec 2026 (the summary sections; the 2 Dec text below them is kept where still true). Everything here is a **test-network prototype**: nothing has touched Etherlink
 mainnet, and the contract is not formally verified or audited.
 
 ## What this project is
@@ -21,12 +21,18 @@ links, saved lists, the garden card). It is a plain static site: no bundler, no 
 | A Tezos wallet pays a garden with `0x` recipients on Previewnet, in one call to SprinklerTz | Temple: 3 sends on chain. Kukai web: 1 send on chain through the app. Checked with `contracts/e2e.mjs`: every recipient got exactly its signed share, no one else was paid, the contract held 0. |
 | A garden of only `tz` addresses is paid exactly as before, on Tezos L1 | Headless-browser checks with a stubbed wallet. **Never sent for real on mainnet** (it spends real tez). |
 | One bad `0x` recipient refuses the whole garden and pays no one | Temple and Kukai both refused; `e2e.mjs verify --nothing` showed nothing moved. |
-| An EVM wallet can pay `tz`, mixed and `0x` gardens through the gateway | **Script only, not the app:** 4 sends from a throwaway key, `docs/TEZOSX_SPIKES.md` ("EVM wallet -> SprinklerTz v1"). |
+| An EVM wallet pays `tz`, mixed and `0x` gardens through the gateway, **in the app** | Rainbow: a 2 `tz` + 2 `0x` garden from the live site, `e2e.mjs verify` every line PASS (14 Dec). Rabby: paid from the live site (14 Dec, e2e not run). All-`0x` from an EVM wallet: script only (`docs/TEZOSX_SPIKES.md`, case C). MetaMask 13.55: refused by MetaMask's own bug (#47773), see "Queued 14 Dec". |
+| A `0x` that can't receive tez is caught before the wallet opens | Rainbow and Rabby (14 Dec): stopped in the dialog with the "can't receive tez" note. Not re-checked with Temple or Kukai. |
+| Kukai web opens its Previewnet build on the Tezos X route | 18 Dec (owner), Octez Connect 5.0.5 plus the original `js/kukai-link.js` from `e06faa5`. |
+| The header and the dialog show the connected wallet's name, icon and address | Owner, 16–18 Dec (Rabby, Temple, Kukai). |
 | Names and avatars for a pasted `0x` | Unit tests plus stubbed-browser checks. Not seen on the live site. |
 
 ## What does NOT exist yet (so you do not assume it)
 
-- **No EVM wallet route in the app.** The spike proved it can work; there is no `evm.js` and no EIP-6963 picker.
+- **No Solidity splitter.** An EVM wallet paying `0x` recipients goes EVM → gateway → SprinklerTz → gateway → EVM.
+  It works, but costs millions of gas even for 2 recipients.
+- **MetaMask 13.55 can't send** on a network a site added (MetaMask bug #47773). The app's workaround (ask for a
+  fresh connection, then tell the user to disconnect and reconnect) is not confirmed to work.
 - **SprinklerTz is not formally verified.** It enforces `sum == pot`, 1 to 100 recipients and no zero amounts.
   The planned Mi-Cho-Coq proof was never started (Mi-Cho-Coq looked maintained in Nov 2026, Coq 9.2).
 - **Nothing on Etherlink mainnet.** Mainnet runs an older kernel: no `materialize_alias`, and `tz1` EVM aliases
@@ -37,8 +43,10 @@ links, saved lists, the garden card). It is a plain static site: no bundler, no 
 - **The 85-recipient limit on the EVM to Tezos route is unexplained.** At 85 or more brand-new `tz` recipients
   the gas estimate fails with out-of-gas, though 84 worked (43M gas). Use 80 as the ceiling until understood.
 - **The fixed refusal message has not been seen in a real wallet.** It names the failing `0x` for Temple's
-  error and says "didn't say why" for Kukai's. It is tested against Temple's real pasted error only.
-- **Nobody has looked at the dialog's layout.** Only the logic was tested.
+  error and says "didn't say why" for Kukai's. It is tested against Temple's real pasted error only. It is now
+  the fallback: the `0x` pre-check (`js/evmcheck.js`) should stop the garden first.
+- **The share text and card** still say "creators" and "WATERED WITH … XTZ", with nothing marking a test-network
+  send or an EVM wallet.
 
 ## Where things are
 
@@ -46,6 +54,8 @@ links, saved lists, the garden card). It is a plain static site: no bundler, no 
 index.html, css/, js/        the app. js/ = native ES modules, loaded directly by the browser
   plan.js micheline.js route.js tezosx.js chain.js token.js evm-address.js keccak.js evmprofile.js
   kukai-link.js              the Tezos X route (README.md has one line on each)
+  evmwallet.js evmtx.js evmsend.js evmcheck.js   the EVM wallet route
+  session.js walletbar.js    one wallet session (Tezos or EVM) and the header wallet button
   overlay.js                 the confirm dialog; the Tezos X branch is under "Tezos X route"
 contracts/                   SprinklerTz (sprinkler_tz.tz), deploy/test/shape/e2e scripts, deployments.json
 test/                        unit tests (npm test) and test/browser/ (stubbed-wallet browser suites)
@@ -61,9 +71,9 @@ Network and contract facts live in `js/config.js` (`NETS.previewnet`) and `contr
 
 ```
 cd test && npm install
-npm test                  # 127 unit tests
-npm run browser           # 9 suites, ~100 checks, stubbed wallet; needs Chrome: npx playwright-core install chromium
-node mutate.mjs           # 56 deliberate code breakages; every one should be CAUGHT (slow: ~4 min)
+npm test                  # about 150 unit tests
+npm run browser           # the test/browser/ui-*.mjs suites, stubbed wallet; needs Chrome: npx playwright-core install chromium
+node mutate.mjs           # about 116 deliberate code breakages; every one should be CAUGHT (slow)
 cd ../contracts && npm install
 node deploy.mjs previewnet --verify   # the deployed code still matches the pinned hash
 ```
@@ -89,11 +99,13 @@ ones; they are free (faucet: https://faucet.previewnet.tezosx.nomadic-labs.com).
 1. **Wallet network encoding.** Use `{ type: 'custom', name: 'tezosx-previewnet' }`. Temple rejects the typed
    `tezosx-previewnet`; Kukai accepts both. Kukai answers with the typed form even when asked for the custom
    one, so `accountOnNet` accepts either.
-2. ~~**Kukai web opens the mainnet wallet**~~ (fixed by Octez Connect 5.0.6, 16 Dec; see "Queued 16 Dec 2026") because 5.0.5's wallet list had no
-   Previewnet link. `js/kukai-link.js` rewrites that one URL to `previewnet.tezosx.kukai.app`. It is a
-   **temporary hack on `window.open`**. Octez Connect 5.0.6 was planned for 9 Dec 2026 (rc.1 did NOT fix it).
-   Check whether it adds the link, then delete `kukai-link.js`, its import in `wallet.js` and `kukaiLink` in
-   `config.js`. Do not switch to the ECAD Beacon fork: ECAD is unfunded, and the owner chose Octez Connect.
+2. **Kukai web opens the mainnet wallet** unless `js/kukai-link.js` rewrites it. 5.0.5's wallet list has no
+   Previewnet link for Kukai. The SDK opens a **blank window first and then sets its location**, so the rewrite
+   wraps the window `window.open` returns; checking only the URL passed to `window.open` misses it (it is blank).
+   **Octez Connect 5.0.6 does not fix it for this app** (16–18 Dec): its Previewnet link is keyed by the typed
+   network name, the app asks for `custom`, and Kukai web there goes through WalletConnect. So the app stays on
+   **5.0.5 with the original rewrite from `e06faa5`**. Before moving to a newer SDK, test Kukai web on a `0x`
+   garden by hand. Do not switch to the ECAD Beacon fork: ECAD is unfunded, and the owner chose Octez Connect.
 3. **An unfunded wallet and a refused recipient both look like `PARAMETERS_INVALID` in Kukai.** The app checks
    the balance first and says so; keep doing that.
 4. **The gateway accepts bad `0x` input** (wrong checksum, no `0x` prefix, the zero address). The contract adds
@@ -113,44 +125,26 @@ ones; they are free (faucet: https://faucet.previewnet.tezosx.nomadic-labs.com).
 
 ## Suggested next steps, in order
 
-1. **Pre-check `0x` recipients against the EVM node, before asking the wallet to sign (small, high value).**
-   Why: when a `0x` recipient cannot receive tez, SprinklerTz does not fail. It runs fine and is `backtracked`
-   when the gateway's `call_evm` to that address returns `400 Bad Request:` with an empty reason (the EVM node
-   itself says only `execution reverted`, `data: 0x`). There is no hidden message to recover, and Temple shows
-   its generic error because it does not know that error type. Kukai shows only `PARAMETERS_INVALID`. So the
-   app cannot rely on any wallet to explain it. Measured on Previewnet, 2 Dec 2026, `eth_estimateGas` with
-   `to` = the recipient and `value` = its share (mutez x 10^12, hex), no `from` needed:
-   an ordinary account succeeds (about 0x98496 gas); a contract with `receive()` (WXTZ
-   `0x1044A5bE914BFDcbEc905223E7dE4063b663A1F3`) succeeds; a contract without one
-   (`0x2306c83638bECFf7F567d5b330602D0dDb5780af`, 1627 bytes of code) fails with `execution reverted`.
-   The EVM RPC `https://evm.previewnet.tezosx.nomadic-labs.com` sends `Access-Control-Allow-Origin: *`, so
-   the page can call it. Plan: a small `js/evmcheck.js` that runs one estimate per `0x` recipient (a few at a
-   time, cached like `js/evmprofile.js`), and the dialog names any refusing address and disables sending.
-   Rules: a failed or slow lookup means "unknown", never "refuses" (a flaky node must not block a valid
-   garden); it is advisory, since state can change before the send, so keep `explainSendError` as the
-   fallback; put the node URL in `js/config.js` (`evmRpc`); test with the real responses above, plus a browser
-   suite. After building it, do a real-wallet check: Temple and Kukai with the refusing address, and confirm
-   the app names it BEFORE the wallet opens.
-2. **Re-test the refusal in a real wallet** (after 1, the page should now stop it before the wallet). Temple, a
-   garden of 1 `tz` plus `0x2306c83638bECFf7F567d5b330602D0dDb5780af`. If you test the older fallback path,
-   note the owner's earlier run hit the previous deployed code, so the improved message had not been seen.
-3. **Check Octez Connect 5.0.6** (`npm view @tezos-x/octez.connect-sdk dist-tags`; on 2 Dec `latest` was 5.0.5 and
-   `rc` 5.0.6-rc.1). If Kukai has a Previewnet link, remove `kukai-link.js`. Bump `SDK_VERSION` in `js/wallet.js`
-   deliberately and re-test Temple and Kukai by hand.
-4. **EVM wallet route** (the headline goal; not started in the app). The spike script is
-   `docs/spike-scripts/evm-spike.mjs`. Needed: EIP-6963 wallet discovery; `wallet_switchEthereumChain` to chain
-   128064 (`0x1f440`); a binary-Micheline encoder in the browser (mirror `js/micheline.js`, or pack with the
-   parameter type as `evm-spike.mjs` does, dropping the `0x05` tag); a gas estimate; a receipt poll with a
-   timeout and no second send; a balance check on the EVM side; and a "Tezos wallet / EVM wallet" choice in the
-   dialog with wallet-neutral wording. Cap this route at 80 recipients. Reuse `js/tezosx.js` `execute()` (it
-   already enforces plan = operation) by giving it an EVM `sendOperation`. Verify with `contracts/e2e.mjs`.
-5. **Formal verification of SprinklerTz.** State: the emitted transfers sum to exactly `AMOUNT`, and the contract
+Rewritten 18 Dec 2026. Done since 2 Dec, so not listed: the `0x` pre-check (`js/evmcheck.js`, 10 Dec; its
+measurements are in `docs/TEZOSX_SPIKES.md`), the EVM wallet route in the app (13–14 Dec, Rainbow confirmed end to
+end), the L1 route on the new rounding (14 Dec), and the Octez Connect 5.0.6 check (16–18 Dec: it did not fix Kukai
+for this app, so the app stays on 5.0.5 with `js/kukai-link.js`; trap 2).
+
+1. **Real-wallet re-checks (owner, small).** Temple and Kukai on a garden of 1 `tz` plus
+   `0x2306c83638bECFf7F567d5b330602D0dDb5780af`: the dialog should name it and block sending before the wallet
+   opens, as it did for Rainbow and Rabby. Temple on Shadownet (all-`tz` garden) still connects and sends.
+   MetaMask once #47773 is fixed (or to confirm the fresh-connection workaround).
+2. **The share text and garden card.** They still say "creators" and "WATERED WITH … XTZ", with nothing marking a
+   Tezos X test-network send or an EVM wallet. The most visible gap for users.
+3. **Formal verification of SprinklerTz.** State: the emitted transfers sum to exactly `AMOUNT`, and the contract
    keeps nothing. Try Mi-Cho-Coq. If it will not build or lacks an instruction, say so and fall back to a
-   mechanised proof of the arithmetic plus the existing tests, labelled honestly.
-6. **A Solidity splitter**, only if EVM wallet to `0x` recipients should not route through Michelson.
-7. **Etherlink mainnet**, only after 5 and an independent audit, and after its own compatibility spike.
-8. **Smaller:** ~~make the old L1 route use the new rounding~~ (done 14 Dec, see "Queued 14 Dec 2026" below);
-   typed EVM names; Kukai mobile and Umami tests; update the site description once EVM wallets work.
+   mechanised proof of the arithmetic plus the existing tests, labelled honestly. Needed before step 5.
+4. **A Solidity splitter**, only if gas matters: today an EVM wallet paying `0x` recipients routes through
+   Michelson and costs millions of gas even for 2 recipients. It might also lift the 80 cap for all-`0x`
+   gardens (the cap was measured with `tz` recipients only). A new contract to write, deploy and test.
+5. **Etherlink mainnet**, only after 3 and an independent audit, and after its own compatibility spike.
+6. **Smaller:** typed EVM names (`vitalik.eth`); Kukai mobile and Umami tests; update the site and GitHub
+   description now that EVM wallets work; measure the EVM route's limit for `0x` recipients.
 
 ## To verify (queued from sessions that could not run code)
 
@@ -223,7 +217,7 @@ wallet connects on the network the current garden needs.
       14 Dec (owner): Rabby paid from the live site, tx 0x9e0e7742472a06cff9e1884391ccfb950e7dac80d611e638f0d357867d1fcb7c
       (e2e not run on it; the Rainbow e2e run covers the route). Temple still works. Declining in the wallet shows the dialog's
       usual decline message.
-- Known gaps: a Tezos wallet's brand is not shown once connected (the SDK does not hand it over here); the share card
+- Known gaps: (18 Dec: a Tezos wallet's name and icon are now shown, from `walletBrand()` in `js/wallet.js`); the share card
       still says "creators" and has no EVM wording.
 - [x] On chain, once the dialog uses it: a real EVM wallet pays a mixed garden on Previewnet, then `contracts/e2e.mjs`
       confirms each share. This also covers the older `buildEvmSplitTx` on-chain item.
@@ -386,7 +380,7 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
 `SDK_VERSION` 5.0.5 → 5.0.6 in `js/wallet.js`; the Kukai rewrite removed (`js/kukai-link.js` and
 `test/kukai-link.test.mjs` to delete, the import and `setKukaiLink` call in `wallet.js`, `kukaiLink` in
 `config.js`, its mutation case; `test/config.test.mjs` now expects no `kukaiLink`). Mutation: 115 cases.
-- [ ] CI after deleting the two files.
+- [x] (moot: the two files were restored 18 Dec, see below) CI after deleting the two files.
 - [x] Live, Tezos X garden (has a 0x): Kukai web opens `previewnet.tezosx.kukai.app` (not `wallet.kukai.app`),
       connects and sends. If it opens the mainnet wallet, restore the two files and the three lines.
       **17 Dec: it opened the mainnet wallet (owner).** 5.0.6's Kukai entry keys the Previewnet link by the
@@ -398,6 +392,17 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       clicks and dropping old pairings. 5.0.6 lists Kukai web as WalletConnect (`verify.walletconnect.org`
       appeared), so the rewrite never sees the link. `SDK_VERSION` set back to 5.0.5 in `js/wallet.js`,
       keeping the rewrite (the 2 Dec on-chain pair). Recheck live: Kukai web on a `0x` garden, then Temple.
+      **18 Dec, fixed (owner): Kukai web opens `previewnet.tezosx.kukai.app` and connects.** The 17 Dec rewrite of
+      `kukai-link.js` was the problem: it only checked the URL passed to `window.open`, but the SDK opens a blank
+      window and sets its location afterwards. Restored the original `js/kukai-link.js` and
+      `test/kukai-link.test.mjs` from `e06faa5` unchanged, wired as before (`setKukaiLink(NETS[key].kukaiLink ||
+      null)` in `ensure()`). Also reverted that day: network switching clears only the active account again
+      (removing all peers and accounts wiped WalletConnect's session records: "No matching key"); kept: each
+      cleanup step times out after 3 s, and the replaced client's events are ignored.
+- [ ] `test/mutate.mjs`: add back the removed case
+      `['js/kukai-link.js', "!(next === '' ||", '!(false ||', 'rewrite look-alike Kukai hosts'],` (116 in total),
+      then CI and Run workflow. `test/config.test.mjs` expects `kukaiLink` again.
+- [ ] Live: Kukai web sends on a `0x` garden (18 Dec confirmed the connect, not yet a send).
 - [ ] Live: Temple on Previewnet and on Shadownet (all-tz garden) still connect and send.
 
 ## The owner's standing preferences
