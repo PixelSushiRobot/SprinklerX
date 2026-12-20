@@ -34,7 +34,7 @@ try {
   await openAndConnect();
   await page.waitForTimeout(800);
   check('a node that is down does not block the send', !(await btnOff()), await text('#confirmNote'));
-  check('...but says it could not check', /Couldn't check whether 1 0x recipient/.test(await text('#confirmWarn') || ''), await text('#confirmWarn'));
+  check('...but says it could not check', /Couldn't check whether 1 EVM creator/.test(await text('#confirmWarn') || ''), await text('#confirmWarn'));
 
   // 3. the node never answers: off while checking, then allowed after the timeout
   setEvm({ mode: 'hang' });
@@ -43,7 +43,7 @@ try {
   await setPot();
   await openAndConnect();
   check('while checking, the send is off', await btnOff());
-  check('...and the note says it is checking', /Checking that each 0x recipient/.test(await text('#confirmNote')), await text('#confirmNote'));
+  check('...and the note says it is checking', /Checking that each EVM creator/.test(await text('#confirmNote')), await text('#confirmNote'));
   await page.waitForTimeout(7000);
   check('after the timeout the send is allowed', !(await btnOff()), await text('#confirmNote'));
 

@@ -44,8 +44,8 @@ test('two refusing recipients are both named', () => {
 test('a recipient the node could not answer for only warns', () => {
   const v = recipientCheckView(done([], [GOOD]), plan([tz, good]));
   assert.equal(v.block, false); assert.equal(v.note, '');
-  assert.match(v.warn, /^\[!\] Couldn't check whether 1 0x recipient can receive tez/);
-  assert.match(recipientCheckView(done([], [GOOD, REFUSER]), plan([good, bad])).warn, /2 0x recipients/);
+  assert.match(v.warn, /^\[!\] Couldn't check whether 1 EVM creator can receive tez/);
+  assert.match(recipientCheckView(done([], [GOOD, REFUSER]), plan([good, bad])).warn, /2 EVM creators/);
 });
 
 test('refusing wins over unknown', () => {

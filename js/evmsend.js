@@ -103,7 +103,7 @@ const isCancel = e => codes(e).includes(4001) || (e && e.code === 'REJECTED');
 
 const NOT_SET_UP = 'The Tezos X splitter contract is not set up for this network.';
 const NO_FEE = "Couldn't work out the network fee just now, so nothing was sent. Try again in a moment.";
-const REFUSES = "One of the 0x recipients can't receive tez, so the whole send would fail and no one would be paid. Nothing was sent.";
+const REFUSES = "One of the EVM creators can't receive tez, so the whole send would fail and no one would be paid. Nothing was sent.";
 
 /* Returns one of:
      { status: 'refused', reason }       nothing sent; show the reason

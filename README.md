@@ -138,8 +138,6 @@ Everything here is a test-network prototype, not audited, and the contract is no
 - Wallet tests: Kukai mobile, Umami, and MetaMask without the reconnect once its bug is fixed.
 - Typing a name like `vitalik.eth` to find an `0x` address.
 - Anything on Etherlink mainnet.
-- The share text and card still say "creators" and "WATERED WITH ... XTZ", with nothing marking a
-  Tezos X test-network send.
 
 **Known limits**
 - EVM wallet to `tz` recipients stopped working at 85 brand-new recipients (gas estimation

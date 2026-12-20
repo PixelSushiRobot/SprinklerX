@@ -45,8 +45,8 @@ links, saved lists, the garden card). It is a plain static site: no bundler, no 
 - **The fixed refusal message has not been seen in a real wallet.** It names the failing `0x` for Temple's
   error and says "didn't say why" for Kukai's. It is tested against Temple's real pasted error only. It is now
   the fallback: the `0x` pre-check (`js/evmcheck.js`) should stop the garden first.
-- **The share text and card** still say "creators" and "WATERED WITH … XTZ", with nothing marking a test-network
-  send or an EVM wallet.
+- **The share card does not name the paying wallet** (owner, 19 Dec 2026). Everyone is a "creator", and every
+  test-network send names its network in the post, the success line and on the card; a mainnet send names none.
 
 ## Where things are
 
@@ -134,8 +134,8 @@ for this app, so the app stays on 5.0.5 with `js/kukai-link.js`; trap 2).
    `0x2306c83638bECFf7F567d5b330602D0dDb5780af`: the dialog should name it and block sending before the wallet
    opens, as it did for Rainbow and Rabby. Temple on Shadownet (all-`tz` garden) still connects and sends.
    MetaMask once #47773 is fixed: the send should go through without the disconnect and reconnect.
-2. **The share text and garden card.** They still say "creators" and "WATERED WITH … XTZ", with nothing marking a
-   Tezos X test-network send or an EVM wallet. The most visible gap for users.
+2. ~~**The share text and garden card.**~~ Done (19 Dec, owner): everyone is a "creator", and every test-network send
+   names its network in the post, the success line and on the card ("ON TEZOS X TESTNET", "ON SHADOWNET TESTNET").
 3. **Formal verification of SprinklerTz.** State: the emitted transfers sum to exactly `AMOUNT`, and the contract
    keeps nothing. Try Mi-Cho-Coq. If it will not build or lacks an instruction, say so and fall back to a
    mechanised proof of the arithmetic plus the existing tests, labelled honestly. Needed before step 5.
@@ -217,8 +217,8 @@ wallet connects on the network the current garden needs.
       14 Dec (owner): Rabby paid from the live site, tx 0x9e0e7742472a06cff9e1884391ccfb950e7dac80d611e638f0d357867d1fcb7c
       (e2e not run on it; the Rainbow e2e run covers the route). Temple still works. Declining in the wallet shows the dialog's
       usual decline message.
-- Known gaps: (18 Dec: a Tezos wallet's name and icon are now shown, from `walletBrand()` in `js/wallet.js`); the share card
-      still says "creators" and has no EVM wording.
+- Known gaps: (18 Dec: a Tezos wallet's name and icon are now shown, from `walletBrand()` in `js/wallet.js`); the card names the test network but not the wallet, by choice (19 Dec).
+      (Test-network sends are marked on the card and in the post: see "What does NOT exist yet".)
 - [x] On chain, once the dialog uses it: a real EVM wallet pays a mixed garden on Previewnet, then `contracts/e2e.mjs`
       confirms each share. This also covers the older `buildEvmSplitTx` on-chain item.
       13 Dec: Rainbow paid a garden from the live site (testnet mode on). `e2e.mjs verify` now also takes the 0x hash
@@ -406,6 +406,16 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
 - [ ] Live: Temple on Previewnet and on Shadownet (all-tz garden) still connect and send.
 
 ## The owner's standing preferences
+
+- Address labels (owner, 20 Dec 2026), in text users see:
+  - **"0x" for the address format**: a specific address the user pasted or sees, and paste or validation
+    messages ("paste a tz or 0x address", "This 0x address can't receive tez: 0xd8dA…6045").
+  - **"EVM" for the kind of creator**, and when counting them ("2 creators, Tezos and EVM", "each EVM creator",
+    the EVM tag in the confirm table), matching "Tezos wallet / EVM wallet".
+  - Not "Ethereum" (these accounts are on Tezos X, not Ethereum) and not "Etherlink" for now.
+  - Code names, the `%evm` entrypoint and the technical docs keep saying "0x".
+- Recipients are "creators" in every post, success line and card (owner, 19 Dec 2026). Test-network sends name
+  their network in the post, success line and card; no card names the paying wallet.
 
 - Wallet wording (owner, 11 Dec 2026, replaces "never a wallet brand"): describe features and actions generically
   ("Tezos wallet", "EVM wallet", "connect your EVM wallet"). When the person picks from a list of installed or

@@ -21,9 +21,11 @@ import * as wallet from './wallet.js';
 // share text carries the real head count; set once per sprinkle, read by every share button
 let shareText = '';
 const shareTextFor = n => n + (n === 1 ? ' creator' : ' creators') + '. 1 pot. zero spreadsheets. 🌱';
-/* A Tezos X send is on a test network, so the post says so: "recipients" (a 0x address is not a creator we
-   looked up) and "on Tezos X testnet", so nobody reads it as real tez. */
-const shareTextForX = (n, hasEvm) => n + (n === 1 ? ' recipient' : ' recipients') + (hasEvm ? ', Tezos and 0x' : '') + ', one pot, on Tezos X testnet. 🌱';
+/* An L1 send on a test network (Shadownet, hidden toggle `t`) says so too, like the Tezos X post (18 Dec 2026). */
+const shareTextForTest = (n, net) => n + (n === 1 ? ' creator' : ' creators') + ', one pot, on ' + net + ' testnet. 🌱';
+/* A Tezos X send is on a test network, so the post says so ("on Tezos X testnet"), so nobody reads it as real
+   tez. Everyone is a "creator", as in the original Sprinkler (owner, 19 Dec 2026). The card and post both name the test network, for testing (owner, 19 Dec 2026). */
+const shareTextForX = (n, hasEvm) => n + (n === 1 ? ' creator' : ' creators') + (hasEvm ? ', Tezos and EVM' : '') + ', one pot, on Tezos X testnet. 🌱';
 /* each post = tagline + the garden link, so whoever sees it can open the same garden.
    X counts any link as 23 chars, so it always gets the garden link; Bluesky (300 chars)
    and Farcaster (320 bytes) count the whole URL, so a long raw-wallet list falls back
@@ -265,7 +267,7 @@ async function openXOverlay(route) {
   if (built.error) {
     // keep the dialog readable: show the reason, and nothing to click that would send
     $('confirmTable').innerHTML = '';
-    $('rcptAmt').textContent = '—'; $('rcptAcross').textContent = creators.length + ' recipients';
+    $('rcptAmt').textContent = '—'; $('rcptAcross').textContent = creators.length + ' creators';
     $('confirmBtn').textContent = 'sprinkle'; $('confirmBtn').disabled = true;
     $('walletK').textContent = 'Wallet'; $('walletVal').textContent = '';
     $('confirmNote').textContent = built.error.message;
@@ -282,7 +284,7 @@ async function openXOverlay(route) {
   $('confirmTable').innerHTML = rows.map((r, i) => {
     const c = creators.find(x => x.id === r.id);
     const addrLine = (r.name && r.name !== r.short) ? `<span class="rcpt-addr">${escapeHTML(r.short)}</span>` : '';
-    const tag = r.kind === 'evm' ? ' <span class="rcpt-addr">0x</span>' : '';
+    const tag = r.kind === 'evm' ? ' <span class="rcpt-addr">EVM</span>' : '';
     const pct = Number((plan.recipients[i].mutez * 1000n) / maxM) / 10;
     const evmAttr = r.kind === 'evm' ? ` data-evm="${escapeHTML(String(r.addr).toLowerCase())}"` : '';
     return `<tr${evmAttr}><td><img class="av" src="${escapeHTML((c && c.avatar) || avatarSVG(r.id))}" alt=""><div class="rcpt-who"><span class="rcpt-name">${escapeHTML(r.name)}${tag}</span>${addrLine}</div></td><td class="bar-cell"><div class="rbar"><i style="width:${pct.toFixed(1)}%"></i></div></td><td>${escapeHTML(r.amount)} XTZ</td></tr>`;
@@ -365,7 +367,7 @@ function blockedByRoute(reason) {
   xState = null; setXLines(); setBalanceRow(null);
   $('payingVal').textContent = '—';
   $('confirmTable').innerHTML = ''; $('confirmWarn').style.display = 'none';
-  $('rcptAmt').textContent = '—'; $('rcptAcross').textContent = creators.length + ' recipients';
+  $('rcptAmt').textContent = '—'; $('rcptAcross').textContent = creators.length + ' creators';
   $('confirmBtn').textContent = 'sprinkle'; $('confirmBtn').disabled = true;
   $('walletK').textContent = 'Wallet'; $('walletVal').textContent = '';
   $('confirmNote').textContent = reason; $('sprinkleErr').textContent = '';
@@ -450,12 +452,12 @@ async function doSprinkleX() {
   const plan = r.plan, n = plan.recipients.length;
   setLastHash(r.hash);
   shareText = shareTextForX(n, plan.recipients.some(x => x.kind === 'evm'));
-  $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' recipient' : ' recipients') + ' on Tezos X, a test network.';
+  $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' creator' : ' creators') + ' on Tezos X, a test network.';
   $('txLink').href = txHref(r.hash); $('txLink').style.display = '';   // r.hash is a checked operation or transaction hash here
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();
-  renderGarden(formatMutez(plan.potMutez), 'ON TEZOS X TESTNET');
+  renderGarden(formatMutez(plan.potMutez), 'ON TEZOS X TESTNET');   // the card names the network, for testing
   $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText('x'));
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));
@@ -489,14 +491,15 @@ async function doSprinkle() {
   // the success screen with no link.
   const linkable = isOperationHash(hash);
   setLastHash(linkable ? hash : '');
-  shareText = shareTextFor(creators.length);
-  $('successLead').textContent = potText + ' XTZ, sprinkled across ' + countWord() + (creators.length === 1 ? ' creator.' : ' creators.');
+  const testNet = payNet().testnet ? payNet().networkName : '';   // e.g. "Shadownet"; '' on mainnet
+  shareText = testNet ? shareTextForTest(creators.length, testNet) : shareTextFor(creators.length);
+  $('successLead').textContent = potText + ' XTZ, sprinkled across ' + countWord() + (creators.length === 1 ? ' creator' : ' creators') + (testNet ? ' on ' + testNet + ', a test network.' : '.');
   if (linkable) { $('txLink').href = payNet().explorer + '/' + hash; $('txLink').style.display = ''; }
   else { $('txLink').removeAttribute('href'); $('txLink').style.display = 'none'; }
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();
-  renderGarden(potText);
+  renderGarden(potText, testNet ? 'ON ' + testNet.toUpperCase() + ' TESTNET' : '');   // e.g. ON SHADOWNET TESTNET; nothing on mainnet
   $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText('x'));
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));

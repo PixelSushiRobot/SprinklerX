@@ -15,7 +15,7 @@ export function chooseRoute(creators, tezosx, payer = 'tezos') {
   const hasEvm = creators.some(c => c.kind === 'evm');
   if (!hasEvm && !fromEvm) return { route: 'l1' };
 
-  const why = fromEvm ? 'Paying from an EVM wallet' : 'Sending to a 0x address';
+  const why = fromEvm ? 'Paying from an EVM wallet' : 'Paying an EVM creator';
   if (!tezosx || !tezosx.enabled) {
     return { route: null, blocked: `${why} needs Tezos X, which is not available here yet.` };
   }
@@ -29,7 +29,7 @@ export function chooseRoute(creators, tezosx, payer = 'tezos') {
       route: null,
       blocked: fromEvm
         ? `${kt.name} is a contract (KT1) address from Tezos L1. An EVM wallet pays through Tezos X, where it does not exist. Remove it, or pay this garden from a Tezos wallet.`
-        : `${kt.name} is a contract (KT1) address from Tezos L1. It does not exist on Tezos X, so a garden with 0x recipients cannot include it. Remove it, or pay it in a separate all-Tezos garden.`,
+        : `${kt.name} is a contract (KT1) address from Tezos L1. It does not exist on Tezos X, so a garden with EVM creators cannot include it. Remove it, or pay it in a separate all-Tezos garden.`,
     };
   }
   return { route: 'tezosx', contract: tezosx.contract };

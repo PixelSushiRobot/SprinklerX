@@ -43,7 +43,7 @@ export function destinationNote(plan) {
   const nEvm = plan.recipients.filter(r => r.kind === 'evm').length;
   const where = nEvm === plan.recipients.length
     ? 'Everyone here is paid on Tezos X, a test network.'
-    : `${nEvm} of ${plan.recipients.length} recipients are 0x addresses. Everyone is paid on Tezos X, a test network.`;
+    : `${nEvm} of the ${plan.recipients.length} creators have EVM addresses. Everyone is paid on Tezos X, a test network.`;
   return `${where} Tez sent to a tz address arrives in that address's Tezos X account, not on Tezos L1.`;
 }
 
@@ -57,7 +57,7 @@ export function destinationNote(plan) {
 export function recipientCheckView(check, plan) {
   const evm = plan.recipients.filter(r => r.kind === 'evm');
   if (!evm.length) return { block: false, loading: false, note: '', warn: '' };
-  if (!check) return { block: true, loading: true, note: 'Checking that each 0x recipient can receive tez…', warn: '' };
+  if (!check) return { block: true, loading: true, note: 'Checking that each EVM creator can receive tez…', warn: '' };
   const label = addr => {
     const r = evm.find(x => x.addr.toLowerCase() === String(addr).toLowerCase());
     const s = shortAddr(addr);
@@ -75,7 +75,7 @@ export function recipientCheckView(check, plan) {
     const one = unknown.length === 1;
     return {
       block: false, loading: false, note: '',
-      warn: `[!] Couldn't check whether ${one ? '1 0x recipient' : unknown.length + ' 0x recipients'} can receive tez. If ${one ? 'it' : 'one'} can't, your wallet will refuse the send and nothing will be paid.`,
+      warn: `[!] Couldn't check whether ${one ? '1 EVM creator' : unknown.length + ' EVM creators'} can receive tez. If ${one ? 'it' : 'one'} can't, your wallet will refuse the send and nothing will be paid.`,
     };
   }
   return { block: false, loading: false, note: '', warn: '' };
@@ -156,7 +156,7 @@ function explainSendErrorUnsafe(e) {
     const who = failedEvmRecipient(e);
     return "The network refused this garden while checking it, so nothing was sent and no one was paid. " +
       (who ? `The 0x address ${who.slice(0, 6)}…${who.slice(-4)} can't receive tez (it is probably a smart contract that doesn't accept it). Remove it and try again.`
-        : "One of the 0x recipients can't receive tez (for example a smart contract that doesn't accept it). The wallet doesn't say which one. Remove any 0x address you aren't sure is an ordinary wallet and try again.");
+        : "One of the EVM creators can't receive tez (for example a smart contract that doesn't accept it). The wallet doesn't say which one. Remove any 0x address you aren't sure is an ordinary wallet and try again.");
   }
   if (/SUM_MISMATCH|ZERO_AMOUNT|EMPTY|TOO_MANY/.test(t)) {
     return 'The contract refused these amounts. That should not happen and is a bug in Sprinkler X. Nothing was sent.';
@@ -166,7 +166,7 @@ function explainSendErrorUnsafe(e) {
   }
   // a bare "parameters invalid" is ambiguous: an unfunded wallet gives the same code (docs/TEZOSX_SPIKES.md)
   if (/PARAMETERS_INVALID/i.test(t)) {
-    return "Your wallet refused this and didn't say why. Your balance looked enough, so a likely cause is a recipient that can't receive tez, such as a 0x smart contract. No transaction was reported, so nothing is known to have been sent.";
+    return "Your wallet refused this and didn't say why. Your balance looked enough, so a likely cause is a recipient that can't receive tez, such as an EVM smart contract. No transaction was reported, so nothing is known to have been sent.";
   }
   return 'The wallet reported an error and returned no transaction, so nothing is known to have been sent. Try again, or see the browser console for details.';
 }

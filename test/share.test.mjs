@@ -14,12 +14,12 @@ const grab = name => {
 const shareTextForX = grab('shareTextForX');
 const shareTextFor = grab('shareTextFor');
 
-test('a Tezos X post says testnet, says recipients, and never calls a 0x a creator', () => {
+test('a Tezos X post says testnet and calls everyone a creator (owner, 19 Dec 2026)', () => {
   for (const [n, evm] of [[1, false], [1, true], [2, true], [12, true], [100, true]]) {
     const t = shareTextForX(n, evm);
     assert.match(t, /Tezos X testnet/);
-    assert.match(t, new RegExp('^' + n + ' recipient'));
-    assert.doesNotMatch(t, /creator/);
+    assert.match(t, new RegExp('^' + n + ' creator'));
+    assert.doesNotMatch(t, /recipient/);
     if (evm) assert.match(t, /0x/);
   }
 });
@@ -37,13 +37,22 @@ test('the original post text for an all-tz send is unchanged', () => {
   assert.equal(shareTextFor(9), '9 creators. 1 pot. zero spreadsheets. 🌱');
 });
 
-test('the card line with the testnet note fits the 1080px card', () => {
-  // garden.js draws the pot line at x=68 in a 22px monospace font. Monospace glyphs are about 0.6 em wide,
-  // and the card is 1080 wide with a 66px margin on the right.
-  const longestPot = '999999999.999999';
-  const line = 'WATERED WITH ' + longestPot + ' XTZ ON TEZOS X TESTNET';
-  const width = line.length * 22 * 0.6 + 68;
-  assert.ok(width < 1080 - 66, line.length + ' chars is about ' + Math.round(width) + 'px');
-  const g = fs.readFileSync(new URL('../js/garden.js', import.meta.url), 'utf8');
-  assert.match(g, /ON TEZOS X TESTNET|cardNote/);
+test('an L1 post on a test network names it, and stays short', () => {
+  const shareTextForTest = grab('shareTextForTest');
+  assert.equal(shareTextForTest(1, 'Shadownet'), '1 creator, one pot, on Shadownet testnet. 🌱');
+  assert.equal(shareTextForTest(9, 'Shadownet'), '9 creators, one pot, on Shadownet testnet. 🌱');
+  assert.ok([...shareTextForTest(100, 'Shadownet')].length < 100);
+});
+
+test('the card names the test network on every route, and nothing on mainnet (owner, 19 Dec 2026)', () => {
+  const o = fs.readFileSync(new URL('../js/overlay.js', import.meta.url), 'utf8');
+  assert.match(o, /renderGarden\(formatMutez\(plan\.potMutez\), 'ON TEZOS X TESTNET'\)/);
+  assert.match(o, /renderGarden\(potText, testNet \? 'ON ' \+ testNet\.toUpperCase\(\) \+ ' TESTNET' : ''\)/);
+});
+
+test('the longest card lines with a network note fit the 1080px card', () => {
+  for (const note of ['ON TEZOS X TESTNET', 'ON SHADOWNET TESTNET']) {
+    const line = 'WATERED WITH 999999999.999999 XTZ ' + note;
+    assert.ok(line.length * 22 * 0.6 + 68 < 1080 - 66, line + ': ' + line.length + ' chars');
+  }
 });
