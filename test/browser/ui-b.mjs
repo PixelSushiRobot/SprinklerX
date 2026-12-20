@@ -11,7 +11,7 @@ export async function dialogAndSend() {
   await open();
   await page.click('#sprinkleBtn');
   await page.waitForTimeout(800);
-  check('a garden with a 0x says "Paying on: Tezos X (test network)"', (await text('#payingVal')) === 'Tezos X (test network)', await text('#payingVal'));
+  check('a garden with a 0x says "Paying on: Tezos X Previewnet"', (await text('#payingVal')) === 'Tezos X Previewnet', await text('#payingVal'));
   check('the table has both recipients and a 0x tag', (await page.locator('#confirmTable tr').count()) === 2 && /0x/.test((await text('#confirmTable')) || ''));
   const amounts = await page.$$eval('#confirmTable tr td:last-child', tds => tds.map(t => t.textContent.trim()));
   check('the amounts are exact tez', amounts.length === 2 && amounts.every(a => /^\d+(\.\d+)? XTZ$/.test(a)), amounts.join(' + '));
@@ -36,7 +36,7 @@ export async function dialogAndSend() {
   check('the parameter pays the tz as Left and the 0x as Right', op.parameters.value.map(v => v.args[0].prim).join() === 'Left,Right');
   const total = op.parameters.value.reduce((s, v) => s + BigInt(v.args[1].int), 0n);
   check('the shares in the signed operation sum to the pot', total === 1000000n, String(total));
-  check('the success screen says it was on Tezos X, a test network', /on Tezos X, a test network/.test((await text('#successLead')) || ''), await text('#successLead'));
+  check('the success screen says it was on Tezos X Previewnet', /on Tezos X Previewnet\./.test((await text('#successLead')) || ''), await text('#successLead'));
   check('the transaction link goes to the Previewnet explorer', /tzkt\.previewnet\.tezosx/.test(await page.getAttribute('#txLink', 'href')), await page.getAttribute('#txLink', 'href'));
 }
 

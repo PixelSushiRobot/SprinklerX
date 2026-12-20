@@ -21,11 +21,11 @@ import * as wallet from './wallet.js';
 // share text carries the real head count; set once per sprinkle, read by every share button
 let shareText = '';
 const shareTextFor = n => n + (n === 1 ? ' creator' : ' creators') + '. 1 pot. zero spreadsheets. 🌱';
-/* An L1 send on a test network (Shadownet, hidden toggle `t`) says so too, like the Tezos X post (18 Dec 2026). */
-const shareTextForTest = (n, net) => n + (n === 1 ? ' creator' : ' creators') + ', one pot, on ' + net + ' testnet. 🌱';
-/* A Tezos X send is on a test network, so the post says so ("on Tezos X testnet"), so nobody reads it as real
-   tez. Everyone is a "creator", as in the original Sprinkler (owner, 19 Dec 2026). The card and post both name the test network, for testing (owner, 19 Dec 2026). */
-const shareTextForX = (n, hasEvm) => n + (n === 1 ? ' creator' : ' creators') + (hasEvm ? ', Tezos and EVM' : '') + ', one pot, on Tezos X testnet. 🌱';
+/* An L1 send on a test network (Shadownet, hidden toggle `t`) names it, like the Tezos X post (owner, 20 Dec 2026). */
+const shareTextForTest = (n, net) => n + (n === 1 ? ' creator' : ' creators') + ', one pot, on ' + net + '. 🌱';
+/* A Tezos X send names its network by its own name, "Tezos X Previewnet" (owner, 20 Dec 2026: the audience knows
+   Previewnet and Shadownet). Everyone is a "creator" (19 Dec). The card names the network too, for testing. */
+const shareTextForX = (n, hasEvm) => n + (n === 1 ? ' creator' : ' creators') + (hasEvm ? ', Tezos and EVM' : '') + ', one pot, on Tezos X Previewnet. 🌱';
 /* each post = tagline + the garden link, so whoever sees it can open the same garden.
    X counts any link as 23 chars, so it always gets the garden link; Bluesky (300 chars)
    and Farcaster (320 bytes) count the whole URL, so a long raw-wallet list falls back
@@ -80,7 +80,7 @@ function showPicker() {
   });
 }
 /* a connected Tezos wallet on the other network than this garden needs */
-const netName = key => (key === TEZOSX_KEY ? 'Tezos X' : NETS[key] && NETS[key].testnet ? 'Tezos ' + NETS[key].networkName : 'Tezos mainnet');
+const netName = key => (key === TEZOSX_KEY ? 'Tezos X Previewnet' : NETS[key] && NETS[key].testnet ? NETS[key].networkName : 'Tezos mainnet');
 function mismatchNote() {
   const s = getSession();
   if (!s || s.kind !== 'tezos') return '';
@@ -228,7 +228,7 @@ function renderWalletState() {
   if (onX()) return renderXWalletState();
   // name the network, so it is clear whether this is real tez (mainnet) or a test network. The
   // Tezos X line above already says "test network"; this one used to just say "Tezos".
-  $('payingVal').textContent = payNet().testnet ? `Tezos ${payNet().networkName} (test network)` : 'Tezos mainnet';
+  $('payingVal').textContent = payNet().testnet ? payNet().networkName : 'Tezos mainnet';
   setXLines(); setBalanceRow(null);
   const ready = recipientsReady(), note = $('confirmNote');
   // the last address just resolved: now the exact plan can be built and the table shows it
@@ -250,7 +250,7 @@ function renderWalletState() {
   } else {
     showPicker();
     $('confirmBtn').disabled = true;
-    note.textContent = badKT ? ktNote : planErr || mismatchNote() || 'Connect a Tezos wallet to sprinkle, or an EVM wallet to pay on Tezos X, a test network.';
+    note.textContent = badKT ? ktNote : planErr || mismatchNote() || 'Connect a Tezos wallet to sprinkle, or an EVM wallet to pay on Tezos X Previewnet.';
   }
 }
 
@@ -452,12 +452,12 @@ async function doSprinkleX() {
   const plan = r.plan, n = plan.recipients.length;
   setLastHash(r.hash);
   shareText = shareTextForX(n, plan.recipients.some(x => x.kind === 'evm'));
-  $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' creator' : ' creators') + ' on Tezos X, a test network.';
+  $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' creator' : ' creators') + ' on Tezos X Previewnet.';
   $('txLink').href = txHref(r.hash); $('txLink').style.display = '';   // r.hash is a checked operation or transaction hash here
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();
-  renderGarden(formatMutez(plan.potMutez), 'ON TEZOS X TESTNET');   // the card names the network, for testing
+  renderGarden(formatMutez(plan.potMutez), 'ON TEZOS X PREVIEWNET');   // the card names the network, for testing
   $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText('x'));
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));
@@ -493,13 +493,13 @@ async function doSprinkle() {
   setLastHash(linkable ? hash : '');
   const testNet = payNet().testnet ? payNet().networkName : '';   // e.g. "Shadownet"; '' on mainnet
   shareText = testNet ? shareTextForTest(creators.length, testNet) : shareTextFor(creators.length);
-  $('successLead').textContent = potText + ' XTZ, sprinkled across ' + countWord() + (creators.length === 1 ? ' creator' : ' creators') + (testNet ? ' on ' + testNet + ', a test network.' : '.');
+  $('successLead').textContent = potText + ' XTZ, sprinkled across ' + countWord() + (creators.length === 1 ? ' creator' : ' creators') + (testNet ? ' on ' + testNet + '.' : '.');
   if (linkable) { $('txLink').href = payNet().explorer + '/' + hash; $('txLink').style.display = ''; }
   else { $('txLink').removeAttribute('href'); $('txLink').style.display = 'none'; }
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();
-  renderGarden(potText, testNet ? 'ON ' + testNet.toUpperCase() + ' TESTNET' : '');   // e.g. ON SHADOWNET TESTNET; nothing on mainnet
+  renderGarden(potText, testNet ? 'ON ' + testNet.toUpperCase() : '');   // e.g. ON SHADOWNET; nothing on mainnet
   $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText('x'));
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));

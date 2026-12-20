@@ -94,7 +94,7 @@ try {
   // 3. an EVM wallet pays an all-tz garden through Tezos X, in one transaction to the gateway
   await paste(TZ); await paste(TZ2); await setPot('1');
   await page.click('#sprinkleBtn'); await page.waitForTimeout(1200);
-  check('dialog: an EVM wallet pays on Tezos X, even for an all-tz garden', (await text('#payingVal')) === 'Tezos X (test network)', await text('#payingVal'));
+  check('dialog: an EVM wallet pays on Tezos X, even for an all-tz garden', (await text('#payingVal')) === 'Tezos X Previewnet', await text('#payingVal'));
   check('dialog: "From" shows the wallet name', (await text('#walletVal')).includes('Testwallet'), await text('#walletVal'));
   check('dialog: the balance is read from the EVM node', (await text('#balVal')).startsWith('5 XTZ'), await text('#balVal'));
   check('dialog: send is enabled', !(await btnOff()), await text('#confirmNote'));

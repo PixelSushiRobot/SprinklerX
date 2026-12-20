@@ -35,4 +35,4 @@ export function chooseRoute(creators, tezosx, payer = 'tezos') {
   return { route: 'tezosx', contract: tezosx.contract };
 }
 
-export const routeLabel = route => route === 'tezosx' ? 'Tezos X (test network)' : route === 'l1' ? 'Tezos' : '';
+export const routeLabel = route => route === 'tezosx' ? 'Tezos X Previewnet' : route === 'l1' ? 'Tezos' : '';

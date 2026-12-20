@@ -42,8 +42,8 @@ export function warnings(plan, creators) {
 export function destinationNote(plan) {
   const nEvm = plan.recipients.filter(r => r.kind === 'evm').length;
   const where = nEvm === plan.recipients.length
-    ? 'Everyone here is paid on Tezos X, a test network.'
-    : `${nEvm} of the ${plan.recipients.length} creators have EVM addresses. Everyone is paid on Tezos X, a test network.`;
+    ? 'Everyone here is paid on Tezos X Previewnet.'
+    : `${nEvm} of the ${plan.recipients.length} creators have EVM addresses. Everyone is paid on Tezos X Previewnet.`;
   return `${where} Tez sent to a tz address arrives in that address's Tezos X account, not on Tezos L1.`;
 }
 

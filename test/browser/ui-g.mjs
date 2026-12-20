@@ -16,7 +16,7 @@ try {
   check('pressing t reveals the Network toggle', await visible('#netRow'));
   await page.click('#netTog button[data-net="shadownet"]');
   await page.waitForTimeout(600);
-  check('choosing Shadownet changes the line to a test network', (await text('#payingVal')) === 'Tezos Shadownet (test network)', await text('#payingVal'));
+  check('choosing Shadownet changes the line to Shadownet', (await text('#payingVal')) === 'Shadownet', await text('#payingVal'));
   check('...and the footer label follows', /Shadownet/.test((await text('#netLabel')) || ''), await text('#netLabel'));
 
   await page.click('#connectBtn'); await page.waitForTimeout(800);

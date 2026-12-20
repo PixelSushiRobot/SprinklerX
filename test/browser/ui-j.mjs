@@ -33,7 +33,7 @@ try {
     check('...and the odd value is in no link', !links.some(l => l.includes('evil') || l.startsWith('javascript:')), JSON.stringify(links));
   }
 
-  // Tezos X: the card and the post say testnet
+  // Tezos X: the card and the post name Tezos X Previewnet
   await open('1.5');
   await recordCard();
   await openAndConnect();
@@ -41,12 +41,12 @@ try {
   await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
   await page.waitForTimeout(1500);
   const card = await page.evaluate(() => window.__card);
-  check('Tezos X card says the pot and ON TEZOS X TESTNET', card.includes('WATERED WITH 1.5 XTZ ON TEZOS X TESTNET'), card.filter(s => /WATERED/.test(s)).join(' | '));
+  check('Tezos X card says the pot and ON TEZOS X PREVIEWNET', card.includes('WATERED WITH 1.5 XTZ ON TEZOS X PREVIEWNET'), card.filter(s => /WATERED/.test(s)).join(' | '));
   const post = decodeURIComponent(await page.getAttribute('#shareX', 'href'));
-  check('Tezos X post says creators, EVM and Tezos X testnet', /2 creators, Tezos and EVM, one pot, on Tezos X testnet/.test(post) && !/recipient/.test(post.split('?to=')[0]), post.slice(0, 140));
+  check('Tezos X post says creators, EVM and Tezos X Previewnet', /2 creators, Tezos and EVM, one pot, on Tezos X Previewnet/.test(post) && !/recipient/.test(post.split('?to=')[0]), post.slice(0, 140));
   check('Tezos X: the link is shown and goes to the Previewnet explorer', (await visible('#txLink')) && /tzkt\.previewnet\.tezosx/.test(await page.getAttribute('#txLink', 'href')));
 
-  // and the next L1 card must NOT inherit the testnet note
+  // and the next L1 card must NOT inherit the network note
   await page.click('#ovClose');
   await fresh();
   await paste(TZ); await paste(TZ2);
@@ -58,7 +58,7 @@ try {
   await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
   await page.waitForTimeout(1200);
   const l1card = await page.evaluate(() => window.__card.filter(s => /WATERED/.test(s)));
-  check('a later old-route card does not carry the testnet note', l1card.length > 0 && l1card.every(s => s === 'WATERED WITH 10 XTZ'), l1card.join(' | '));
+  check('a later old-route card does not carry the network note', l1card.length > 0 && l1card.every(s => s === 'WATERED WITH 10 XTZ'), l1card.join(' | '));
   console.log('\npage errors:', pageErrors.length ? [...new Set(pageErrors)] : 'none');
   console.log(results.every(Boolean) && !pageErrors.length ? `\nall ${results.length} checks passed` : `\n${results.filter(x => !x).length} FAILED of ${results.length}`);
 } catch (e) { console.log('SCRIPT ERROR:', e.message.slice(0, 300)); results.push(false); }

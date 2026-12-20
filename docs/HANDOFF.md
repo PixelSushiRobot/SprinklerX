@@ -135,7 +135,7 @@ for this app, so the app stays on 5.0.5 with `js/kukai-link.js`; trap 2).
    opens, as it did for Rainbow and Rabby. Temple on Shadownet (all-`tz` garden) still connects and sends.
    MetaMask once #47773 is fixed: the send should go through without the disconnect and reconnect.
 2. ~~**The share text and garden card.**~~ Done (19 Dec, owner): everyone is a "creator", and every test-network send
-   names its network in the post, the success line and on the card ("ON TEZOS X TESTNET", "ON SHADOWNET TESTNET").
+   names its network in the post, the success line and on the card by its own name ("ON TEZOS X PREVIEWNET", "ON SHADOWNET"; 20 Dec).
 3. **Formal verification of SprinklerTz.** State: the emitted transfers sum to exactly `AMOUNT`, and the contract
    keeps nothing. Try Mi-Cho-Coq. If it will not build or lacks an instruction, say so and fall back to a
    mechanised proof of the arithmetic plus the existing tests, labelled honestly. Needed before step 5.
@@ -415,7 +415,8 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
   - Not "Ethereum" (these accounts are on Tezos X, not Ethereum) and not "Etherlink" for now.
   - Code names, the `%evm` entrypoint and the technical docs keep saying "0x".
 - Recipients are "creators" in every post, success line and card (owner, 19 Dec 2026). Test-network sends name
-  their network in the post, success line and card; no card names the paying wallet.
+  their network by its own name ("Tezos X Previewnet", "Shadownet", no "testnet"; owner, 20 Dec 2026: the audience
+  knows them) in the post, success line, card and dialog; no card names the paying wallet.
 
 - Wallet wording (owner, 11 Dec 2026, replaces "never a wallet brand"): describe features and actions generically
   ("Tezos wallet", "EVM wallet", "connect your EVM wallet"). When the person picks from a list of installed or
