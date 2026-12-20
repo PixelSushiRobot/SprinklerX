@@ -20,7 +20,8 @@ test('a Tezos X post names Tezos X Previewnet and calls everyone a creator (owne
     assert.match(t, /on Tezos X Previewnet\. 🌱$/);
     assert.match(t, new RegExp('^' + n + ' creator'));
     assert.doesNotMatch(t, /recipient/);
-    if (evm) assert.match(t, /0x/);
+    assert.doesNotMatch(t, /0x/);   // the kind of creator is "EVM", not the address prefix (owner, 20 Dec 2026)
+    if (evm) assert.match(t, /, Tezos and EVM, /); else assert.doesNotMatch(t, /EVM/);
   }
 });
 

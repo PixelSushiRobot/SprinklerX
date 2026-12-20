@@ -12,7 +12,7 @@ export async function dialogAndSend() {
   await page.click('#sprinkleBtn');
   await page.waitForTimeout(800);
   check('a garden with a 0x says "Paying on: Tezos X Previewnet"', (await text('#payingVal')) === 'Tezos X Previewnet', await text('#payingVal'));
-  check('the table has both recipients and a 0x tag', (await page.locator('#confirmTable tr').count()) === 2 && /0x/.test((await text('#confirmTable')) || ''));
+  check('the table has both creators and an EVM tag', (await page.locator('#confirmTable tr').count()) === 2 && (await page.locator('#confirmTable .rcpt-addr').allTextContents()).includes('EVM'));
   const amounts = await page.$$eval('#confirmTable tr td:last-child', tds => tds.map(t => t.textContent.trim()));
   check('the amounts are exact tez', amounts.length === 2 && amounts.every(a => /^\d+(\.\d+)? XTZ$/.test(a)), amounts.join(' + '));
   check('the destination note is shown', /not on Tezos L1/.test((await text('#xNote')) || ''), await text('#xNote'));
