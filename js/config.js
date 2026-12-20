@@ -16,7 +16,7 @@ export const NETS = {
      test/config.test.mjs fails if the two drift apart. */
   previewnet: {
     network: 'custom', networkName: 'tezosx-previewnet', ids: ['tezosx-previewnet'],
-    label: 'Tezos X (test network)',
+    label: 'Tezos X Previewnet',   // "Paying on" in the dialog (owner, 20 Dec 2026: the network's own name)
     rpc: 'https://michelson.previewnet.tezosx.nomadic-labs.com',
     api: 'https://api.previewnet.tezosx.tzkt.io/v1',
     explorer: 'https://tzkt.previewnet.tezosx.nomadic-labs.com',
