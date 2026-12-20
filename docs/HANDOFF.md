@@ -138,7 +138,7 @@ for this app, so the app stays on 5.0.5 with `js/kukai-link.js`; trap 2).
    names its network in the post, the success line and on the card by its own name ("ON TEZOS X PREVIEWNET", "ON SHADOWNET"; 20 Dec).
 3. **Formal verification of SprinklerTz.** State: the emitted transfers sum to exactly `AMOUNT`, and the contract
    keeps nothing. Try Mi-Cho-Coq. If it will not build or lacks an instruction, say so and fall back to a
-   mechanised proof of the arithmetic plus the existing tests, labelled honestly. Needed before step 5.
+   mechanised proof of the arithmetic plus the existing tests, labelled honestly. Needed before step 5. In progress (20 Dec): `proofs/` and `.github/workflows/proof.yml`, Mi-Cho-Coq dev pinned at `89f955e1`; step 1 (Mi-Cho-Coq parses and type-checks the deployed file) written, not yet run. See `proofs/README.md`.
 4. **A Solidity splitter**, only if gas matters: today an EVM wallet paying `0x` recipients routes through
    Michelson and costs millions of gas even for 2 recipients. It might also lift the 80 cap for all-`0x`
    gardens (the cap was measured with `tz` recipients only). A new contract to write, deploy and test.

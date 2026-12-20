@@ -1,0 +1,26 @@
+# Formal checks of contracts/sprinkler_tz.tz with Mi-Cho-Coq (proofs/README.md).
+# Separate from tests.yml: building Mi-Cho-Coq takes a while, so this runs only when the contract or the
+# proofs change, or by hand. Offline apart from fetching Mi-Cho-Coq; no keys or accounts.
+name: proof
+
+on:
+  push:
+    paths:
+      - contracts/sprinkler_tz.tz
+      - proofs/**
+      - .github/workflows/proof.yml
+  workflow_dispatch:   # run by hand from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  michocoq:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      # The image's own user (with opam and sudo) does the work; the repo is mounted read-only and
+      # copied inside, so file ownership on the runner never matters.
+      - name: Build Mi-Cho-Coq and check SprinklerTz
+        run: docker run --rm -v "$PWD":/src:ro rocq/rocq-prover:9.2 bash /src/proofs/ci.sh
