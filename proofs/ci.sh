@@ -28,6 +28,11 @@ git -C "$work/mi-cho-coq" checkout --quiet "$MCC_COMMIT"
 git -C "$work/mi-cho-coq" log -1 --format='Mi-Cho-Coq %H (%cs): %s'
 
 sudo apt-get update -y -q
+# coq-moment (a Mi-Cho-Coq dependency) needs Ruby from the system. opam stops to ask before installing
+# system packages, and in CI nobody answers (run 3, 20 Dec 2026: "[1/2/3/4] 4", exit 10). So install it
+# here, and let opam install any other system package it asks for without stopping.
+sudo apt-get install -y -q ruby
+export OPAMCONFIRMLEVEL=unsafe-yes
 opam update -y
 opam pin add -y --no-action -k path coq-mi-cho-coq "$work/mi-cho-coq"
 opam install -y coq-mi-cho-coq
