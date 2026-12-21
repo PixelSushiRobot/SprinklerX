@@ -9,7 +9,18 @@ MCC_COMMIT=89f955e152ba56e3a00c01a1086739cb505268ad
 
 if [ -n "${COMPILER_EDGE:-}" ]; then opam switch "$COMPILER_EDGE"; fi
 eval "$(opam env)"
-coqc --version
+
+# Rocq 9 calls the compiler `rocq compile`; `coqc` exists only if the compatibility package is installed
+# (run 2, 20 Dec 2026: "coqc: command not found" in rocq/rocq-prover:9.2). Use whichever is there.
+if command -v coqc >/dev/null 2>&1; then COMPILE=(coqc)
+elif command -v rocq >/dev/null 2>&1; then COMPILE=(rocq compile)
+else
+  echo "ci.sh: neither coqc nor rocq is on PATH" >&2
+  echo "PATH=$PATH" >&2; opam switch list >&2 || true; ls "$(opam var bin 2>/dev/null || echo /nonexistent)" >&2 || true
+  exit 127
+fi
+"${COMPILE[0]}" --version
+echo "compiler: ${COMPILE[*]}"
 
 work=$(mktemp -d)
 git clone --quiet https://gitlab.com/nomadic-labs/mi-cho-coq.git "$work/mi-cho-coq"
@@ -24,6 +35,6 @@ opam install -y coq-mi-cho-coq
 cp -r /src/proofs "$work/proofs"
 cd "$work/proofs"
 bash gen.sh /src/contracts/sprinkler_tz.tz SprinklerSource.v
-coqc -Q . Sprinkler SprinklerSource.v
-coqc -Q . Sprinkler Typecheck.v
+"${COMPILE[@]}" -Q . Sprinkler SprinklerSource.v
+"${COMPILE[@]}" -Q . Sprinkler Typecheck.v
 echo "OK: Mi-Cho-Coq parses and type-checks contracts/sprinkler_tz.tz"

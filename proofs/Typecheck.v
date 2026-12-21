@@ -3,7 +3,7 @@
    `source` is the exact text of contracts/sprinkler_tz.tz (proofs/gen.sh writes SprinklerSource.v).
    `contract_file_M` is Mi-Cho-Coq's own pipeline: lex, parse, expand macros, check primitive arities,
    then type-check against its formal Michelson type system. If any stage fails, the lemma below does
-   not hold and coqc stops.
+   not hold and the compiler stops.
 
    This proves nothing yet about what the contract does. It shows the proof in step 2 can be about the
    real file, and that Mi-Cho-Coq supports every instruction and literal the contract uses. *)
