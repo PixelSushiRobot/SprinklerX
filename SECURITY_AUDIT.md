@@ -352,10 +352,9 @@ review before the wallet signs.**
 
 What was added since the sections above, reviewed against the same bar: can an adversary get the
 wallet to sign something unintended, or inject script. **This is the author's own review, not an
-independent audit**, and it covers the Tezos wallet to Tezos X route only. **The EVM wallet route
+independent audit**, and it covers the Tezos wallet to Tezos X route only. The EVM wallet route
 (`js/evmwallet.js`, `evmtx.js`, `evmsend.js`, `evmcheck.js`, `session.js`, `walletbar.js`, added 10–14 Dec
-2026) is not reviewed in this document.** Its own design notes are in the comments of those files and in
-`docs/HANDOFF.md`; a review against the same bar is still to do. Nothing here has been run on Etherlink mainnet.
+2026) is reviewed in its own section below (22 Dec 2026). Nothing here has been run on Etherlink mainnet.
 
 ### What the new code does to keep the earlier invariants
 
@@ -407,9 +406,9 @@ escaped, the payout primitive stays module-scoped, and recipients are shown befo
 
 ### Residual risks and known gaps
 
-- **SprinklerTz is not formally verified.** It enforces `sum == pot`, 1 to 100 recipients and no zero
-  amounts, and was tested on Previewnet (`contracts/test.mjs`, 19 cases). The planned Mi-Cho-Coq proof
-  has not been written.
+- **SprinklerTz's Michelson is formally verified** (Mi-Cho-Coq, 22 Dec 2026, `proofs/README.md`): one transfer per
+  entry, amounts sum to the pot, and an empty list, more than 100 entries or a zero amount is refused. The proof
+  assumes Mi-Cho-Coq's semantics match the Tezos X node and says nothing about the gateway or the EVM side.
 - **The deployed contract is not checked at run time.** `contracts/deployments.json` pins a code hash
   and `deploy.mjs --verify` compares it to the chain, but the page only knows the address in
   `js/config.js` (a test keeps the two in sync). A page served with a different address would send
@@ -448,3 +447,59 @@ escaped, the payout primitive stays module-scoped, and recipients are shown befo
   chain); each was a small send on a test network. (EVM wallets that have paid, outside this review's
   scope: Rainbow, checked against the chain on 14 Dec, Rabby and MetaMask.)
 
+
+## EVM wallet route (reviewed 22 Dec 2026)
+
+Same bar as above: can an adversary, a hostile wallet announcement, a bad node answer or an unlucky timing get the
+wallet to sign something unintended, show a false result, or inject script. **The author's own review, not an
+independent audit.** Files: `js/evmwallet.js`, `evmtx.js`, `evmsend.js`, `evmcheck.js`, `session.js`, `walletbar.js`,
+and the EVM branch of `doSprinkleX` in `js/overlay.js`.
+
+### Fixed in this review
+
+- **High: the send could go out on another chain.** `executeEvm` checked the wallet's chain once, then made several
+  wallet and node round-trips (balance, gas estimate, account grant, and for MetaMask a permission prompt) before
+  `eth_sendTransaction`, which carried no `chainId`. A wallet switched to another network in that window (by the
+  person, another tab, or a wallet that switches per site) would sign the same `to` and `value` there: the pot, in that
+  chain's 18-decimal coin, to `0xff00…0007`, which nobody controls on other chains. On Ethereum a 9 XTZ pot is 9 ETH.
+  The wallet's own screen would show the chain and amount, but the page had said "sprinkle 9 XTZ".
+  **Fix** (`js/evmsend.js`): the chain is checked again immediately before each `eth_sendTransaction` (also before
+  the 4100 retry), and the transaction names it (`chainId: 0x1f440`), so a wallet that honours the field refuses a
+  mismatch itself. Tests: a wallet that leaves Tezos X after the first check is never asked to sign; the sent
+  transaction carries the chain id (`test/evmsend.test.mjs`). Mutation cases for both. **Not yet seen live:** that
+  Rainbow, Rabby and MetaMask accept the `chainId` field on Previewnet; send once with each.
+- **Low: a hash for another transaction could be shown as success.** The success screen trusted the receipt of
+  whatever hash the wallet returned. A buggy or hostile wallet returning the hash of some other applied transaction
+  would have shown "sprinkled" with nothing paid. **Fix:** the receipt's `from` and `to` must be the sender and the
+  gateway (case-insensitive); otherwise the result is "may have been sent, do not send again", never success.
+
+### Checked and holds
+
+- **What is signed is what was shown.** `executeEvm` re-plans the live garden and refuses if it differs from the
+  dialog (`changed`), builds the transaction, then reads it back (`assertEvmTxMatchesPlan`): gateway, value = pot,
+  contract, entrypoint, every recipient's kind, address and share, in order, and the sum. A mismatch throws before the
+  wallet is asked; a test hands in a faulty builder and nothing is signed. Mutation run #68: all cases caught.
+- **No approvals.** The route sends native value only. There is no token allowance to leave behind.
+- **Atomic on chain.** A refusing recipient or a bad sum reverts the whole EVM transaction (receipt status 0, no one
+  paid; `docs/TEZOSX_SPIKES.md` questions 2 and 4, case D), so status `0x1` means every share was paid.
+- **No double send.** The button is guarded while sending, and a timeout, an unrecognised hash or (now) a mismatched
+  receipt disables it with "do not send again".
+- **Hashes are checked before use.** Only `0x` + 64 hex is linked or polled (`isTxHash`); the link prefix is the fixed
+  Blockscout URL from `js/config.js`.
+- **Wallet-supplied text and images.** EIP-6963 names are stripped of control, zero-width and bidi characters and
+  capped; icons must be `https` or a base64/SVG `data:image` (only ever used as `img.src`, where an SVG cannot run
+  script); the header is built with `textContent`. A wallet's error message is shown with `textContent`.
+- **Node reads are advisory.** Balance, gas, the `0x` pre-check and the receipt come from the fixed Tezos X node
+  (`net.evmRpc`). A lying node can wrongly block or allow a send, or misreport its outcome, but cannot change what is
+  signed. An unreadable balance blocks; an unclear pre-check never does.
+- **The 80-recipient cap** is enforced both before building and in the builder.
+
+### Residual risks
+
+- **Wallet announcements are not identities.** Any extension can announce itself as "MetaMask" with MetaMask's icon;
+  the name and icon are display only. A malicious extension already has the page, so this adds no new reach.
+- **The page and its config are trusted** (gateway, contract, chain id, node URLs in `js/config.js`), as for the
+  Tezos route and the CDN pin in finding #3.
+- **The EVM node decides what "applied" means** for the success screen (see "Node reads are advisory").
+- **Dev tooling:** `npm ci` in `test/` reports 2 high-severity advisories (tests run #68, 22 Dec). That folder is test
+  tooling only and none of it ships with the site; the packages were not identified in this review (`npm audit` there).

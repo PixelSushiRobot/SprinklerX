@@ -276,3 +276,33 @@ test('only a 0x + 64 hex string is a transaction hash', () => {
   assert.ok(isTxHash(HASH));
   for (const bad of ['0x' + 'a'.repeat(63), HASH + '0', 'ab'.repeat(32), '0x' + 'g'.repeat(64), null, 5]) assert.ok(!isTxHash(bad), String(bad));
 });
+
+/* Security review, 22 Dec 2026: the wallet's network can change between the first chain check and the send (balance,
+   estimate and the account grant all come in between, some with prompts). The same to/value on another chain would
+   pay the pot, in that chain's coin, to the gateway's address there. */
+test('a wallet that leaves Tezos X before the send is not asked to sign: network, nothing sent', async () => {
+  let k = 0;
+  const w = wallet();
+  const inner = w.request;
+  w.request = async args => (args.method === 'eth_chainId' ? (w.asked.push(args.method), k++ === 0 ? '0x1f440' : '0x1') : inner(args));
+  const { r } = await run({ w });
+  assert.equal(r.status, 'network');
+  assert.equal(w.sent.length, 0);
+});
+
+test('the transaction names the Tezos X chain (chainId 0x1f440), so a wallet on another chain refuses it', async () => {
+  const { r, w } = await run();
+  assert.equal(r.status, 'applied');
+  assert.equal(w.sent[0].chainId, '0x1f440');
+});
+
+test('a receipt from another transaction (from or to differ) is never shown as success', async () => {
+  for (const other of [{ from: '0x' + '1'.repeat(40), to: NET.evmGateway }, { from: FROM, to: '0x' + '2'.repeat(40) }]) {
+    const { r, w } = await run({ n: node({ eth_getTransactionReceipt: { result: { status: '0x1', gasUsed: '0x1', ...other } } }) });
+    assert.equal(r.status, 'unknown-hash', JSON.stringify(other));
+    assert.equal(w.sent.length, 1);
+  }
+  // the same addresses in another letter case still match
+  const same = await run({ n: node({ eth_getTransactionReceipt: { result: { status: '0x1', gasUsed: '0x1', from: FROM.toLowerCase(), to: NET.evmGateway.toUpperCase().replace('0X', '0x') } } }) });
+  assert.equal(same.r.status, 'applied');
+});

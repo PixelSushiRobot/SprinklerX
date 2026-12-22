@@ -83,13 +83,17 @@ export function evmBalanceCheck(balanceWei, plan, feeWei = null) {
 }
 
 /* Polls the node for the receipt. 'applied' (status 0x1), 'failed' (0x0) or 'timeout'. On timeout
-   the transaction may still land: the caller must not call it failed or offer a second send. */
-export async function waitForReceipt(rpc, hash, { sleep = realSleep, timeoutMs = 120000, everyMs = 3000, now = Date.now, ...o } = {}) {
+   the transaction may still land: the caller must not call it failed or offer a second send.
+   `expect` { from, to }: a receipt whose from or to is present and differs is 'mismatch' (the hash the wallet
+   returned belongs to another transaction), checked before its status is believed. */
+const sameHexAddr = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+export async function waitForReceipt(rpc, hash, { sleep = realSleep, timeoutMs = 120000, everyMs = 3000, now = Date.now, expect = null, ...o } = {}) {
   const t0 = now();
   for (;;) {
     const j = await rpcCall(rpc, 'eth_getTransactionReceipt', [hash], o);
     const rc = j && j.error === undefined ? j.result : null;
     if (rc && typeof rc === 'object') {
+      if (expect && ['from', 'to'].some(k => rc[k] != null && expect[k] && !sameHexAddr(rc[k], expect[k]))) return { state: 'mismatch' };
       if (rc.status === '0x1') return { state: 'applied', gasUsed: rc.gasUsed };
       if (rc.status === '0x0') return { state: 'failed', gasUsed: rc.gasUsed };
     }
@@ -155,15 +159,23 @@ export async function executeEvm({ creators, percents, potText, shownKey, net, f
   const auth = await authorizeAccount(provider, from);
   if (auth === 'cancelled') return { status: 'cancelled' };
   if (auth !== 'ok') return { status: 'account', plan };
-  const send = () => provider.request({ method: 'eth_sendTransaction', params: [{ from, to: tx.to, value: tx.value, data: tx.data, gas: '0x' + gasLimit.toString(16) }] });
+  // The chain is checked again right before each send, and the transaction names it (chainId). Between the first
+  // check and here there are several wallet and node round-trips, some with prompts, and the same `to` and `value`
+  // sent on another chain would pay the pot, in that chain's coin, to the gateway's address there (security review,
+  // 22 Dec 2026). A wallet that honours chainId (EIP-1474; MetaMask checks it) refuses a mismatch on its own.
+  const chainId = '0x' + Number(net.evmChainId).toString(16);
+  const stillOn = async () => { try { return await onChain(provider, net); } catch (e) { return false; } };
+  const send = () => provider.request({ method: 'eth_sendTransaction', params: [{ from, to: tx.to, value: tx.value, data: tx.data, gas: '0x' + gasLimit.toString(16), chainId }] });
   let hash;
   try {
+    if (!(await stillOn())) return { status: 'network', plan };
     try { hash = await send(); }
     catch (e) {
       if (!codes(e).includes(4100)) throw e;
       const again = await authorizeAccount(provider, from, { ask: true });
       if (again === 'cancelled') return { status: 'cancelled' };
       if (again !== 'ok') return { status: 'account', plan };
+      if (!(await stillOn())) return { status: 'network', plan };
       hash = await send();
     }
   } catch (e) { return isCancel(e) ? { status: 'cancelled' } : codes(e).includes(4100) ? { status: 'account', plan } : { status: 'error', error: e, plan }; }
@@ -172,6 +184,9 @@ export async function executeEvm({ creators, percents, potText, shownKey, net, f
   if (!isTxHash(hash)) return { status: 'unknown-hash', plan };
   if (typeof deps.onSent === 'function') { try { deps.onSent(hash); } catch (e) { /* display only */ } }
 
-  const outcome = await waitForReceipt(net.evmRpc, hash, { ...o, ...(deps.now ? { now: deps.now } : {}), ...(deps.timeoutMs ? { timeoutMs: deps.timeoutMs } : {}) });
+  const outcome = await waitForReceipt(net.evmRpc, hash, { ...o, expect: { from, to: tx.to }, ...(deps.now ? { now: deps.now } : {}), ...(deps.timeoutMs ? { timeoutMs: deps.timeoutMs } : {}) });
+  // a receipt for some other transaction (from or to differ): the wallet's hash is not this send, so its outcome
+  // is unknown. Shown as "may have been sent, do not send again", never as success.
+  if (outcome.state === 'mismatch') return { status: 'unknown-hash', plan };
   return { status: outcome.state, hash, plan, outcome };
 }

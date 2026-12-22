@@ -24,7 +24,7 @@ links, saved lists, the garden card). It is a plain static site: no bundler, no 
 | One bad `0x` recipient refuses the whole garden and pays no one | Temple and Kukai both refused; `e2e.mjs verify --nothing` showed nothing moved. |
 | An EVM wallet pays `tz`, mixed and `0x` gardens through the gateway, **in the app** | Rainbow: a 2 `tz` + 2 `0x` garden from the live site, `e2e.mjs verify` every line PASS (14 Dec). Rabby: paid from the live site (14 Dec, e2e not run). All-`0x` from an EVM wallet: script only (`docs/TEZOSX_SPIKES.md`, case C). MetaMask: paid from the live site after disconnecting and reconnecting the site in MetaMask (14 Dec, tx `0xa38d857b…f059`); MetaMask 13.55's bug #47773 refuses the first send until then, see "Queued 14 Dec". |
 | A `0x` that can't receive tez is caught before the wallet opens | Rainbow and Rabby (14 Dec): stopped in the dialog with the "can't receive tez" note. Not re-checked with Temple or Kukai. |
-| Kukai web opens its Previewnet build on the Tezos X route | 18 Dec (owner), Octez Connect 5.0.5 plus the original `js/kukai-link.js` from `e06faa5`. |
+| Kukai web opens its Previewnet build on the Tezos X route, and sends | 18 Dec (owner), Octez Connect 5.0.5 plus the original `js/kukai-link.js` from `e06faa5`; sends land (owner, 22 Dec). |
 | The header and the dialog show the connected wallet's name, icon and address | Owner, 16–18 Dec (Rabby, Temple, Kukai). |
 | Names and avatars for a pasted `0x` | Unit tests plus stubbed-browser checks. Not seen on the live site. |
 
@@ -75,7 +75,7 @@ Network and contract facts live in `js/config.js` (`NETS.previewnet`) and `contr
 cd test && npm install
 npm test                  # about 150 unit tests
 npm run browser           # the test/browser/ui-*.mjs suites, stubbed wallet; needs Chrome: npx playwright-core install chromium
-node mutate.mjs           # about 119 deliberate code breakages; every one should be CAUGHT (slow)
+node mutate.mjs           # about 123 deliberate code breakages; every one should be CAUGHT (slow)
 cd ../contracts && npm install
 node deploy.mjs previewnet --verify   # the deployed code still matches the pinned hash
 ```
@@ -407,10 +407,12 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       safety, chain switching, routing or Keccak. All six restored from `646a1c4` (mutate.mjs from `b7313f0`, its last
       version). Changed on restore: `routeLabel('tezosx')` is now "Tezos X Previewnet" (20 Dec rename); the wallet-name
       mutant now targets `walletName` (17 Dec), plus one new case and a new `walletName` test. Added back the Kukai
-      case. 119 cases; every pattern checked against `js/` by hand, not yet run.
-- [ ] Push, check that CI (`npm test`) passes, then Run workflow for `node mutate.mjs`: every line should say "caught".
-- [ ] Live: Kukai web sends on a `0x` garden (18 Dec confirmed the connect, not yet a send).
-- [ ] Live: Temple on Previewnet and on Shadownet (all-tz garden) still connect and send.
+      case. 119 cases; every pattern checked against `js/` by hand, run below.
+- [x] (22 Dec, tests run #68, commit `03c3c14`, run by hand) `npm test` passed (3m 26s) and `node mutate.mjs`: **all 119
+      mutants caught**, none skipped (7m 40s).
+- [x] Live: Kukai web sends on a `0x` garden: after the 18 Dec restore it connects, signs and the operation lands
+      (owner, confirmed 22 Dec).
+- [x] Live: Temple on Previewnet and on Shadownet (all-tz garden) still connect and send (owner, 22 Dec: both work).
 
 ## The owner's standing preferences
 
@@ -434,3 +436,13 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
 - Previewnet is free and the default for Tezos X while testing; real tez only on the old L1 route.
 - Step by step: do one thing, show the result, stop. Ask before expanding scope.
 
+
+### 22 Dec 2026: EVM route security review (`SECURITY_AUDIT.md`, "EVM wallet route")
+
+- [x] Fixed (High): the send could go out on another chain if the wallet's network changed after the first check.
+      The chain is now checked again right before `eth_sendTransaction`, and the transaction carries
+      `chainId: 0x1f440`. Fixed (Low): a receipt whose `from`/`to` are not the sender and the gateway is never shown
+      as success. 3 new tests in `test/evmsend.test.mjs`, 4 new mutation cases (123 in total).
+- [ ] Push, then CI and Run workflow (`node mutate.mjs`: all 123 caught).
+- [ ] Live: one EVM send each with Rainbow, Rabby and MetaMask, to confirm they accept the `chainId` field.
+- [ ] `npm audit` in `test/`: 2 high advisories reported by `npm ci` (dev tooling only, not shipped).

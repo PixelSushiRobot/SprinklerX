@@ -136,6 +136,11 @@ const MUTANTS = [
   ['js/evmsend.js', "if (!isTxHash(hash)) return { status: 'unknown-hash', plan };", '', 'poll a receipt for a value that is not a hash'],
   ['js/evmsend.js', "if (rc.status === '0x0') return { state: 'failed', gasUsed: rc.gasUsed };", "if (rc.status === '0x0') return { state: 'applied', gasUsed: rc.gasUsed };", 'call a reverted transaction applied'],
   ['js/evmsend.js', "if (now() - t0 >= timeoutMs) return { state: 'timeout' };", "if (now() - t0 >= timeoutMs) return { state: 'failed' };", 'call a timed-out transaction failed'],
+  // security review, 22 Dec 2026: the chain at the moment of sending, and whose receipt it is
+  ['js/evmsend.js', "    if (!(await stillOn())) return { status: 'network', plan };\n    try { hash = await send(); }", '    try { hash = await send(); }', 'send without checking the chain again'],
+  ['js/evmsend.js', "gasLimit.toString(16), chainId }] });", "gasLimit.toString(16) }] });", 'send without naming the chain'],
+  ['js/evmsend.js', "if (outcome.state === 'mismatch') return { status: 'unknown-hash', plan };", '', 'show a receipt for another transaction as the result'],
+  ['js/evmsend.js', "rc[k] != null && expect[k] && !sameHexAddr(rc[k], expect[k])", 'false', 'believe any receipt the hash points to'],
   // Kukai web on Tezos X (js/kukai-link.js): only the exact SDK host is rewritten
   ['js/kukai-link.js', "!(next === '' ||", '!(false ||', 'rewrite look-alike Kukai hosts'],
 ];
