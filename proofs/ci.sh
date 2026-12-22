@@ -43,3 +43,5 @@ bash gen.sh /src/contracts/sprinkler_tz.tz SprinklerSource.v
 "${COMPILE[@]}" -Q . Sprinkler SprinklerSource.v
 "${COMPILE[@]}" -Q . Sprinkler Typecheck.v
 echo "OK: Mi-Cho-Coq parses and type-checks contracts/sprinkler_tz.tz"
+"${COMPILE[@]}" -Q . Sprinkler Conservation.v
+echo "OK: Conservation.v (step 2, in progress)"

@@ -11,8 +11,8 @@ Mi-Cho-Coq's own parser and type checker read it. Nothing is retyped by hand.
 
 | Step | Statement | State |
 | --- | --- | --- |
-| 1 | Mi-Cho-Coq parses and type-checks `sprinkler_tz.tz` (`Typecheck.v`) | Written 20 Dec 2026, not yet run |
-| 2 | If a call succeeds, it emits exactly one transfer per listed entry, each carrying that entry's amount, and the amounts sum to exactly `AMOUNT`, so the contract keeps nothing | Not started |
+| 1 | Mi-Cho-Coq parses and type-checks `sprinkler_tz.tz` (`Typecheck.v`) | **Passed** 21 Dec 2026 (proof run 5): lexing, parsing, macro expansion, arity check and type checking all OK |
+| 2 | If a call succeeds, it emits exactly one transfer per listed entry, each carrying that entry's amount, and the amounts sum to exactly `AMOUNT`, so the contract keeps nothing (`Conservation.v`) | In progress: round 1 extracts the typed contract and proves a general lemma about `ITER` over a list |
 | 3 | A call fails if the list is empty, has more than 100 entries, or has a zero amount | Not started |
 
 ## What a proof here does and does not cover
@@ -25,6 +25,6 @@ Mi-Cho-Coq's own parser and type checker read it. Nothing is retyped by hand.
 
 ## Running it
 
-From the Actions tab: "proof", then "Run workflow". The first run builds Mi-Cho-Coq from source, which takes a
-while. It uses a pinned commit of Mi-Cho-Coq's dev branch (`ci.sh`), because its only release (1.0.0, 2021) lacks
+From the Actions tab: "proof", then "Run workflow". The run builds Mi-Cho-Coq from source; about 3 minutes in all (21 Dec 2026). It
+uses a pinned commit of Mi-Cho-Coq's dev branch (`ci.sh`), because its only release (1.0.0, 2021) lacks
 instructions this contract uses (`DUP n`, `UNPAIR`, `CONTRACT %entrypoint`).

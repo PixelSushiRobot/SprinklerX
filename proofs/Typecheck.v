@@ -8,7 +8,7 @@
    This proves nothing yet about what the contract does. It shows the proof in step 2 can be about the
    real file, and that Mi-Cho-Coq supports every instruction and literal the contract uses. *)
 
-Require Import String.
+From Stdlib Require Import String.
 From Michocoq Require error main.
 From Sprinkler Require Import SprinklerSource.
 
