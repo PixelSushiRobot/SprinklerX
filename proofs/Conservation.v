@@ -48,6 +48,11 @@ Definition body :=
   ltac:(let c := eval cbv delta [code] in code in
         match c with context [ITER ?b] => exact b end).
 
+(* The code after the loop: compare the total with AMOUNT, then return the operations. *)
+Definition suffix :=
+  ltac:(let c := eval cbv delta [code] in code in
+        match c with context [SEQ (ITER _) ?s] => exact s end).
+
 Definition elt_ty : type :=
   Eval cbv in ltac:(match type of body with instruction_seq _ _ (Datatypes.cons ?e _) _ => exact e end).
 
@@ -60,6 +65,7 @@ Print param_tree.
 Print elt_ty.
 Print S0.
 Print body.
+Print suffix.
 
 (* Keep these folded while unfolding the contract, so the proof can name them. *)
 Arguments tez.of_Z : simpl never.
@@ -248,7 +254,16 @@ Theorem conservation (env : @proto_env ctxt sty)
     sum_amounts l = tez.to_Z (amount env).
 Proof.
   intro H. unfold code in H. run H.
-  or_dump ltac:(destruct (iter_list_sound env elt_ty S0 body step (body_step env) l _ _ _ H)
+  (* Every instruction before the loop runs with the same fuel, so unfolding them also unfolds the
+     loop's first pass (proof run 16). Fold it back: H is exactly "the loop, started on the full list
+     with a total of 0 and no operations, then the rest of the code". `exact` checks this by
+     computation, so nothing is assumed. *)
+  match goal with n : Datatypes.nat |- _ =>
+    assert (HI : eval_precond (S n) env (ITER (i := iter_list elt_ty) body)
+                   (fun '(SB, env0) => eval_seq_precond (S n) env0 suffix psi SB)
+                   (l, (tez.zero, (Datatypes.nil, tt))));
+    [ or_dump ltac:(first [ exact H | (cbn; exact H) ]) | ] end.
+  or_dump ltac:(destruct (iter_list_sound env elt_ty S0 body step (body_step env) l _ _ _ HI)
                   as [stf [Hstar Hk]]).
   destruct stf as [acc [ops []]].
   run Hk.
