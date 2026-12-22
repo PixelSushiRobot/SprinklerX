@@ -199,6 +199,14 @@ Proof. reflexivity. Qed.
 Lemma sum_cons x l : sum_amounts (Datatypes.cons x l) = (tez.to_Z (snd x) + sum_amounts l)%Z.
 Proof. reflexivity. Qed.
 
+(* Plain arithmetic, stated over Z so that `apply` can match the contract's terms up to computation
+   (`lia` needs them to be written identically, and after unfolding they are not always). *)
+Lemma zadd (a a1 a2 s r : Z) : a1 = (a + s)%Z -> a2 = (a1 + r)%Z -> a2 = (a + (s + r))%Z.
+Proof. intros; subst; lia. Qed.
+
+Lemma zfin (s a z m : Z) : a = (z + s)%Z -> z = 0%Z -> m = a -> s = m.
+Proof. intros; subst; lia. Qed.
+
 (* After the loop: the total grew by the sum of all amounts, and the new operations, read in list
    order, are one transfer per entry with that entry's amount. *)
 Lemma star_inv l (st st' : @stack ctxt S0) :
@@ -215,7 +223,8 @@ Proof.
     unfold step in HR; simpl in HR. destruct HR as [H1 [op1 [H2 H3]]].
     cbn [fst snd] in IH |- *. destruct IH as [H4 [nw [H5 H6]]].
     split.
-    + rewrite sum_cons. lia.
+    + rewrite sum_cons.
+      or_dump ltac:(eapply zadd; [exact H1 | exact H4]).
     + exists (nw ++ Datatypes.cons op1 Datatypes.nil). split.
       * rewrite H5, H2, <- List.app_assoc. reflexivity.
       * rewrite List.rev_app_distr. cbn [List.rev List.app]. constructor; assumption.
@@ -249,10 +258,12 @@ Proof.
   cbn [fst snd] in Hsum, Hops.
   exists ops. split; [exact Hk|]. split.
   - rewrite Hops, List.app_nil_r. exact Hf.
-  - rewrite Hamt.
-    match type of Hsum with _ = (tez.to_Z ?z + _)%Z =>
-      assert (tez.to_Z z = 0%Z) by (vm_compute; reflexivity) end.
-    lia.
+  - (* The loop started from a total of 0 and ended at the total that was compared with AMOUNT. *)
+    or_dump ltac:(
+      match type of Hsum with _ = (tez.to_Z ?z + _)%Z =>
+        eapply (zfin _ _ (tez.to_Z z) _ Hsum);
+        [ vm_compute; reflexivity
+        | first [ rewrite Hamt; reflexivity | rewrite <- Hamt; reflexivity | congruence ] ] end).
 Qed.
 
 End Proofs.
