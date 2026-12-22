@@ -443,6 +443,9 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       The chain is now checked again right before `eth_sendTransaction`, and the transaction carries
       `chainId: 0x1f440`. Fixed (Low): a receipt whose `from`/`to` are not the sender and the gateway is never shown
       as success. 3 new tests in `test/evmsend.test.mjs`, 4 new mutation cases (123 in total).
-- [ ] Push, then CI and Run workflow (`node mutate.mjs`: all 123 caught).
-- [ ] Live: one EVM send each with Rainbow, Rabby and MetaMask, to confirm they accept the `chainId` field.
+- [x] Pushed; Run workflow: mutation check passed (owner, 22 Dec).
+- [x] Live (owner, 22 Dec): Rabby (`0xe6f38beb…`), MetaMask (`0x03040e5e…`) and Rainbow (`0xbbc72f43…`) each sent with the
+      `chainId` field. Rainbow only with testnet mode on: without it, Rainbow says "you need some Tezos X Previewnet"
+      and offers only a close, which the page saw as a plain cancel. Now a cancel from Rainbow on the EVM route also
+      shows RAINBOW_TIPS (`js/overlay.js`, `js/walletbar.js`). Recheck live: cancel in Rainbow, read the tip.
 - [ ] `npm audit` in `test/`: 2 high advisories reported by `npm ci` (dev tooling only, not shipped).

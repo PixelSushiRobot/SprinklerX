@@ -18,9 +18,10 @@ import { getSession, onSession, connectTezos, connectEvmWallet, disconnect, list
    Takes a wallet list entry or a session. */
 export const isRainbow = w => !!w && (/^me\.rainbow/i.test(w.walletId || w.rdns || '') || /rainbow/i.test(w.name || ''));
 /* MetaMask 13.55 refuses sends on a network a site added (issue #47773): named only in that error. */
-/* Shown only when a send from Rainbow fails (owner, 14 Dec 2026): Rainbow adds a network as mainnet unless it is
-   marked as a testnet, and counts a Previewnet balance only in testnet mode, so it can refuse a send for "not enough". */
-export const RAINBOW_TIPS = 'Using Rainbow? Check two things in Rainbow, then try again: Tezos X Previewnet is set as a Testnet in its network settings, and Testnet mode is turned on.';
+/* Shown when a send from Rainbow fails or is cancelled (owner, 14 and 22 Dec 2026): Rainbow adds a network as mainnet unless it is
+   marked as a testnet, and counts a Previewnet balance only in testnet mode, so it can refuse a send for "not enough".
+   Its "you need some Tezos X Previewnet" screen has only a close button, which the page sees as a cancel. */
+export const RAINBOW_TIPS = 'Using Rainbow? If it said you need some Tezos X Previewnet, check two things in Rainbow, then try again: Tezos X Previewnet is set as a Testnet in its network settings, and Testnet mode is turned on.';
 export const isMetaMask = w => !!w && (/^io\.metamask/i.test(w.walletId || w.rdns || '') || /metamask/i.test(w.name || ''));
 
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');

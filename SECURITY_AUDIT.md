@@ -465,9 +465,9 @@ and the EVM branch of `doSprinkleX` in `js/overlay.js`.
   The wallet's own screen would show the chain and amount, but the page had said "sprinkle 9 XTZ".
   **Fix** (`js/evmsend.js`): the chain is checked again immediately before each `eth_sendTransaction` (also before
   the 4100 retry), and the transaction names it (`chainId: 0x1f440`), so a wallet that honours the field refuses a
-  mismatch itself. Tests: a wallet that leaves Tezos X after the first check is never asked to sign; the sent
-  transaction carries the chain id (`test/evmsend.test.mjs`). Mutation cases for both. **Not yet seen live:** that
-  Rainbow, Rabby and MetaMask accept the `chainId` field on Previewnet; send once with each.
+  mismatch itself (Rabby, MetaMask and Rainbow sent with it on Previewnet, owner, 22 Dec). Tests: a wallet that
+  leaves Tezos X after the first check is never asked to sign; the sent transaction carries the chain id
+  (`test/evmsend.test.mjs`). Mutation cases for both, all caught (22 Dec).
 - **Low: a hash for another transaction could be shown as success.** The success screen trusted the receipt of
   whatever hash the wallet returned. A buggy or hostile wallet returning the hash of some other applied transaction
   would have shown "sprinkled" with nothing paid. **Fix:** the receipt's `from` and `to` must be the sender and the

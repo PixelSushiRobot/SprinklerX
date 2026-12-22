@@ -416,7 +416,9 @@ async function doSprinkleX() {
     else xState.balance = r.check.balance;
     restore(); err.textContent = ''; return;
   }
-  if (r.status === 'cancelled') { restore(); err.textContent = 'you cancelled the transaction'; return; }
+  // Rainbow outside testnet mode says "you need some Tezos X Previewnet" and offers only a close, which reaches us as a
+  // cancel (owner, 22 Dec 2026). So a cancel from Rainbow also gets the two settings to check.
+  if (r.status === 'cancelled') { restore(); err.textContent = 'you cancelled the transaction' + (evm && isRainbow(payer()) ? '. ' + RAINBOW_TIPS : ''); return; }
   if (r.status === 'account') { restore(); err.textContent = "Your wallet hasn't allowed this site to use " + shortAddr(walletAddr) + ' on Tezos X Previewnet, so nothing was sent. In the wallet, disconnect this site, then connect again here and retry.' + (isMetaMask(payer()) ? ' (MetaMask 13.55 has a bug that causes this after adding a network.)' : ''); return; }
   if (r.status === 'error') {
     console.error('[sprinkler x] tezos x send failed:', r.error);
