@@ -173,16 +173,19 @@ Proof.
   intros x st psi n H.
   destruct x as [d m]. destruct st as [acc [ops []]].
   unfold body in H.
+  (* Both branches (Tezos entry, EVM entry) leave the same two goals: the new total, and the new
+     operation. Each finishing tactic picks its goal by shape, so the number of goals does not matter. *)
   destruct d as [a | s]; run H;
     or_dump ltac:(refine (ex_intro _ _ (conj _ H)); cbn; split);
-    [ (* the total: ADD did not overflow, so the new total is the old one plus the amount *)
-      or_dump ltac:(match goal with Hz : _ = error.Return _ |- _ =>
-                      try unfold add_tez in Hz; apply tez.of_Z_to_Z_eqv in Hz; rewrite Hz; lia end)
-    | (* the operation: one transfer of the entry's amount, put in front of the others *)
-      or_dump ltac:(eexists; split;
-                    [ reflexivity
-                    | first [ exact eq_refl | (cbn; reflexivity)
-                            | (unfold transfer_of, transfer_tokens; cbn; reflexivity) ] ]) ].
+    or_dump ltac:(first
+      [ (* the total: ADD did not overflow, so the new total is the old one plus the amount *)
+        match goal with Hz : _ = error.Return _ |- tez.to_Z _ = _ =>
+          try unfold add_tez in Hz; apply tez.of_Z_to_Z_eqv in Hz; rewrite Hz; lia end
+      | (* the operation: one transfer of the entry's amount, put in front of the others *)
+        (eexists; split;
+         [ reflexivity
+         | first [ exact eq_refl | (cbn; reflexivity)
+                 | (unfold transfer_of, transfer_tokens; cbn; reflexivity) ] ]) ]).
 Qed.
 
 (* ---------- The whole loop ---------- *)
