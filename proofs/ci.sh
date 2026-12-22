@@ -46,3 +46,5 @@ echo "OK: Mi-Cho-Coq parses and type-checks contracts/sprinkler_tz.tz"
 # A proof script that loops would otherwise run until the job's 90-minute limit.
 timeout 900 "${COMPILE[@]}" -Q . Sprinkler Conservation.v
 echo "OK: Conservation.v (step 2): one transfer per entry, amounts sum to AMOUNT"
+timeout 900 "${COMPILE[@]}" -Q . Sprinkler Refusals.v
+echo "OK: Refusals.v (step 3): empty list, more than 100 entries, or a zero amount is refused"
