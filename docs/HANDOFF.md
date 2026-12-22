@@ -448,4 +448,7 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       `chainId` field. Rainbow only with testnet mode on: without it, Rainbow says "you need some Tezos X Previewnet"
       and offers only a close, which the page saw as a plain cancel. Now a cancel from Rainbow on the EVM route also
       shows RAINBOW_TIPS (`js/overlay.js`, `js/walletbar.js`). Recheck live: cancel in Rainbow, read the tip.
-- [ ] `npm audit` in `test/`: 2 high advisories reported by `npm ci` (dev tooling only, not shipped).
+- [ ] (22 Dec) `npm ci` in `test/` reported 2 high advisories (dev tooling only, not shipped). Not identified (no npm
+      here); likely `ws`, pulled in by `ethers`. Bumped `ethers` 6.17.0 → 6.18.0 (latest; it pins `ws` 8.23.1, other
+      dependencies unchanged) in `test/package.json` and `package-lock.json`, checksums from the npm registry. Push,
+      then check the `npm ci` step: "found 0 vulnerabilities" closes this; otherwise run `npm audit` there.
