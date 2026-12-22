@@ -24,7 +24,7 @@ all-or-nothing transaction, using native atomic composability (NAC).
 - A garden of only `tz` addresses, paid from a Tezos wallet, is paid exactly as the original Sprinkler
   did, on Tezos L1.
 
-Everything here is a test-network prototype, not audited, and the contract is not formally verified.
+Everything here is a test-network prototype, not audited. SprinklerTz's Michelson is formally verified (Mi-Cho-Coq, `proofs/`): one transfer per entry, amounts sum to the pot, and empty, oversized or zero-amount lists are refused.
 
 **Goal**
 - Tezos wallet to `tz` recipients: unchanged, stays on L1.
@@ -106,7 +106,7 @@ Everything here is a test-network prototype, not audited, and the contract is no
   `evmwallet.js` `evmtx.js` `evmsend.js` `evmcheck.js` (the EVM wallet route), `session.js` and
   `walletbar.js` (one wallet session for both kinds, and the header button).
 - `test/` has about 150 unit tests (`npm test` in that folder), and `node test/mutate.mjs` breaks the code
-  on purpose, about 116 ways, to confirm the tests catch it (see `docs/HANDOFF.md` for the last run). `npm run shape` in
+  on purpose, about 119 ways, to confirm the tests catch it (see `docs/HANDOFF.md` for the last run). `npm run shape` in
   `contracts/` asks the node whether the app's own operation is accepted by the deployed contract.
   `contracts/e2e.mjs` checks a real send against the chain: it makes fresh recipients and then confirms
   each was paid exactly its signed share and no one else was.
@@ -134,7 +134,7 @@ Everything here is a test-network prototype, not audited, and the contract is no
   but not that the split is fair. The split math is tested for exactness, not for fairness.
 - A Solidity splitter, so an EVM wallet paying only `0x` recipients doesn't route through Michelson
   (it works today, but costs millions of gas even for 2 recipients).
-- Formal verification of the contracts. Nothing is verified yet.
+- Formal verification beyond SprinklerTz's Michelson: the gateway, the EVM side and the split math are not covered (`proofs/README.md`).
 - Wallet tests: Kukai mobile, Umami, and MetaMask without the reconnect once its bug is fixed.
 - Typing a name like `vitalik.eth` to find an `0x` address.
 - Anything on Etherlink mainnet.

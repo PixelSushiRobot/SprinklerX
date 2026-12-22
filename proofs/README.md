@@ -13,7 +13,7 @@ Mi-Cho-Coq's own parser and type checker read it. Nothing is retyped by hand.
 | --- | --- | --- |
 | 1 | Mi-Cho-Coq parses and type-checks `sprinkler_tz.tz` (`Typecheck.v`) | **Passed** 21 Dec 2026 (proof run 5): lexing, parsing, macro expansion, arity check and type checking all OK |
 | 2 | If a call succeeds, it emits exactly one transfer per listed entry, each carrying that entry's amount, and the amounts sum to exactly `AMOUNT`, so the contract keeps nothing (`Conservation.v`) | **Passed** 22 Dec 2026 (proof run 17): theorem `conservation`, for every AMOUNT, every `CONTRACT` result and any fuel. `Print Assumptions` lists only Rocq's 63-bit integer primitives and Mi-Cho-Coq's abstract BLS12-381 operations (unused by this contract); nothing from this project and no admitted steps |
-| 3 | A call fails if the list is empty, has more than 100 entries, or has a zero amount (`Refusals.v`) | In progress: first version written 22 Dec 2026, not yet compiled |
+| 3 | A call fails if the list is empty, has more than 100 entries, or has a zero amount (`Refusals.v`) | **Passed** 22 Dec 2026 (proof run 19): `success_requires` and its corollaries `refuses_empty`, `refuses_too_many`, `refuses_zero`, for every AMOUNT, every `CONTRACT` result and any fuel. Same assumptions as step 2; no admitted steps |
 
 ## What a proof here does and does not cover
 

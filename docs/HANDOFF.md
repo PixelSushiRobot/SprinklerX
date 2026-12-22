@@ -3,7 +3,8 @@
 Written for the next agent (or person). Read this first, then `docs/MVP.md` (the scope that was worked),
 then `docs/TEZOSX_SPIKES.md` (every measured result). `docs/PLAN.md` is the older, wider plan.
 Last updated 18 Dec 2026 (the summary sections; the 2 Dec text below them is kept where still true). Everything here is a **test-network prototype**: nothing has touched Etherlink
-mainnet, and the contract is not formally verified or audited.
+mainnet, and the contract is not audited. Its Michelson code is formally verified for conservation and its refusals
+(22 Dec, `proofs/README.md`); the gateway, the EVM side and the app are not.
 
 ## What this project is
 
@@ -33,8 +34,9 @@ links, saved lists, the garden card). It is a plain static site: no bundler, no 
   It works, but costs millions of gas even for 2 recipients.
 - **MetaMask 13.55 needs one disconnect and reconnect** on a network a site added (MetaMask bug #47773): the first send
   is refused until the site is disconnected in MetaMask and connected again. The app tells the user so. Confirmed 14 Dec.
-- **SprinklerTz is not formally verified.** It enforces `sum == pot`, 1 to 100 recipients and no zero amounts.
-  The planned Mi-Cho-Coq proof was never started (Mi-Cho-Coq looked maintained in Nov 2026, Coq 9.2).
+- **The formal proofs cover SprinklerTz's Michelson only** (Mi-Cho-Coq, 22 Dec, `proofs/README.md`): one transfer per
+  entry, amounts sum to `AMOUNT`, and an empty list, more than 100 entries or a zero amount is refused. Not covered: the
+  gateway's `%call_evm`, the EVM side, the app's split math, gas, and whether Mi-Cho-Coq matches the Tezos X node.
 - **Nothing on Etherlink mainnet.** Mainnet runs an older kernel: no `materialize_alias`, and `tz1` EVM aliases
   derive differently. Do not assume Previewnet results hold there.
 - **Typed EVM names** (`vitalik.eth` to an address) are not supported, only a pasted `0x`. Prefix search was
@@ -73,7 +75,7 @@ Network and contract facts live in `js/config.js` (`NETS.previewnet`) and `contr
 cd test && npm install
 npm test                  # about 150 unit tests
 npm run browser           # the test/browser/ui-*.mjs suites, stubbed wallet; needs Chrome: npx playwright-core install chromium
-node mutate.mjs           # about 116 deliberate code breakages; every one should be CAUGHT (slow)
+node mutate.mjs           # about 119 deliberate code breakages; every one should be CAUGHT (slow)
 cd ../contracts && npm install
 node deploy.mjs previewnet --verify   # the deployed code still matches the pinned hash
 ```
@@ -138,7 +140,8 @@ for this app, so the app stays on 5.0.5 with `js/kukai-link.js`; trap 2).
    names its network in the post, the success line and on the card by its own name ("ON TEZOS X PREVIEWNET", "ON SHADOWNET"; 20 Dec).
 3. **Formal verification of SprinklerTz.** State: the emitted transfers sum to exactly `AMOUNT`, and the contract
    keeps nothing. Try Mi-Cho-Coq. If it will not build or lacks an instruction, say so and fall back to a
-   mechanised proof of the arithmetic plus the existing tests, labelled honestly. Needed before step 5. In progress (20 Dec): `proofs/` and `.github/workflows/proof.yml`, Mi-Cho-Coq dev pinned at `89f955e1`; step 1 (Mi-Cho-Coq parses and type-checks the deployed file) written, not yet run. See `proofs/README.md`.
+   mechanised proof of the arithmetic plus the existing tests, labelled honestly. Needed before step 5. In progress (20 Dec): `proofs/` and `.github/workflows/proof.yml`, Mi-Cho-Coq dev pinned at `89f955e1`; step 1 (Mi-Cho-Coq parses and type-checks the deployed file) **passed 21 Dec** (proof run 5, about 3 min); step 2
+   (conservation) **passed 22 Dec** (run 17); step 3 (refusals) **passed 22 Dec** (run 19). Done, see `proofs/README.md`.
 4. **A Solidity splitter**, only if gas matters: today an EVM wallet paying `0x` recipients routes through
    Michelson and costs millions of gas even for 2 recipients. It might also lift the 80 cap for all-`0x`
    gardens (the cap was measured with `tz` recipients only). A new contract to write, deploy and test.
@@ -399,9 +402,13 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       null)` in `ensure()`). Also reverted that day: network switching clears only the active account again
       (removing all peers and accounts wiped WalletConnect's session records: "No matching key"); kept: each
       cleanup step times out after 3 s, and the replaced client's events are ignored.
-- [ ] `test/mutate.mjs`: add back the removed case
-      `['js/kukai-link.js', "!(next === '' ||", '!(false ||', 'rewrite look-alike Kukai hosts'],` (116 in total),
-      then CI and Run workflow. `test/config.test.mjs` expects `kukaiLink` again.
+- [x] (22 Dec) The 18 Dec restore (commit `4b79d32`) also **deleted `test/mutate.mjs` and five test suites**:
+      `evmwallet`, `route`, `keccak`, `split`, `evm-creator`. From 18 to 22 Dec CI did not test wallet discovery, icon
+      safety, chain switching, routing or Keccak. All six restored from `646a1c4` (mutate.mjs from `b7313f0`, its last
+      version). Changed on restore: `routeLabel('tezosx')` is now "Tezos X Previewnet" (20 Dec rename); the wallet-name
+      mutant now targets `walletName` (17 Dec), plus one new case and a new `walletName` test. Added back the Kukai
+      case. 119 cases; every pattern checked against `js/` by hand, not yet run.
+- [ ] Push, check that CI (`npm test`) passes, then Run workflow for `node mutate.mjs`: every line should say "caught".
 - [ ] Live: Kukai web sends on a `0x` garden (18 Dec confirmed the connect, not yet a send).
 - [ ] Live: Temple on Previewnet and on Shadownet (all-tz garden) still connect and send.
 
