@@ -78,6 +78,15 @@ Proof.
     [ lia | lia | vm_compute in H; discriminate H ].
 Qed.
 
+(* The same bound, from N (what SIZE returns) to the length of the list. *)
+Lemma of_nat_le100 (k : Datatypes.nat) : (N.of_nat k <= 100)%N -> (k <= 100)%nat.
+Proof.
+  intro H.
+  first
+    [ lia
+    | (apply N2Z.inj_le in H; rewrite nat_N_Z in H; change (Z.of_N 100%N) with 100%Z in H; lia) ].
+Qed.
+
 (* `PUSH mutez 0; COMPARE; EQ; IF { FAILWITH } {}` passed: the two amounts differ. *)
 Lemma nz (a b : tez.mutez) :
   (comparable.comparison_to_int (tez.compare a b) =? 0)%Z = false -> a <> b.
@@ -143,9 +152,7 @@ Proof.
                     as [stf [Hstar _]]).
   split; [|split].
   - intro E. subst l. apply Hne. reflexivity.
-  - r_or_dump ltac:(first
-      [ lia
-      | (apply N2Nat.inj_le in Hle; rewrite Nat2N.id in Hle; exact Hle) ]).
+  - r_or_dump ltac:(exact (of_nat_le100 _ Hle)).
   - exact (star_nonzero _ _ _ Hstar).
 Qed.
 
