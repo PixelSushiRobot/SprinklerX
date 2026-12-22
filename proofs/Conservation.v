@@ -4,16 +4,21 @@
    and type checker produce from the exact text of contracts/sprinkler_tz.tz (via SprinklerSource.v),
    so every statement is about the deployed file.
 
-   Round 1 (this file so far):
-   - extract the typed contract and print it in the CI log, so later rounds can be written against
-     its real shape;
-   - prove a general fact about Michelson's ITER over a list: if each pass of the loop body takes
-     one step of a relation R, the whole loop is a chain of R steps, one per list element. *)
+   Main result, `conservation` (end of file): if a call with list `l` succeeds, then
+   - the operations it returns are, in list order, exactly one transfer per entry of `l`,
+     each carrying that entry's amount; and
+   - the amounts in `l` add up to exactly AMOUNT (the tez sent with the call),
+   so everything sent is passed on and the contract keeps nothing.
+
+   "Succeeds" is Mi-Cho-Coq's weakest precondition `eval_seq_precond fuel env code psi input`: the run
+   ends without failing and its result satisfies `psi`. The theorem holds for every `psi`, every
+   amount of fuel and every environment `env` (so every value of AMOUNT and every answer CONTRACT
+   gives). *)
 
 From Stdlib Require Import String.
 From Stdlib Require Import List ZArith Lia.
 From Michocoq Require Import base syntax semantics.
-From Michocoq Require error main.
+From Michocoq Require error main tez comparable.
 Import error.
 From Sprinkler Require Import SprinklerSource.
 
@@ -35,47 +40,193 @@ Definition code :=
   ltac:(let s := eval cbv delta [the_script] in the_script in
         match s with Mk_script _ _ _ _ _ _ ?c _ => exact c end).
 
+(* The contract's self type, the loop body, the type of one list entry, and the stack the loop
+   carries (running total, operations so far). All read off the typed contract. *)
+Definition sty := ltac:(match type of code with instruction_seq ?s _ _ _ => exact s end).
+
+Definition body :=
+  ltac:(let c := eval cbv delta [code] in code in
+        match c with context [ITER ?b] => exact b end).
+
+Definition elt_ty : type :=
+  Eval cbv in ltac:(match type of body with instruction_seq _ _ (Datatypes.cons ?e _) _ => exact e end).
+
+Definition S0 : stack_type :=
+  Eval cbv in ltac:(match type of body with instruction_seq _ _ _ ?s => exact s end).
+
 (* Printed in the CI log. *)
+Set Printing Depth 100000.
 Print param_tree.
-Check code.
-Print code.
+Print elt_ty.
+Print S0.
+Print body.
 
-(* ---------- ITER over a list, in general ---------- *)
+(* Keep these folded while unfolding the contract, so the proof can name them. *)
+Arguments tez.of_Z : simpl never.
+Arguments tez.to_Z : simpl never.
+Arguments tez.compare : simpl never.
+Arguments error.precond : simpl never.
 
-Section Iter.
+Section Proofs.
 
 Context {ctxt : proto_context}.
+
+(* ---------- ITER over a list, in general ---------- *)
 
 (* star R l st st' : starting from st, one R step per element of l, in order, ends in st'. *)
 Inductive star {A S : Type} (R : A -> S -> S -> Prop) : Datatypes.list A -> S -> S -> Prop :=
 | star_nil st : star R nil st st
 | star_cons x l st st1 st2 : R x st st1 -> star R l st1 st2 -> star R (cons x l) st st2.
 
-Lemma iter_list_sound {sty} (env : @proto_env ctxt sty) (a : type) (S : stack_type)
-      (body : instruction_seq sty Datatypes.false (a ::: S) S)
-      (k : Datatypes.nat)
+(* A precondition with no fuel left is false. *)
+Ltac nofuel H :=
+  cbn in H; first [ contradiction | discriminate | exact (False_ind _ H) | (exfalso; exact H) ].
+
+(* If each pass of the body takes one R step (and fails or succeeds; nothing else), then the whole
+   loop takes one R step per element, in order. *)
+Lemma iter_list_sound {sty'} (env : @proto_env ctxt sty') (a : type) (S : stack_type)
+      (bd : instruction_seq sty' Datatypes.false (a ::: S) S)
       (R : @semantics.data ctxt a -> stack S -> stack S -> Prop)
-      (Hbody : forall x st psi n, k <= n ->
-         eval_seq_precond n env body psi (x, st) ->
+      (Hbody : forall x st psi n,
+         eval_seq_precond n env bd psi (x, st) ->
          exists st', R x st st' /\ psi (st', env)) :
   forall (l : Datatypes.list (@semantics.data ctxt a)) st psi n,
-    List.length l + k + 1 <= n ->
-    eval_precond n env (ITER (i := iter_list a) body) psi (l, st) ->
+    eval_precond n env (ITER (i := iter_list a) bd) psi (l, st) ->
     exists st', star R l st st' /\ psi (st', env).
 Proof.
   intro l.
-  induction l as [|x l IH]; intros st psi n Hn H.
-  - destruct n as [|n]; [simpl in Hn; lia|].
+  induction l as [|x l IH]; intros st psi n H.
+  - destruct n as [|n]; [nofuel H|].
     exists st. split; [constructor|exact H].
-  - destruct n as [|n]; [simpl in Hn; lia|].
-    change (eval_seq_precond n env body
-              (fun '(SB, env0) => eval_precond n env0 (ITER (i := iter_list a) body) psi (l, SB))
+  - destruct n as [|n]; [nofuel H|].
+    change (eval_seq_precond n env bd
+              (fun '(SB, env0) => eval_precond n env0 (ITER (i := iter_list a) bd) psi (l, SB))
               (x, st)) in H.
-    assert (Hk : k <= n) by (simpl in Hn; lia).
-    destruct (Hbody x st _ n Hk H) as (st1 & HR & Hpsi).
-    assert (Hn' : List.length l + k + 1 <= n) by (simpl in Hn; lia).
-    destruct (IH st1 psi n Hn' Hpsi) as (st2 & Hs & Hp).
+    destruct (Hbody x st _ n H) as (st1 & HR & Hpsi).
+    destruct (IH st1 psi n Hpsi) as (st2 & Hs & Hp).
     exists st2. split; [econstructor; eassumption|exact Hp].
 Qed.
 
-End Iter.
+(* ---------- Running the contract's code symbolically ---------- *)
+
+Ltac at_iter H :=
+  lazymatch type of H with @eval_precond _ _ _ _ _ _ _ (@ITER _ _ _ _ _ _) _ _ => idtac end.
+
+Ltac use_fuel H :=
+  lazymatch type of H with
+  | @eval_precond _ ?n _ _ _ _ _ _ _ _ =>
+      is_var n; let m := fresh "m" in destruct n as [|m]; [nofuel H | idtac]
+  end.
+
+(* Unfold the precondition H one instruction at a time, keeping every fact it yields (each IF that
+   did not fail, each CONTRACT that found a contract, each ADD that did not overflow). Stops at ITER. *)
+Ltac run H :=
+  repeat (tryif at_iter H then fail else
+    first
+      [ lazymatch type of H with _ /\ _ => let Hc := fresh "Hc" in destruct H as [Hc H] end
+      | lazymatch type of H with @ex _ _ => let y := fresh "y" in destruct H as [y H] end
+      | lazymatch type of H with error.precond _ _ =>
+          let z := fresh "z" in let Hz := fresh "Hz" in
+          apply error.precond_exists in H; destruct H as [z [Hz H]] end
+      | use_fuel H
+      | progress cbn in H ]).
+
+(* ---------- One pass of the loop body ---------- *)
+
+(* o is a transfer of exactly m. *)
+Definition transfer_of (m : tez.mutez) (o : @op ctxt) : Prop :=
+  match o with Transfer _ _ _ _ a => a = m | _ => False end.
+
+(* One pass over entry x: the running total grows by x's amount, and exactly one operation, a
+   transfer of x's amount, is put on the front of the operation list. *)
+Definition step (x : @semantics.data ctxt elt_ty) (st st' : @stack ctxt S0) : Prop :=
+  let '(acc, (ops, _)) := st in
+  let '(acc', (ops', _)) := st' in
+  tez.to_Z acc' = (tez.to_Z acc + tez.to_Z (snd x))%Z /\
+  exists o, ops' = Datatypes.cons o ops /\ transfer_of (snd x) o.
+
+Lemma body_step (env : @proto_env ctxt sty) :
+  forall (x : @semantics.data ctxt elt_ty) (st : @stack ctxt S0) psi n,
+    eval_seq_precond n env body psi (x, st) ->
+    exists st', step x st st' /\ psi (st', env).
+Proof.
+  intros x st psi n H.
+  destruct x as [d m]. destruct st as [acc [ops []]].
+  unfold body in H.
+  destruct d as [a | s]; run H;
+    refine (ex_intro _ _ (conj _ H)); cbn; split;
+    [ apply tez.of_Z_to_Z_eqv; match goal with Hz : _ = error.Return _ |- _ => exact Hz end
+    | eexists; split; [reflexivity | exact eq_refl] ].
+Qed.
+
+(* ---------- The whole loop ---------- *)
+
+Definition sum_amounts (l : Datatypes.list (@semantics.data ctxt elt_ty)) : Z :=
+  List.fold_right (fun e s => (tez.to_Z (snd e) + s)%Z) 0%Z l.
+
+Lemma sum_nil : sum_amounts Datatypes.nil = 0%Z.
+Proof. reflexivity. Qed.
+
+Lemma sum_cons x l : sum_amounts (Datatypes.cons x l) = (tez.to_Z (snd x) + sum_amounts l)%Z.
+Proof. reflexivity. Qed.
+
+(* After the loop: the total grew by the sum of all amounts, and the new operations, read in list
+   order, are one transfer per entry with that entry's amount. *)
+Lemma star_inv l (st st' : @stack ctxt S0) :
+  star step l st st' ->
+  tez.to_Z (fst st') = (tez.to_Z (fst st) + sum_amounts l)%Z /\
+  exists nw, fst (snd st') = nw ++ fst (snd st) /\
+             List.Forall2 (fun e o => transfer_of (snd e) o) l (List.rev nw).
+Proof.
+  induction 1 as [st | x l st st1 st2 HR _ IH].
+  - split.
+    + rewrite sum_nil. lia.
+    + exists Datatypes.nil. split; [reflexivity | constructor].
+  - destruct st as [a [o u]], st1 as [a1 [o1 u1]], st2 as [a2 [o2 u2]].
+    unfold step in HR; simpl in HR. destruct HR as [H1 [op1 [H2 H3]]].
+    cbn [fst snd] in IH |- *. destruct IH as [H4 [nw [H5 H6]]].
+    split.
+    + rewrite sum_cons. lia.
+    + exists (nw ++ Datatypes.cons op1 Datatypes.nil). split.
+      * rewrite H5, H2, <- List.app_assoc. reflexivity.
+      * rewrite List.rev_app_distr. cbn [List.rev List.app]. constructor; assumption.
+Qed.
+
+Lemma eq_of_cmp (a b : tez.mutez) :
+  (comparable.comparison_to_int (tez.compare a b) =? 0)%Z = true -> a = b.
+Proof.
+  intro H. apply Z.eqb_eq in H. apply comparable.comparison_to_int_Eq in H.
+  apply tez.compare_eq_iff in H. exact H.
+Qed.
+
+(* ---------- The theorem ---------- *)
+
+Theorem conservation (env : @proto_env ctxt sty)
+        (l : Datatypes.list (@semantics.data ctxt elt_ty)) (fuel : Datatypes.nat) psi :
+  eval_seq_precond fuel env code psi ((l, tt), tt) ->
+  exists ops : Datatypes.list (@op ctxt),
+    psi (((ops, tt), tt), env) /\
+    List.Forall2 (fun e o => transfer_of (snd e) o) l (List.rev ops) /\
+    sum_amounts l = tez.to_Z (amount env).
+Proof.
+  intro H. unfold code in H. run H.
+  destruct (iter_list_sound env elt_ty S0 body step (body_step env) l _ _ _ H)
+    as [stf [Hstar Hk]].
+  destruct stf as [acc [ops []]].
+  run Hk.
+  match goal with Hc : (_ =? _)%Z = true |- _ => apply eq_of_cmp in Hc; rename Hc into Hamt end.
+  destruct (star_inv _ _ _ Hstar) as [Hsum [nw [Hops Hf]]].
+  cbn [fst snd] in Hsum, Hops.
+  exists ops. split; [exact Hk|]. split.
+  - rewrite Hops, List.app_nil_r. exact Hf.
+  - rewrite Hamt.
+    match type of Hsum with _ = (tez.to_Z ?z + _)%Z =>
+      assert (tez.to_Z z = 0%Z) by (vm_compute; reflexivity) end.
+    lia.
+Qed.
+
+End Proofs.
+
+(* Printed in the CI log: the statement, and every assumption it rests on. *)
+Check @conservation.
+Print Assumptions conservation.

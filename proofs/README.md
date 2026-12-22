@@ -12,7 +12,7 @@ Mi-Cho-Coq's own parser and type checker read it. Nothing is retyped by hand.
 | Step | Statement | State |
 | --- | --- | --- |
 | 1 | Mi-Cho-Coq parses and type-checks `sprinkler_tz.tz` (`Typecheck.v`) | **Passed** 21 Dec 2026 (proof run 5): lexing, parsing, macro expansion, arity check and type checking all OK |
-| 2 | If a call succeeds, it emits exactly one transfer per listed entry, each carrying that entry's amount, and the amounts sum to exactly `AMOUNT`, so the contract keeps nothing (`Conservation.v`) | In progress: round 1 extracts the typed contract and proves a general lemma about `ITER` over a list |
+| 2 | If a call succeeds, it emits exactly one transfer per listed entry, each carrying that entry's amount, and the amounts sum to exactly `AMOUNT`, so the contract keeps nothing (`Conservation.v`) | In progress. Round 1 **passed** 21 Dec 2026 (proof run 7): the typed contract is extracted and a general lemma about `ITER` holds. Round 2 adds the full theorem `conservation` |
 | 3 | A call fails if the list is empty, has more than 100 entries, or has a zero amount | Not started |
 
 ## What a proof here does and does not cover
