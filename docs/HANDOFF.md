@@ -37,8 +37,9 @@ links, saved lists, the garden card). It is a plain static site: no bundler, no 
 - **The formal proofs cover SprinklerTz's Michelson only** (Mi-Cho-Coq, 22 Dec, `proofs/README.md`): one transfer per
   entry, amounts sum to `AMOUNT`, and an empty list, more than 100 entries or a zero amount is refused. Not covered: the
   gateway's `%call_evm`, the EVM side, the app's split math, gas, and whether Mi-Cho-Coq matches the Tezos X node.
-- **Nothing on Etherlink mainnet.** Mainnet runs an older kernel: no `materialize_alias`, and `tz1` EVM aliases
-  derive differently. Do not assume Previewnet results hold there.
+- **Nothing sent on Etherlink Shadownet or Mainnet yet.** Both now have the Michelson interface and NAC (Ganesha, 21 Aug
+  2026), the same protocol as Previewnet and the same gateway `%call_evm` type (read from the nodes, 22 Dec). That makes
+  them likely, not proven, to behave like Previewnet; check on Shadownet before any mainnet step.
 - **Typed EVM names** (`vitalik.eth` to an address) are not supported, only a pasted `0x`. Prefix search was
   deliberately rejected as unreliable and dangerous (look-alike names).
 - **Kukai mobile, Umami, a `0x` smart-contract wallet that accepts tez**: untested.
@@ -145,7 +146,16 @@ for this app, so the app stays on 5.0.5 with `js/kukai-link.js`; trap 2).
 4. **A Solidity splitter**, only if gas matters: today an EVM wallet paying `0x` recipients routes through
    Michelson and costs millions of gas even for 2 recipients. It might also lift the 80 cap for all-`0x`
    gardens (the cap was measured with `tz` recipients only). A new contract to write, deploy and test.
-5. **Etherlink mainnet**, only after 3 and an independent audit, and after its own compatibility spike.
+5. **Etherlink mainnet**, only after 3 (done), an independent audit, and the Shadownet step below.
+   **Next (picked 22 Dec 2026): Etherlink Shadownet Testnet**, the testnet that tracks the mainnet kernel. Read-only
+   check done 22 Dec: protocol `PsUshuai`, gateway `KT18oDJ…` with the same `%call_evm` type, EVM gateway
+   `0xff00…0007`, EVM chain 127823. `contracts/lib.mjs` now knows `etherlink-shadownet`. Steps: (a) owner funds a
+   throwaway tz1 there (no Michelson faucet yet: bridge tez from Tezos Shadownet L1, docs.etherlink.com "Bridging"
+   for the Michelson interface); (b) `npm run deploy -- etherlink-shadownet`, then `--verify`; (c)
+   `npm test -- etherlink-shadownet` (the 19 contract cases; one, "a failing 0x", uses `0x2306c836…80af`, a contract
+   without `receive()` that exists on Previewnet only: give it a Shadownet equivalent first, or that case will
+   fail); (d) only then add the network to `js/config.js` and the
+   app, as a hidden test option like Shadownet L1.
 6. **Smaller:** typed EVM names (`vitalik.eth`); Kukai mobile and Umami tests; update the site and GitHub
    description now that EVM wallets work; measure the EVM route's limit for `0x` recipients.
 
@@ -447,8 +457,8 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
 - [x] Live (owner, 22 Dec): Rabby (`0xe6f38beb…`), MetaMask (`0x03040e5e…`) and Rainbow (`0xbbc72f43…`) each sent with the
       `chainId` field. Rainbow only with testnet mode on: without it, Rainbow says "you need some Tezos X Previewnet"
       and offers only a close, which the page saw as a plain cancel. Now a cancel from Rainbow on the EVM route also
-      shows RAINBOW_TIPS (`js/overlay.js`, `js/walletbar.js`). Recheck live: cancel in Rainbow, read the tip.
-- [ ] (22 Dec) `npm ci` in `test/` reported 2 high advisories (dev tooling only, not shipped). Not identified (no npm
+      shows RAINBOW_TIPS (`js/overlay.js`, `js/walletbar.js`). Confirmed live (owner, 22 Dec): the tip shows on cancel.
+- [x] (22 Dec) `npm ci` in `test/` reported 2 high advisories (dev tooling only, not shipped). Not identified (no npm
       here); likely `ws`, pulled in by `ethers`. Bumped `ethers` 6.17.0 → 6.18.0 (latest; it pins `ws` 8.23.1, other
       dependencies unchanged) in `test/package.json` and `package-lock.json`, checksums from the npm registry. Push,
-      then check the `npm ci` step: "found 0 vulnerabilities" closes this; otherwise run `npm audit` there.
+      then check the `npm ci` step. Closed: tests run #72 (commit `35c8631`): "found 0 vulnerabilities", tests passed.

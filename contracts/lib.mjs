@@ -15,8 +15,10 @@ export const DIR = path.dirname(fileURLToPath(import.meta.url));
 export const SOURCE = path.join(DIR, 'sprinkler_tz.tz');
 export const DEPLOYMENTS = path.join(DIR, 'deployments.json');
 
-/* Only Previewnet is defined on purpose: nothing here can deploy to a network with
-   real funds until that network is added deliberately. */
+/* Test networks only, on purpose: nothing here can deploy to a network with real funds (Etherlink Mainnet)
+   until that network is added deliberately. Etherlink Shadownet added 22 Dec 2026: it runs the same Michelson
+   protocol as Previewnet (PsUshuai) and its gateway KT18oDJ… has the same %call_evm type SprinklerTz uses
+   (read from the node that day; docs/TEZOSX_SPIKES.md). Endpoints: docs.etherlink.com, network information. */
 export const NETWORKS = {
   previewnet: {
     name: 'Tezos X Previewnet',
@@ -25,6 +27,15 @@ export const NETWORKS = {
     chainId: 'NetXY2oPPzkxUW1',
     explorer: 'https://tzkt.previewnet.tezosx.nomadic-labs.com',
     faucet: 'https://faucet.previewnet.tezosx.nomadic-labs.com',
+  },
+  'etherlink-shadownet': {
+    name: 'Etherlink Shadownet Testnet',
+    rpc: 'https://michelson.etherlink.shadownet.octez.io',
+    evmRpc: 'https://node.shadownet.etherlink.com',
+    chainId: 'NetXtLrzvQDobza',
+    explorer: 'https://shadownet.etherlink.tzkt.io',
+    // No Michelson-side faucet yet (22 Dec 2026). EVM test tokens: https://shadownet.faucet.etherlink.com/
+    faucet: 'https://shadownet.faucet.etherlink.com/',
   },
 };
 

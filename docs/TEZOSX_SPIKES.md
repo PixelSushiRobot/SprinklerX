@@ -2,9 +2,7 @@
 
 Measured on Tezos X Previewnet (EVM chain 128064, Michelson `NetXY2oPPzkxUW1`,
 protocol `PsUshuai`, EVM node 0.69), 30 Nov 2026. Throwaway accounts, faucet funds.
-Reproduce before relying on any number here: Previewnet changes without notice, and
-Etherlink mainnet runs an older kernel (it has no `materialize_alias` entrypoint and
-derives `tz1` EVM aliases differently).
+Reproduce before relying on any number here: Previewnet changes without notice. (Earlier note, out of date: mainnet ran an older kernel. Etherlink Shadownet and Mainnet read on 22 Dec 2026: Ganesha (7.0, 21 Aug 2026) put the Michelson interface and NAC on mainnet; both run protocol `PsUshuai`, and the gateway `KT18oDJ…` has the same `%call_evm` type SprinklerTz uses, plus `materialize_alias`. Nothing has been sent there yet.)
 
 ## Verified
 

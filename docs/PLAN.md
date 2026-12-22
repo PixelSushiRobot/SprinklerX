@@ -123,7 +123,7 @@ Parked for the MVP (see docs/MVP.md): Phase 3 (proofs), Phase 5 (EVM identity), 
 
 - Previewnet resets or kernel upgrades could change behaviour. Deploy scripts must be repeatable, and contract addresses live in config.
 - Kukai on Tezos X may depend on an upstream Octez Connect fix.
-- Mainnet runs an older kernel and has no `materialize_alias`. Nothing here is proven on mainnet.
+- Etherlink Mainnet has had the Michelson interface and NAC since Ganesha (21 Aug 2026), with the same gateway types as Previewnet (checked 22 Dec 2026). Nothing here is proven on mainnet.
 
 ## First steps
 

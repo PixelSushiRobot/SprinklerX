@@ -106,7 +106,7 @@ Everything here is a test-network prototype, not audited. SprinklerTz's Michelso
   `evmwallet.js` `evmtx.js` `evmsend.js` `evmcheck.js` (the EVM wallet route), `session.js` and
   `walletbar.js` (one wallet session for both kinds, and the header button).
 - `test/` has about 150 unit tests (`npm test` in that folder), and `node test/mutate.mjs` breaks the code
-  on purpose, about 119 ways, to confirm the tests catch it (see `docs/HANDOFF.md` for the last run). `npm run shape` in
+  on purpose, about 123 ways, to confirm the tests catch it (see `docs/HANDOFF.md` for the last run). `npm run shape` in
   `contracts/` asks the node whether the app's own operation is accepted by the deployed contract.
   `contracts/e2e.mjs` checks a real send against the chain: it makes fresh recipients and then confirms
   each was paid exactly its signed share and no one else was.
@@ -143,8 +143,8 @@ Everything here is a test-network prototype, not audited. SprinklerTz's Michelso
 - EVM wallet to `tz` recipients stopped working at 85 brand-new recipients (gas estimation
   fails; the cause is not known). The EVM route is capped at 80 for every garden; the limit for
   `0x` recipients has not been measured.
-- Previewnet changes without notice, and Etherlink mainnet runs an older kernel, so these
-  results are for Previewnet only.
+- Previewnet changes without notice, and these results are for Previewnet only. Etherlink Shadownet and Mainnet
+  have the same gateway since August 2026 (checked 22 Dec), but nothing has been sent there yet.
 
 ```
 index.html        markup only
