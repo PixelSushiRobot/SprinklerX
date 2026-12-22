@@ -133,9 +133,9 @@ Ltac run H :=
 
 (* ---------- One pass of the loop body ---------- *)
 
-(* o is a transfer of exactly m. *)
+(* o is a transfer of exactly m. (Logic.False: plain `False` is Michelson's boolean constant here.) *)
 Definition transfer_of (m : tez.mutez) (o : @op ctxt) : Prop :=
-  match o with Transfer _ _ _ _ a => a = m | _ => False end.
+  match o with Transfer _ _ _ _ a => a = m | _ => Logic.False end.
 
 (* One pass over entry x: the running total grows by x's amount, and exactly one operation, a
    transfer of x's amount, is put on the front of the operation list. *)
