@@ -43,5 +43,6 @@ bash gen.sh /src/contracts/sprinkler_tz.tz SprinklerSource.v
 "${COMPILE[@]}" -Q . Sprinkler SprinklerSource.v
 "${COMPILE[@]}" -Q . Sprinkler Typecheck.v
 echo "OK: Mi-Cho-Coq parses and type-checks contracts/sprinkler_tz.tz"
-"${COMPILE[@]}" -Q . Sprinkler Conservation.v
+# A proof script that loops would otherwise run until the job's 90-minute limit.
+timeout 900 "${COMPILE[@]}" -Q . Sprinkler Conservation.v
 echo "OK: Conservation.v (step 2): one transfer per entry, amounts sum to AMOUNT"

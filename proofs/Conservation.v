@@ -65,6 +65,7 @@ Print body.
 Arguments tez.of_Z : simpl never.
 Arguments tez.to_Z : simpl never.
 Arguments tez.compare : simpl never.
+Arguments comparable.comparison_to_int : simpl never.
 Arguments error.precond : simpl never.
 
 Section Proofs.
@@ -109,27 +110,46 @@ Qed.
 
 (* ---------- Running the contract's code symbolically ---------- *)
 
+(* H is "eval_precond fuel env (ITER body) psi stack": the last three arguments are the instruction,
+   the postcondition and the stack, whatever the number of implicit arguments before them. *)
 Ltac at_iter H :=
-  lazymatch type of H with @eval_precond _ _ _ _ _ _ _ (@ITER _ _ _ _ _ _) _ _ => idtac end.
+  lazymatch type of H with ?f ?i ?psi ?st =>
+    lazymatch i with @ITER _ _ _ _ _ _ => idtac end end.
 
+(* Michelson's interpreter in Mi-Cho-Coq counts down a fuel number. When unfolding is stuck on a fuel
+   variable, split it: no fuel left (the precondition is false) or one more step. *)
 Ltac use_fuel H :=
-  lazymatch type of H with
-  | @eval_precond _ ?n _ _ _ _ _ _ _ _ =>
-      is_var n; let m := fresh "m" in destruct n as [|m]; [nofuel H | idtac]
-  end.
+  match goal with n : Datatypes.nat |- _ =>
+    lazymatch type of H with ?f ?i ?psi ?st =>
+      lazymatch f with context [n] =>
+        let m := fresh "m" in destruct n as [|m] end end end.
+
+(* H says the run fails here (FAILWITH, or out of fuel): nothing to prove on this path. *)
+Ltac dead H :=
+  first [ discriminate H | (hnf in H; discriminate H)
+        | lazymatch type of H with Logic.False => destruct H end
+        | (cbn in H; lazymatch type of H with Logic.False => destruct H end) ].
 
 (* Unfold the precondition H one instruction at a time, keeping every fact it yields (each IF that
    did not fail, each CONTRACT that found a contract, each ADD that did not overflow). Stops at ITER. *)
 Ltac run H :=
   repeat (tryif at_iter H then fail else
     first
-      [ lazymatch type of H with _ /\ _ => let Hc := fresh "Hc" in destruct H as [Hc H] end
+      [ dead H
+      | lazymatch type of H with _ /\ _ => let Hc := fresh "Hc" in destruct H as [Hc H] end
       | lazymatch type of H with @ex _ _ => let y := fresh "y" in destruct H as [y H] end
       | lazymatch type of H with error.precond _ _ =>
           let z := fresh "z" in let Hz := fresh "Hz" in
           apply error.precond_exists in H; destruct H as [z [Hz H]] end
-      | use_fuel H
-      | progress cbn in H ]).
+      | progress cbn in H
+      | use_fuel H ]).
+
+(* On failure, print every hypothesis and the goal to the CI log, then fail. *)
+Ltac dump :=
+  try (match goal with h : ?T |- _ => idtac "HYP" h ":" T; fail end);
+  match goal with |- ?G => idtac "GOAL:" G end.
+
+Ltac or_dump t := first [ t | (dump; fail 1) ].
 
 (* ---------- One pass of the loop body ---------- *)
 
@@ -154,9 +174,15 @@ Proof.
   destruct x as [d m]. destruct st as [acc [ops []]].
   unfold body in H.
   destruct d as [a | s]; run H;
-    refine (ex_intro _ _ (conj _ H)); cbn; split;
-    [ apply tez.of_Z_to_Z_eqv; match goal with Hz : _ = error.Return _ |- _ => exact Hz end
-    | eexists; split; [reflexivity | exact eq_refl] ].
+    or_dump ltac:(refine (ex_intro _ _ (conj _ H)); cbn; split);
+    [ (* the total: ADD did not overflow, so the new total is the old one plus the amount *)
+      or_dump ltac:(match goal with Hz : _ = error.Return _ |- _ =>
+                      try unfold add_tez in Hz; apply tez.of_Z_to_Z_eqv in Hz; rewrite Hz; lia end)
+    | (* the operation: one transfer of the entry's amount, put in front of the others *)
+      or_dump ltac:(eexists; split;
+                    [ reflexivity
+                    | first [ exact eq_refl | (cbn; reflexivity)
+                            | (unfold transfer_of, transfer_tokens; cbn; reflexivity) ] ]) ].
 Qed.
 
 (* ---------- The whole loop ---------- *)
@@ -210,11 +236,12 @@ Theorem conservation (env : @proto_env ctxt sty)
     sum_amounts l = tez.to_Z (amount env).
 Proof.
   intro H. unfold code in H. run H.
-  destruct (iter_list_sound env elt_ty S0 body step (body_step env) l _ _ _ H)
-    as [stf [Hstar Hk]].
+  or_dump ltac:(destruct (iter_list_sound env elt_ty S0 body step (body_step env) l _ _ _ H)
+                  as [stf [Hstar Hk]]).
   destruct stf as [acc [ops []]].
   run Hk.
-  match goal with Hc : (_ =? _)%Z = true |- _ => apply eq_of_cmp in Hc; rename Hc into Hamt end.
+  or_dump ltac:(match goal with Hc : (_ =? _)%Z = true |- _ =>
+                  apply eq_of_cmp in Hc; rename Hc into Hamt end).
   destruct (star_inv _ _ _ Hstar) as [Hsum [nw [Hops Hf]]].
   cbn [fst snd] in Hsum, Hops.
   exists ops. split; [exact Hk|]. split.
