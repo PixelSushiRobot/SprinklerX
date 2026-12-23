@@ -27,6 +27,8 @@ export const NETWORKS = {
     chainId: 'NetXY2oPPzkxUW1',
     explorer: 'https://tzkt.previewnet.tezosx.nomadic-labs.com',
     faucet: 'https://faucet.previewnet.tezosx.nomadic-labs.com',
+    // an EVM contract with no receive(): it refuses plain tez, so paying it must revert the whole call (cases.mjs)
+    refusingEvm: '0x2306c83638bECFf7F567d5b330602D0dDb5780af',
   },
   'etherlink-shadownet': {
     name: 'Etherlink Shadownet Testnet',
@@ -36,6 +38,9 @@ export const NETWORKS = {
     explorer: 'https://shadownet.etherlink.tzkt.io',
     // No Michelson-side faucet yet (22 Dec 2026). EVM test tokens: https://shadownet.faucet.etherlink.com/
     faucet: 'https://shadownet.faucet.etherlink.com/',
+    // `contract Refuse {}` (no receive), deployed by the owner from Remix on 22 Dec 2026. A Previewnet address does
+    // not carry over: on another chain it is just an empty account that accepts tez.
+    refusingEvm: '0x1433d0A331287b7ef693160dEF75800A7e3D53F6',
   },
 };
 

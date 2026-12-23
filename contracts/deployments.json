@@ -6,6 +6,11 @@
       "address": "KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK",
       "operation": "oooLvEwyNyiAuakW4rFY9oYw952XWFWG178FSR9XdjeNYHCz55E",
       "deployedAt": "2026-12-01T08:03:28.480Z"
+    },
+    "etherlink-shadownet": {
+      "address": "KT1BnEzWJZeuUqNUuNCLDPPGHgjkxQUtHzea",
+      "operation": "ooZhB2V9p8HKerP8Z5NN2wKQ4QhCfETsR61Y5gkqVCXz1VVebfC",
+      "deployedAt": "2026-12-22T23:40:03.954Z"
     }
   }
 }

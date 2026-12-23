@@ -38,6 +38,8 @@ const reasonOf = e => ((e.errors || []).map(x => x.with?.string || x.error_messa
 
 let passed = 0, failed = 0;
 const ok = (name, detail = '') => { passed++; console.log(`  PASS  ${name}${detail ? '  ' + detail : ''}`); };
+let skipped = 0;
+const skip = (name, why) => { skipped++; console.log(`  SKIP  ${name}  (${why})`); };
 const bad = (name, detail) => { failed++; console.log(`  FAIL  ${name}  ${detail}`); };
 const readBal = x => x.evm !== undefined ? evmBal(x.evm) : tzBal(x.tz);
 
@@ -76,7 +78,7 @@ try {
   onChain === dep.codeHash ? ok('deployed code matches the pinned hash', onChain.slice(0, 22) + '...') : bad('deployed code matches the pinned hash', `${onChain} vs ${dep.codeHash}`);
 } catch (e) { bad('deployed code matches the pinned hash', e.message); }
 
-await runCases({ expectPaid, expectRejected, ok, bad, tzBal, addr, freshTz: () => utils.b58Encode(new Uint8Array(crypto.randomBytes(20)), utils.PrefixV2.Ed25519PublicKeyHash), freshEvm: () => '0x' + crypto.randomBytes(20).toString('hex') });
+await runCases({ expectPaid, expectRejected, ok, bad, skip, net, tzBal, addr, freshTz: () => utils.b58Encode(new Uint8Array(crypto.randomBytes(20)), utils.PrefixV2.Ed25519PublicKeyHash), freshEvm: () => '0x' + crypto.randomBytes(20).toString('hex') });
 
-console.log(`\n${passed} passed, ${failed} failed`);
+console.log(`\n${passed} passed, ${failed} failed${skipped ? `, ${skipped} skipped` : ''}`);
 process.exit(failed ? 1 : 0);
