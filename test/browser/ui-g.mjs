@@ -14,6 +14,7 @@ try {
   await page.keyboard.press('t');
   await page.click('#sprinkleBtn'); await page.waitForTimeout(500);
   check('pressing t reveals the Network toggle', await visible('#netRow'));
+  check('...and not the Tezos X row, for an all-tz garden', !(await visible('#txRow')));
   await page.click('#netTog button[data-net="shadownet"]');
   await page.waitForTimeout(600);
   check('choosing Shadownet changes the line to Shadownet', (await text('#payingVal')) === 'Shadownet', await text('#payingVal'));

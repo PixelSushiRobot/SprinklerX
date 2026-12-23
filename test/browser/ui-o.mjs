@@ -14,7 +14,8 @@ try {
   await page.keyboard.press('t');
   setEvm();
   await page.click('#sprinkleBtn'); await page.waitForTimeout(800);
-  check('pressing t reveals the Tezos X row too', await visible('#txRow'));
+  check('pressing t reveals the Tezos X row', await visible('#txRow'));
+  check('...and not the L1 payout Network row, which this garden does not use', !(await visible('#netRow')));
   check('...with Previewnet selected', await page.$eval('#txTog button[data-tx="previewnet"]', b => b.classList.contains('on')));
 
   setEvm();

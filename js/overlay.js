@@ -310,6 +310,7 @@ function openOverlay() {
   if (!full()) return;
   const route = routeFor(creators, tezosxNet(), payerKind());
   curRoute = route.route;
+  applyNetRow();
   if (route.route === null) { blockedByRoute(route.blocked); return; }
   if (route.route === 'tezosx') { openXOverlay(route); return; }
   xState = null; l1 = null;
@@ -547,7 +548,14 @@ function setTezosxNet(key) {
 }
 document.querySelectorAll('#txTog button').forEach(b => b.onclick = () => setTezosxNet(b.dataset.tx));
 renderTxTog();
-function applyNetRow() { for (const id of ['netRow', 'txRow']) { const r = $(id); if (r) r.style.display = netShown ? '' : 'none'; } }
+/* Only the row for the garden's own route is shown (owner, 22 Dec 2026: both at once was confusing): the Tezos X row
+   when the garden is paid on Tezos X (a 0x recipient, or an EVM wallet), the payout Network row otherwise.
+   openOverlay() calls this once the route is known, so a garden that gains or loses a 0x swaps the row. */
+function applyNetRow() {
+  const x = curRoute === 'tezosx';
+  const show = { netRow: netShown && !x, txRow: netShown && x };
+  for (const id in show) { const r = $(id); if (r) r.style.display = show[id] ? '' : 'none'; }
+}
 applyNetRow();
 document.addEventListener('keydown', e => {
   if ((e.key !== 't' && e.key !== 'T') || e.metaKey || e.ctrlKey || e.altKey) return;

@@ -481,10 +481,17 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       in the UI now reads the chosen network's own name. The `0x` pre-check cache is per network (it was not: a
       Previewnet answer could have been reused). Tests in `config.test.mjs` and `evmcheck.test.mjs`, 2 mutation cases
       (125 in total). The row is in `index.html` (txRow, after netRow); browser suite `test/browser/ui-o.mjs`, and the
-      browser stub now also fakes the Etherlink Shadownet EVM node. Not yet run.
-- [ ] Push; CI and Run workflow (`node mutate.mjs`: all 125 caught).
-- [ ] Live on Etherlink Shadownet ("t", then "Etherlink Shadownet"): (1) Temple, all-tz garden with one `0x`: add the
-      custom network first (Settings, Networks: RPC `https://michelson.etherlink.shadownet.octez.io`), connect, send,
+      browser stub now also fakes the Etherlink Shadownet EVM node.
+- [x] Tests run #77 (commit `e2ac77a`, 22 Dec): 214 unit tests pass, every browser suite passes (ui-o.mjs: 11 checks),
+      and `node mutate.mjs`: all 125 mutants caught. (Run #75 failed first: share.test.mjs evaluated the post text without
+      `tezosxNet`, and the pushed deployments.json lacked the Shadownet entry. Both fixed.)
+- [x] One row at a time (owner, 22 Dec: both rows after "t" was confusing): `applyNetRow()` in `js/overlay.js` now shows
+      the Tezos X row only for a garden paid on Tezos X, and the payout Network row only for an L1 garden; `openOverlay()`
+      calls it once the route is known. ui-o.mjs and ui-g.mjs each check that the other row stays hidden (CI not yet run).
+- [ ] Live on Etherlink Shadownet ("t", then "Etherlink Shadownet"): (1) Temple, a garden with one `0x`: add the
+      custom network first (Settings, Networks: paste the RPC `https://michelson.etherlink.shadownet.octez.io`; it is a
+      node address for the wallet, and opening it in a browser shows an error page. Checked 22 Dec: `/chains/main/chain_id`
+      answers `NetXtLrzvQDobza`), connect, send,
       check the TzKT link; (2) MetaMask on chain 127823 (the app offers to add it), same garden; (3) one garden with the
       Refuse address: the dialog should block it before the wallet opens.
 - Known gap: Kukai web has no known Etherlink Shadownet build, so Kukai is not redirected there and will likely
