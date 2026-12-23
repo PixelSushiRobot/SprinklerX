@@ -129,3 +129,10 @@ test('a garden with no 0x recipients asks nothing', async () => {
   assert.deepEqual(out.refusing, []);
   assert.deepEqual(out.unknown, []);
 });
+
+test('a check made on one network is not reused on another (Previewnet vs Etherlink Shadownet, 22 Dec 2026)', async () => {
+  _clearCache();
+  const a = '0x' + '7'.repeat(40);
+  assert.equal(await checkEvmRecipient(a, 1n, { rpc: 'https://one.example', fetchFn: async () => reply(REVERT3) }), 'refuses');
+  assert.equal(await checkEvmRecipient(a, 1n, { rpc: 'https://two.example', fetchFn: async () => reply(OK) }), 'ok');
+});

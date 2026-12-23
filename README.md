@@ -106,7 +106,7 @@ Everything here is a test-network prototype, not audited. SprinklerTz's Michelso
   `evmwallet.js` `evmtx.js` `evmsend.js` `evmcheck.js` (the EVM wallet route), `session.js` and
   `walletbar.js` (one wallet session for both kinds, and the header button).
 - `test/` has about 150 unit tests (`npm test` in that folder), and `node test/mutate.mjs` breaks the code
-  on purpose, about 123 ways, to confirm the tests catch it (see `docs/HANDOFF.md` for the last run). `npm run shape` in
+  on purpose, about 125 ways, to confirm the tests catch it (see `docs/HANDOFF.md` for the last run). `npm run shape` in
   `contracts/` asks the node whether the app's own operation is accepted by the deployed contract.
   `contracts/e2e.mjs` checks a real send against the chain: it makes fresh recipients and then confirms
   each was paid exactly its signed share and no one else was.

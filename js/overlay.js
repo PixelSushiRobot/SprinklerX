@@ -1,12 +1,12 @@
 import { $ } from './dom.js';
 import { avatarSVG } from './avatar.js';
-import { NETS, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY } from './config.js';
+import { NETS, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY, TEZOSX_KEYS, setTezosxKey } from './config.js';
 import { creators, full, computeSplit, setLastHash, countWord } from './state.js';
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, recipientCheckView, explainSendError, execute as executeX } from './tezosx.js';
 import { checkEvmRecipients } from './evmcheck.js';
 import { getSession, onSession, adoptTezos } from './session.js';
-import { renderPicker, sessionLabel, addFailedText, isRainbow, isMetaMask, RAINBOW_TIPS } from './walletbar.js';
+import { renderPicker, sessionLabel, addFailedText, isRainbow, isMetaMask, rainbowTips } from './walletbar.js';
 import { executeEvm, getBalanceWei, evmBalanceCheck } from './evmsend.js';
 import { onChain, ensureChain } from './evmwallet.js';
 import { MAX_EVM_ROUTE_RECIPIENTS } from './evmtx.js';
@@ -25,7 +25,7 @@ const shareTextFor = n => n + (n === 1 ? ' creator' : ' creators') + '. 1 pot. z
 const shareTextForTest = (n, net) => n + (n === 1 ? ' creator' : ' creators') + ', one pot, on ' + net + '. 🌱';
 /* A Tezos X send names its network by its own name, "Tezos X Previewnet" (owner, 20 Dec 2026: the audience knows
    Previewnet and Shadownet). Everyone is a "creator" (19 Dec). The card names the network too, for testing. */
-const shareTextForX = (n, hasEvm) => n + (n === 1 ? ' creator' : ' creators') + (hasEvm ? ', Tezos and EVM' : '') + ', one pot, on Tezos X Previewnet. 🌱';
+const shareTextForX = (n, hasEvm) => n + (n === 1 ? ' creator' : ' creators') + (hasEvm ? ', Tezos and EVM' : '') + ', one pot, on ' + tezosxNet().label + '. 🌱';
 /* each post = tagline + the garden link, so whoever sees it can open the same garden.
    X counts any link as 23 chars, so it always gets the garden link; Bluesky (300 chars)
    and Farcaster (320 bytes) count the whole URL, so a long raw-wallet list falls back
@@ -80,7 +80,7 @@ function showPicker() {
   });
 }
 /* a connected Tezos wallet on the other network than this garden needs */
-const netName = key => (key === TEZOSX_KEY ? 'Tezos X Previewnet' : NETS[key] && NETS[key].testnet ? NETS[key].networkName : 'Tezos mainnet');
+const netName = key => (NETS[key] && NETS[key].tezosx ? NETS[key].label : NETS[key] && NETS[key].testnet ? NETS[key].networkName : 'Tezos mainnet');
 function mismatchNote() {
   const s = getSession();
   if (!s || s.kind !== 'tezos') return '';
@@ -172,7 +172,7 @@ async function doSwitchChain() {
   const p = payer(); if (!p || p.kind !== 'evm') return;
   const b = $('switchChainBtn'); if (b) { b.disabled = true; b.textContent = 'switching…'; }
   try { await ensureChain(p.provider, tezosxNet()); $('sprinkleErr').textContent = ''; }
-  catch (e) { $('sprinkleErr').textContent = e && e.code === 'REJECTED' ? 'You declined in the wallet.' : e && e.code === 'ADD_FAILED' ? addFailedText() : "Your wallet didn't switch to Tezos X Previewnet. Switch it in the wallet and try again."; }
+  catch (e) { $('sprinkleErr').textContent = e && e.code === 'REJECTED' ? 'You declined in the wallet.' : e && e.code === 'ADD_FAILED' ? addFailedText() : "Your wallet didn't switch to " + tezosxNet().label + ". Switch it in the wallet and try again."; }
   if (xState) { xState.balance = undefined; renderWalletState(); loadXBalance(); }
 }
 function renderXWalletState() {
@@ -206,7 +206,7 @@ function renderXWalletState() {
     setBalanceRow(null);
     $('confirmBtn').disabled = true;
     note.textContent = '';
-    note.append("Your wallet isn't on Tezos X Previewnet. ");
+    note.append("Your wallet isn't on " + tezosxNet().label + '. ');
     const b = document.createElement('button'); b.type = 'button'; b.className = 'flink'; b.id = 'switchChainBtn'; b.textContent = 'switch network';
     b.onclick = doSwitchChain; note.append(b);
     return;
@@ -250,7 +250,7 @@ function renderWalletState() {
   } else {
     showPicker();
     $('confirmBtn').disabled = true;
-    note.textContent = badKT ? ktNote : planErr || mismatchNote() || 'Connect a Tezos wallet to sprinkle, or an EVM wallet to pay on Tezos X Previewnet.';
+    note.textContent = badKT ? ktNote : planErr || mismatchNote() || 'Connect a Tezos wallet to sprinkle, or an EVM wallet to pay on ' + tezosxNet().label + '.';
   }
 }
 
@@ -418,12 +418,12 @@ async function doSprinkleX() {
   }
   // Rainbow outside testnet mode says "you need some Tezos X Previewnet" and offers only a close, which reaches us as a
   // cancel (owner, 22 Dec 2026). So a cancel from Rainbow also gets the two settings to check.
-  if (r.status === 'cancelled') { restore(); err.textContent = 'you cancelled the transaction' + (evm && isRainbow(payer()) ? '. ' + RAINBOW_TIPS : ''); return; }
-  if (r.status === 'account') { restore(); err.textContent = "Your wallet hasn't allowed this site to use " + shortAddr(walletAddr) + ' on Tezos X Previewnet, so nothing was sent. In the wallet, disconnect this site, then connect again here and retry.' + (isMetaMask(payer()) ? ' (MetaMask 13.55 has a bug that causes this after adding a network.)' : ''); return; }
+  if (r.status === 'cancelled') { restore(); err.textContent = 'you cancelled the transaction' + (evm && isRainbow(payer()) ? '. ' + rainbowTips() : ''); return; }
+  if (r.status === 'account') { restore(); err.textContent = "Your wallet hasn't allowed this site to use " + shortAddr(walletAddr) + ' on ' + tezosxNet().label + ', so nothing was sent. In the wallet, disconnect this site, then connect again here and retry.' + (isMetaMask(payer()) ? ' (MetaMask 13.55 has a bug that causes this after adding a network.)' : ''); return; }
   if (r.status === 'error') {
     console.error('[sprinkler x] tezos x send failed:', r.error);
     restore();
-    err.textContent = evm ? 'The wallet could not send this, so nothing was sent' + (r.error && r.error.message ? ': ' + r.error.message : '.') + (isRainbow(payer()) ? ' ' + RAINBOW_TIPS : '') : explainSendError(r.error);
+    err.textContent = evm ? 'The wallet could not send this, so nothing was sent' + (r.error && r.error.message ? ': ' + r.error.message : '.') + (isRainbow(payer()) ? ' ' + rainbowTips() : '') : explainSendError(r.error);
     return;
   }
   if (r.status === 'unknown-hash') {
@@ -454,7 +454,7 @@ async function doSprinkleX() {
   const plan = r.plan, n = plan.recipients.length;
   setLastHash(r.hash);
   shareText = shareTextForX(n, plan.recipients.some(x => x.kind === 'evm'));
-  $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' creator' : ' creators') + ' on Tezos X Previewnet.';
+  $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' creator' : ' creators') + ' on ' + tezosxNet().label + '.';
   $('txLink').href = txHref(r.hash); $('txLink').style.display = '';   // r.hash is a checked operation or transaction hash here
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
@@ -532,7 +532,22 @@ renderNetLabel();
    Network row stays out of the confirm dialog until you press "t" (a testing
    affordance for switching to Shadownet). Ignored while typing in a field. */
 let netShown = false;
-function applyNetRow() { const r = $('netRow'); if (r) r.style.display = netShown ? '' : 'none'; }
+/* The Tezos X network, under the same hidden "t" (owner, 22 Dec 2026): Tezos X Previewnet by default, or Etherlink
+   Shadownet Testnet. The row (#txRow) is in index.html, after the payout Network row; its buttons carry the
+   js/config.js keys in data-tx. Picking one rebuilds an open dialog, so its route, plan, contract and balance are for
+   the new network; a wallet connected for the other one is shown as such (mismatchNote, or the EVM "switch
+   network" line). A button whose key is not a Tezos X network does nothing (setTezosxKey ignores it). */
+function renderTxTog() { document.querySelectorAll('#txTog button').forEach(b => b.classList.toggle('on', b.dataset.tx === TEZOSX_KEY)); }
+function setTezosxNet(key) {
+  if (key === TEZOSX_KEY || xSending || !TEZOSX_KEYS.includes(key)) return;
+  setTezosxKey(key); renderTxTog();
+  console.info('[sprinkler x] Tezos X network:', key);
+  if ($('overlay').classList.contains('show') && $('confirmPane').style.display !== 'none') openOverlay();
+  else renderWalletState();
+}
+document.querySelectorAll('#txTog button').forEach(b => b.onclick = () => setTezosxNet(b.dataset.tx));
+renderTxTog();
+function applyNetRow() { for (const id of ['netRow', 'txRow']) { const r = $(id); if (r) r.style.display = netShown ? '' : 'none'; } }
 applyNetRow();
 document.addEventListener('keydown', e => {
   if ((e.key !== 't' && e.key !== 'T') || e.metaKey || e.ctrlKey || e.altKey) return;

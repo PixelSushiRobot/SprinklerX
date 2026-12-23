@@ -44,7 +44,7 @@ export function classifyEstimate(json) {
 /* One recipient. Never throws, never waits longer than `timeoutMs`. Returns 'ok' | 'refuses' | 'unknown'. */
 export async function checkEvmRecipient(addr, mutez, { rpc, fetchFn = fetch, timeoutMs = 6000 } = {}) {
   if (!rpc) return 'unknown';
-  const key = String(addr).toLowerCase() + ':' + String(mutez);
+  const key = String(rpc) + ':' + String(addr).toLowerCase() + ':' + String(mutez);   // per network: the same 0x can differ
   if (cache.has(key)) return cache.get(key);
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;

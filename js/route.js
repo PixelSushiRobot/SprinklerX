@@ -10,6 +10,7 @@
    balances or wallets; those checks come after a route is chosen. */
 
 /* creators: the garden. tezosx: { enabled, contract } from config. payer: 'tezos' | 'evm'. */
+import { tezosxNet } from './config.js';
 export function chooseRoute(creators, tezosx, payer = 'tezos') {
   const fromEvm = payer === 'evm';
   const hasEvm = creators.some(c => c.kind === 'evm');
@@ -35,4 +36,4 @@ export function chooseRoute(creators, tezosx, payer = 'tezos') {
   return { route: 'tezosx', contract: tezosx.contract };
 }
 
-export const routeLabel = route => route === 'tezosx' ? 'Tezos X Previewnet' : route === 'l1' ? 'Tezos' : '';
+export const routeLabel = route => route === 'tezosx' ? tezosxNet().label : route === 'l1' ? 'Tezos' : '';

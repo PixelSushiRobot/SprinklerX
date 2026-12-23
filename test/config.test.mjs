@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { NETS, TEZOSX_KEY, tezosxNet, accountOnNet } from '../js/config.js';
+import { NETS, TEZOSX_KEY, TEZOSX_KEYS, setTezosxKey, tezosxNet, accountOnNet } from '../js/config.js';
+import { routeLabel } from '../js/route.js';
 
 const deployments = JSON.parse(fs.readFileSync(new URL('../contracts/deployments.json', import.meta.url), 'utf8'));
 
@@ -54,4 +55,38 @@ test('accountOnNet accepts the forms the wallets reported, and nothing else', ()
   ]) assert.equal(accountOnNet(wrong, net), false, JSON.stringify(wrong));
   assert.equal(accountOnNet({ network: { type: 'tezosx-previewnet' } }, NETS.mainnet), false);
   assert.equal(accountOnNet({ network: { type: 'tezosx-previewnet' } }, undefined), false);
+});
+
+/* Etherlink Shadownet Testnet, a hidden test choice for the Tezos X route (owner, 22 Dec 2026). */
+test('Etherlink Shadownet: deployed contract, its own chain, and the endpoints from docs.etherlink.com', () => {
+  const n = NETS['etherlink-shadownet'];
+  assert.equal(n.contract, deployments.networks['etherlink-shadownet'].address);
+  assert.equal(n.tezosx, true); assert.equal(n.testnet, true); assert.equal(n.enabled, true);
+  assert.equal(n.label, 'Etherlink Shadownet');
+  assert.equal(n.network, 'custom'); assert.deepEqual(n.ids, ['etherlink-shadownet']);
+  assert.equal(n.rpc, 'https://michelson.etherlink.shadownet.octez.io');
+  assert.equal(n.api, 'https://api.shadownet.etherlink.tzkt.io/v1');
+  assert.equal(n.evmRpc, 'https://node.shadownet.etherlink.com');
+  assert.equal(n.evmChainId, 127823);
+  assert.equal(n.evmGateway, NETS.previewnet.evmGateway);
+  assert.equal(n.evmExplorer, 'https://shadownet.explorer.etherlink.com');
+  assert.equal(n.kukaiLink, undefined);   // no Kukai web build known for it
+  assert.notEqual(n.contract, NETS.previewnet.contract);
+  assert.notEqual(n.evmChainId, NETS.previewnet.evmChainId);
+});
+
+test('the Tezos X network: Previewnet by default, switchable only to another Tezos X network', () => {
+  assert.deepEqual(TEZOSX_KEYS, ['previewnet', 'etherlink-shadownet']);
+  try {
+    setTezosxKey('etherlink-shadownet');
+    assert.equal(TEZOSX_KEY, 'etherlink-shadownet');   // a live binding: importers see the switch
+    assert.equal(tezosxNet(), NETS['etherlink-shadownet']);
+    assert.equal(routeLabel('tezosx'), 'Etherlink Shadownet');
+    for (const bad of ['mainnet', 'shadownet', 'nope', undefined]) {
+      setTezosxKey(bad);
+      assert.equal(tezosxNet(), NETS['etherlink-shadownet'], String(bad));   // ignored: not a Tezos X network
+    }
+  } finally { setTezosxKey('previewnet'); }
+  assert.equal(tezosxNet(), NETS.previewnet);
+  assert.equal(routeLabel('tezosx'), 'Tezos X Previewnet');
 });

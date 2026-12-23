@@ -21,7 +21,7 @@ export const isRainbow = w => !!w && (/^me\.rainbow/i.test(w.walletId || w.rdns 
 /* Shown when a send from Rainbow fails or is cancelled (owner, 14 and 22 Dec 2026): Rainbow adds a network as mainnet unless it is
    marked as a testnet, and counts a Previewnet balance only in testnet mode, so it can refuse a send for "not enough".
    Its "you need some Tezos X Previewnet" screen has only a close button, which the page sees as a cancel. */
-export const RAINBOW_TIPS = 'Using Rainbow? If it said you need some Tezos X Previewnet, check two things in Rainbow, then try again: Tezos X Previewnet is set as a Testnet in its network settings, and Testnet mode is turned on.';
+export const rainbowTips = (n = tezosxNet().label) => `Using Rainbow? If it said you need some ${n}, check two things in Rainbow, then try again: ${n} is set as a Testnet in its network settings, and Testnet mode is turned on.`;
 export const isMetaMask = w => !!w && (/^io\.metamask/i.test(w.walletId || w.rdns || '') || /metamask/i.test(w.name || ''));
 
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
@@ -37,7 +37,7 @@ export function sessionLabel(s) {
 }
 
 /* The wallet refused to add the network: give the details to add it by hand. */
-export const addFailedText = () => "Your wallet couldn't add Tezos X Previewnet. Add it in the wallet's network settings (" + manualChainText(tezosxNet()) + '), then connect again.';
+export const addFailedText = () => "Your wallet couldn't add " + tezosxNet().label + ". Add it in the wallet's network settings (" + manualChainText(tezosxNet()) + '), then connect again.';
 
 /* One plain sentence for a failed connect. Tezos wording is the one the dialog always used. */
 export function connectErrorText(e, kind) {
@@ -45,11 +45,11 @@ export function connectErrorText(e, kind) {
   if (e && e.code === 'REJECTED') return 'You declined in the wallet.';
   if (e && e.code === 'NO_ACCOUNT') return "The wallet didn't share an account. Unlock it and try again.";
   if (kind === 'evm') {
-    if (e && e.code === 'WRONG_NETWORK') return "Your wallet didn't switch to Tezos X Previewnet. Switch it in the wallet and try again.";
+    if (e && e.code === 'WRONG_NETWORK') return "Your wallet didn't switch to " + tezosxNet().label + ". Switch it in the wallet and try again.";
     if (e && e.code === 'ADD_FAILED') return addFailedText();
     return 'The wallet could not connect' + (m ? ': ' + m : '.');
   }
-  if (e && e.code === 'WRONG_NETWORK') return 'That wallet account is on a different network. Switch it to Tezos X Previewnet in the wallet, or use another account.';
+  if (e && e.code === 'WRONG_NETWORK') return 'That wallet account is on a different network. Switch it to ' + tezosxNet().label + ' in the wallet, or use another account.';
   if ((e && e.code === 'LOAD') || /load|unavailable|library/i.test(m)) return "wallet library didn't load — hard-refresh and try again";
   if (e && (e.errorType === 'ABORTED_ERROR' || /abort|cancel|closed the modal/i.test(m))) return 'connection cancelled — try again';
   return 'wallet error: ' + (m || 'unknown — see console');

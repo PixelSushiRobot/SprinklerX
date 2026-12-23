@@ -143,6 +143,9 @@ const MUTANTS = [
   ['js/evmsend.js', "rc[k] != null && expect[k] && !sameHexAddr(rc[k], expect[k])", 'false', 'believe any receipt the hash points to'],
   // Kukai web on Tezos X (js/kukai-link.js): only the exact SDK host is rewritten
   ['js/kukai-link.js', "!(next === '' ||", '!(false ||', 'rewrite look-alike Kukai hosts'],
+  // a second Tezos X network, Etherlink Shadownet (hidden toggle, 22 Dec 2026)
+  ['js/evmcheck.js', "String(rpc) + ':' + ", '', 'reuse a 0x check made on another network'],
+  ['js/config.js', 'if (NETS[key] && NETS[key].tezosx) TEZOSX_KEY = key;', 'TEZOSX_KEY = key;', 'switch the Tezos X route to a network that is not Tezos X'],
 ];
 // Not here, on purpose: the send guard in js/overlay.js (`if (recipientCheckView(...).block) return;`). overlay.js
 // touches the DOM and has no unit tests; the browser suite ui-m.mjs covers it ("forcing a click still sends nothing").

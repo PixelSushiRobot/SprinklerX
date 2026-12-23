@@ -37,9 +37,33 @@ export const NETS = {
     tezosx: true,
     enabled: true,
     contract: 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK'
+  },
+  /* Etherlink Shadownet Testnet (the Michelson side), the testnet that tracks the Etherlink Mainnet kernel. A hidden
+     test option (owner, 22 Dec 2026): press "t" in the dialog, then pick it in the "Tezos X" row (index.html #txTog, data-tx = this key). Same SprinklerTz code
+     (deployed 22 Dec, `--verify` matches the pin, contracts/test.mjs 19/19). Endpoints from docs.etherlink.com,
+     network information (Michelson and EVM). No Kukai web build is known for it, so Kukai is not redirected. */
+  'etherlink-shadownet': {
+    network: 'custom', networkName: 'etherlink-shadownet', ids: ['etherlink-shadownet'],
+    label: 'Etherlink Shadownet',
+    rpc: 'https://michelson.etherlink.shadownet.octez.io',
+    api: 'https://api.shadownet.etherlink.tzkt.io/v1',
+    explorer: 'https://shadownet.etherlink.tzkt.io',
+    evmRpc: 'https://node.shadownet.etherlink.com',
+    evmChainId: 127823,
+    evmChainName: 'Etherlink Shadownet Testnet',
+    evmGateway: '0xff00000000000000000000000000000000000007',
+    evmExplorer: 'https://shadownet.explorer.etherlink.com',
+    testnet: true,
+    tezosx: true,
+    enabled: true,
+    contract: 'KT1BnEzWJZeuUqNUuNCLDPPGHgjkxQUtHzea'
   }
 };
-export const TEZOSX_KEY = 'previewnet';
+/* The network a garden with a 0x recipient is paid on. Previewnet unless the hidden "Tezos X" toggle picks another.
+   `export let`: modules that import TEZOSX_KEY see the current value (an ES module live binding). */
+export let TEZOSX_KEY = 'previewnet';
+export const TEZOSX_KEYS = Object.keys(NETS).filter(k => NETS[k].tezosx);
+export const setTezosxKey = key => { if (NETS[key] && NETS[key].tezosx) TEZOSX_KEY = key; };
 export const tezosxNet = () => NETS[TEZOSX_KEY];
 
 /* Is a connected account on the network we expect? A wallet reports its network as `type`, and

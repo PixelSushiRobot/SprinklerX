@@ -77,7 +77,7 @@ const setBalance = b => { balance = b; };
    a suite says otherwise. evmMode: 'ok' | 'down' (503) | 'hang' (no answer); evmRefusing: lowercase
    addresses that answer "execution reverted". */
 let evmMode = 'ok', evmRefusing = new Set(), evmAsked = [];
-await page.route('https://evm.previewnet.tezosx.nomadic-labs.com/**', r => {
+const evmNode = r => {
   const cors = { 'access-control-allow-origin': '*' };
   let to = '';
   try { to = JSON.parse(r.request().postData() || '{}').params[0].to; } catch (e) { /* not ours */ }
@@ -88,7 +88,9 @@ await page.route('https://evm.previewnet.tezosx.nomadic-labs.com/**', r => {
     ? { jsonrpc: '2.0', id: 1, error: { code: 3, message: 'execution reverted', data: '0x' } }
     : { jsonrpc: '2.0', id: 1, result: '0x98496' };
   return r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
-});
+};
+// the same stub for every Tezos X network's EVM node (Etherlink Shadownet added 22 Dec 2026), so nothing reaches a real one
+for (const host of ['https://evm.previewnet.tezosx.nomadic-labs.com/**', 'https://node.shadownet.etherlink.com/**']) await page.route(host, evmNode);
 const setEvm = ({ mode = 'ok', refusing = [] } = {}) => { evmMode = mode; evmRefusing = new Set(refusing.map(a => a.toLowerCase())); evmAsked = []; };
 const evmAskedList = () => [...evmAsked];
 const setOp = s => { opStatus = s; };

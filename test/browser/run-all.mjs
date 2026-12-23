@@ -26,6 +26,7 @@ const SUITES = [
   ['ui-k.mjs', 'names and avatars for 0x (Web3.bio, stubbed)'],
   ['ui-m.mjs', '0x pre-check: refusing recipient, node down or slow'],
   ['ui-n.mjs', 'EVM wallet: header, picker, connect, send, remembered'],
+  ['ui-o.mjs', 'the hidden Tezos X toggle: Previewnet or Etherlink Shadownet'],
 ];
 
 let failed = 0;

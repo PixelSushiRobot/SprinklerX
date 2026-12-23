@@ -76,7 +76,7 @@ Network and contract facts live in `js/config.js` (`NETS.previewnet`) and `contr
 cd test && npm install
 npm test                  # about 150 unit tests
 npm run browser           # the test/browser/ui-*.mjs suites, stubbed wallet; needs Chrome: npx playwright-core install chromium
-node mutate.mjs           # about 123 deliberate code breakages; every one should be CAUGHT (slow)
+node mutate.mjs           # about 125 deliberate code breakages; every one should be CAUGHT (slow)
 cd ../contracts && npm install
 node deploy.mjs previewnet --verify   # the deployed code still matches the pinned hash
 ```
@@ -150,11 +150,19 @@ for this app, so the app stays on 5.0.5 with `js/kukai-link.js`; trap 2).
    **Next (picked 22 Dec 2026): Etherlink Shadownet Testnet**, the testnet that tracks the mainnet kernel. Read-only
    check done 22 Dec: protocol `PsUshuai`, gateway `KT18oDJ…` with the same `%call_evm` type, EVM gateway
    `0xff00…0007`, EVM chain 127823. `contracts/lib.mjs` now knows `etherlink-shadownet`. Steps: (a) owner funds a
-   throwaway tz1 there (no Michelson faucet yet: bridge tez from Tezos Shadownet L1, docs.etherlink.com "Bridging"
-   for the Michelson interface); (b) `npm run deploy -- etherlink-shadownet`, then `--verify`; (c)
+   throwaway tz1 there: Tezos Shadownet faucet (faucet.shadownet.teztnets.com) to that tz1 on L1, then the bridge at
+   shadownet.bridge.etherlink.com/tezos, "Michelson" tab, "Connect Tezos" (deposits to the same tz1; docs.etherlink.com
+   "Bridging"
+   for the Michelson interface; deploy needs at least 0.3 tez); (b) `npm run deploy -- etherlink-shadownet`, then `--verify`; (c)
    `npm test -- etherlink-shadownet` (the 19 contract cases; one, "a failing 0x", uses `0x2306c836…80af`, a contract
    without `receive()` that exists on Previewnet only: give it a Shadownet equivalent first, or that case will
    fail); (d) only then add the network to `js/config.js` and the
+   **22 Dec (owner): (a) to (c) done.** Deployed `KT1BnEzWJZeuUqNUuNCLDPPGHgjkxQUtHzea` (op `ooZhB2V9…`), `--verify`
+   matches the pin. Contract tests: 18 passed; the refusing-recipient case failed because its Previewnet address is an
+   empty account on Shadownet, as expected. That address is now per network (`refusingEvm` in `contracts/lib.mjs`);
+   without one the case is SKIPPED, not failed. `contract Refuse {}` deployed on Etherlink Shadownet (Remix, owner,
+   22 Dec) at `0x1433d0A331287b7ef693160dEF75800A7e3D53F6`, set as `refusingEvm`. To do:
+   rerun `npm test -- etherlink-shadownet`: **19 passed, 0 failed (owner, 22 Dec).** Then (d).
    app, as a hidden test option like Shadownet L1.
 6. **Smaller:** typed EVM names (`vitalik.eth`); Kukai mobile and Umami tests; update the site and GitHub
    description now that EVM wallets work; measure the EVM route's limit for `0x` recipients.
@@ -462,3 +470,22 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       here); likely `ws`, pulled in by `ethers`. Bumped `ethers` 6.17.0 → 6.18.0 (latest; it pins `ws` 8.23.1, other
       dependencies unchanged) in `test/package.json` and `package-lock.json`, checksums from the npm registry. Push,
       then check the `npm ci` step. Closed: tests run #72 (commit `35c8631`): "found 0 vulnerabilities", tests passed.
+
+### 22 Dec 2026: Etherlink Shadownet in the app (hidden test option)
+
+- [x] Contract on Etherlink Shadownet: `KT1BnEzWJZeuUqNUuNCLDPPGHgjkxQUtHzea`, code matches the pin, contract tests 19/19
+      (owner). Refusing `0x` there: `0x1433d0A331287b7ef693160dEF75800A7e3D53F6` (`contract Refuse {}`).
+- [x] App (owner picked "hidden toggle"): `NETS['etherlink-shadownet']` in `js/config.js`; `TEZOSX_KEY` is now a live
+      binding set by `setTezosxKey`, Previewnet by default. Press "t" in the dialog: under "Network" a new "Tezos X" row
+      picks Previewnet or Etherlink Shadownet; an open dialog is rebuilt for the new network. Every "Tezos X Previewnet"
+      in the UI now reads the chosen network's own name. The `0x` pre-check cache is per network (it was not: a
+      Previewnet answer could have been reused). Tests in `config.test.mjs` and `evmcheck.test.mjs`, 2 mutation cases
+      (125 in total). The row is in `index.html` (txRow, after netRow); browser suite `test/browser/ui-o.mjs`, and the
+      browser stub now also fakes the Etherlink Shadownet EVM node. Not yet run.
+- [ ] Push; CI and Run workflow (`node mutate.mjs`: all 125 caught).
+- [ ] Live on Etherlink Shadownet ("t", then "Etherlink Shadownet"): (1) Temple, all-tz garden with one `0x`: add the
+      custom network first (Settings, Networks: RPC `https://michelson.etherlink.shadownet.octez.io`), connect, send,
+      check the TzKT link; (2) MetaMask on chain 127823 (the app offers to add it), same garden; (3) one garden with the
+      Refuse address: the dialog should block it before the wallet opens.
+- Known gap: Kukai web has no known Etherlink Shadownet build, so Kukai is not redirected there and will likely
+  refuse. Not tested.

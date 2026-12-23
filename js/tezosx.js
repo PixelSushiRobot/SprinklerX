@@ -8,6 +8,8 @@ import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { splitOperation, assertOperationMatchesPlan } from './micheline.js';
 import { chooseRoute } from './route.js';
 import { isOperationHash } from './chain.js';
+import { tezosxNet } from './config.js';
+const xName = () => tezosxNet().label;   // the chosen Tezos X network's own name (js/config.js)
 
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 
@@ -42,9 +44,9 @@ export function warnings(plan, creators) {
 export function destinationNote(plan) {
   const nEvm = plan.recipients.filter(r => r.kind === 'evm').length;
   const where = nEvm === plan.recipients.length
-    ? 'Everyone here is paid on Tezos X Previewnet.'
-    : `${nEvm} of the ${plan.recipients.length} creators have EVM addresses. Everyone is paid on Tezos X Previewnet.`;
-  return `${where} Tez sent to a tz address arrives in that address's Tezos X account, not on Tezos L1.`;
+    ? `Everyone here is paid on ${xName()}.`
+    : `${nEvm} of the ${plan.recipients.length} creators have EVM addresses. Everyone is paid on ${xName()}.`;
+  return `${where} Tez sent to a tz address arrives in that address's account on ${xName()}, not on Tezos L1.`;
 }
 
 /* What the dialog says about the 0x pre-check (js/evmcheck.js), as data the overlay draws.
@@ -149,7 +151,7 @@ export function explainSendError(e) {
   catch (_) { return 'The wallet reported an error and returned no transaction, so nothing is known to have been sent. Try again, or see the browser console for details.'; }
 }
 function explainSendErrorUnsafe(e) {
-  if (e && e.code === 'WRONG_NETWORK') return 'That wallet account is on a different network. Switch it to Tezos X Previewnet in the wallet.';
+  if (e && e.code === 'WRONG_NETWORK') return `That wallet account is on a different network. Switch it to ${xName()} in the wallet.`;
   const t = errorText(e);
   // a recipient the network would not pay: the node's own estimation failed on the cross-runtime call
   if (/gateway_error|Cross-runtime call failed|Gateway problem|Invalid EVM address|BAD_RECIPIENT/i.test(t)) {
