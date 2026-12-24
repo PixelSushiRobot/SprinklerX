@@ -25,7 +25,7 @@ const shareTextFor = n => n + (n === 1 ? ' creator' : ' creators') + '. 1 pot. z
 const shareTextForTest = (n, net) => n + (n === 1 ? ' creator' : ' creators') + ', one pot, on ' + net + '. 🌱';
 /* A Tezos X send names its network by its own name, "Tezos X Previewnet" (owner, 20 Dec 2026: the audience knows
    Previewnet and Shadownet). Everyone is a "creator" (19 Dec). The card names the network too, for testing. */
-const shareTextForX = (n, hasEvm) => n + (n === 1 ? ' creator' : ' creators') + (hasEvm ? ', Tezos and EVM' : '') + ', one pot, on ' + tezosxNet().label + '. 🌱';
+const shareTextForX = (n, hasEvm) => n + (n === 1 ? ' creator' : ' creators') + (hasEvm ? ', Tezos and EVM' : '') + (tezosxNet().testnet ? ', one pot, on ' + tezosxNet().label : ', one pot') + '. 🌱';
 /* each post = tagline + the garden link, so whoever sees it can open the same garden.
    X counts any link as 23 chars, so it always gets the garden link; Bluesky (300 chars)
    and Farcaster (320 bytes) count the whole URL, so a long raw-wallet list falls back
@@ -215,7 +215,7 @@ function renderXWalletState() {
   note.textContent = !ready ? (creators.some(c => c._err) ? 'Remove the flagged recipient to continue.' : 'Resolving addresses — one moment.')
     : rv.block ? rv.note
       : tooMany ? `An EVM wallet can pay up to ${MAX_EVM_ROUTE_RECIPIENTS} recipients at once for now. Remove some to continue.`
-        : check.ok ? 'Test network only. Your wallet has the final say.'
+        : check.ok ? (net.testnet ? 'Test network only. Your wallet has the final say.' : 'Your wallet signs. Your XTZ stays yours.')
           : "Couldn't read your balance on Tezos X just now, so nothing can be sent yet.";
 }
 
@@ -459,12 +459,12 @@ async function doSprinkleX() {
   const plan = r.plan, n = plan.recipients.length;
   setLastHash(r.hash);
   shareText = shareTextForX(n, plan.recipients.some(x => x.kind === 'evm'));
-  $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' creator' : ' creators') + ' on ' + tezosxNet().label + '.';
+  $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' creator' : ' creators') + (tezosxNet().testnet ? ' on ' + tezosxNet().label : '') + '.';
   $('txLink').href = txHref(r.hash); $('txLink').style.display = '';   // r.hash is a checked operation or transaction hash here
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();
-  renderGarden(formatMutez(plan.potMutez), 'ON TEZOS X PREVIEWNET');   // the card names the network, for testing
+  renderGarden(formatMutez(plan.potMutez), tezosxNet().testnet ? 'ON ' + tezosxNet().label.toUpperCase() : '');   // a test network is named; nothing on mainnet
   $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText('x'));
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));

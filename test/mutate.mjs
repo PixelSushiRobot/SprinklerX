@@ -39,6 +39,7 @@ const MUTANTS = [
   ['js/tezosx.js', 'assertOperationMatchesPlan(op, plan, net.contract);', '', 'skip the operation-matches-plan check'],
   ['js/tezosx.js', "kind === 'evm' ? ['faucet', 'bridge'] : ['bridge', 'faucet']", "['faucet', 'bridge']", 'send a tz account to a faucet that only funds 0x accounts'],
   ['js/tezosx.js', "l.linkText === 'bridge' && kind === 'tezos'", "l.linkText === 'bridge'", 'give an EVM wallet the tz-account bridge note'],
+  ['js/tezosx.js', "net && net.testnet ? 'test XTZ' : 'XTZ'", "'test XTZ'", 'call real tez "test XTZ" on mainnet'],
   ['js/plan.js', 'balance >= need, balance', 'balance > need, balance', 'balance check off by one'],
   ['js/plan.js', 'if (balance === null || balance === undefined) return { ok: false', 'if (balance === null || balance === undefined) return { ok: true', 'treat an unreadable balance as enough'],
   ['js/chain.js', "if (/^\\d+$/.test(String(v))) return BigInt(v);", 'return BigInt(v);', 'accept a non-numeric balance'],
@@ -62,7 +63,7 @@ const MUTANTS = [
   ['js/chain.js', '[1-9A-HJ-NP-Za-km-z]{50}$/', '.{50}$/', 'accept any 50 characters as an operation hash'],
   ['js/chain.js', '/^o[1-9A-HJ-NP-Za-km-z]{50}$/', '/^o[1-9A-HJ-NP-Za-km-z]{50}/', 'accept trailing characters after a hash'],
   ['js/tezosx.js', "if (check.unknown) return { text: 'unavailable', retry: true };", "if (check.unknown) return { text: '0 XTZ', retry: true };", 'show 0 when the balance could not be read'],
-  ['js/tezosx.js', 'if (check.ok) return { text: have };', 'if (check.ok) return { text: `${have}. This needs about ${formatMutez(check.need)} XTZ including fees.` };', 'bring back the long balance description'],
+  ['js/tezosx.js', 'return check.ok ? { text } : { text, short: true };', "return check.ok ? { text } : { text: text + ' · needs about ' + formatMutez(check.need) + ' XTZ', short: true };", 'put "needs about" back on the Balance row (owner, 23 Dec 2026: just the balance)'],
   // names and avatars for 0x addresses
   ['js/evmprofile.js', 'e.address.toLowerCase() === want &&', '', 'use a profile that belongs to a different address'],
   ['js/evmprofile.js', "/^https:\\/\\/[^\\s\"'<>]+$/.test(u)", '/^https?:\\/\\//.test(u)', 'allow an http avatar or one with a quote in it'],
@@ -147,7 +148,8 @@ const MUTANTS = [
   ['js/kukai-link.js', "!(next === '' ||", '!(false ||', 'rewrite look-alike Kukai hosts'],
   // a second Tezos X network, Etherlink Shadownet (hidden toggle, 22 Dec 2026)
   ['js/evmcheck.js', "String(rpc) + ':' + ", '', 'reuse a 0x check made on another network'],
-  ['js/config.js', 'if (NETS[key] && NETS[key].tezosx) TEZOSX_KEY = key;', 'TEZOSX_KEY = key;', 'switch the Tezos X route to a network that is not Tezos X'],
+  ['js/config.js', 'if (TEZOSX_KEYS.includes(key)) TEZOSX_KEY = key;', 'TEZOSX_KEY = key;', 'switch the Tezos X route to a network that is not Tezos X'],
+  ['js/config.js', "NETS[k].tezosx && NETS[k].enabled)", 'NETS[k].tezosx)', 'let the prepared, switched-off Etherlink Mainnet entry be picked'],
 ];
 // Not here, on purpose: the send guard in js/overlay.js (`if (recipientCheckView(...).block) return;`). overlay.js
 // touches the DOM and has no unit tests; the browser suite ui-m.mjs covers it ("forcing a click still sends nothing").

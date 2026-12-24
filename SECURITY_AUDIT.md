@@ -501,5 +501,5 @@ and the EVM branch of `doSprinkleX` in `js/overlay.js`.
 - **The page and its config are trusted** (gateway, contract, chain id, node URLs in `js/config.js`), as for the
   Tezos route and the CDN pin in finding #3.
 - **The EVM node decides what "applied" means** for the success screen (see "Node reads are advisory").
-- **Dev tooling:** `npm ci` in `test/` reports 2 high-severity advisories (tests run #68, 22 Dec). That folder is test
+- **Dev tooling:** `npm ci` in `test/` reported 2 high-severity advisories (tests run #68, 22 Dec); cleared by updating `ethers` to 6.18.0 (and with it `ws` to 8.23.1): run #72, "found 0 vulnerabilities". That folder is test
   tooling only and none of it ships with the site; the packages were not identified in this review (`npm audit` there).

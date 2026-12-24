@@ -104,11 +104,12 @@ export function fundLink(net, kind = 'tezos') {
    EVM balance doesn't count (owner, 23 Dec 2026: Temple showed 0.897 XTZ for its EVM account while the dialog said 0). */
 export function shortNote(net, kind, need) {
   const needs = `This send needs about ${formatMutez(need)} XTZ`;
+  const xtz = net && net.testnet ? 'test XTZ' : 'XTZ';   // real tez on mainnet is not "test XTZ" (24 Dec 2026)
   const l = fundLink(net, kind);
   if (!l) return { before: needs + '.', link: null, after: '' };
   if (l.linkText === 'bridge' && kind === 'tezos')
-    return { before: needs + ' in this tz account. Add test XTZ with the ', link: l, after: " (Michelson tab). Your wallet's EVM balance doesn't count here." };
-  return { before: needs + '. Get test XTZ from the ', link: l, after: '.' };
+    return { before: needs + ` in this tz account. Add ${xtz} with the `, link: l, after: " (Michelson tab). Your wallet's EVM balance doesn't count here." };
+  return { before: needs + `. Get ${xtz} from the `, link: l, after: '.' };
 }
 
 /* Wallets wrap the same failure in different shapes (Temple nests the node's error several levels

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { NETS, TEZOSX_KEY, TEZOSX_KEYS, setTezosxKey, tezosxNet, accountOnNet } from '../js/config.js';
 import { routeLabel } from '../js/route.js';
+import { routeFor } from '../js/tezosx.js';
 
 const deployments = JSON.parse(fs.readFileSync(new URL('../contracts/deployments.json', import.meta.url), 'utf8'));
 
@@ -89,4 +90,28 @@ test('the Tezos X network: Previewnet by default, switchable only to another Tez
   } finally { setTezosxKey('previewnet'); }
   assert.equal(tezosxNet(), NETS.previewnet);
   assert.equal(routeLabel('tezosx'), 'Tezos X Previewnet');
+});
+
+test('Etherlink Mainnet is prepared but switched off: it cannot be picked or paid on (24 Dec 2026)', () => {
+  const n = NETS.etherlink;
+  assert.equal(n.tezosx, true); assert.equal(n.testnet, false);
+  assert.equal(n.enabled, false);
+  assert.equal(n.contract, undefined);   // set only after the audit and a mainnet deploy
+  assert.equal(deployments.networks.etherlink, undefined);
+  assert.ok(!TEZOSX_KEYS.includes('etherlink'));
+  try {
+    setTezosxKey('etherlink');
+    assert.equal(tezosxNet(), NETS.previewnet);   // refused: still Previewnet
+  } finally { setTezosxKey('previewnet'); }
+  // even if it were picked, a 0x garden is blocked, not sent
+  const r = routeFor([{ kind: 'evm', addr: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', name: 'a' }], n, 'tezos');
+  assert.equal(r.route, null);
+  // the endpoints from docs.etherlink.com (Michelson and EVM network information, read 24 Dec 2026)
+  assert.equal(n.rpc, 'https://michelson.etherlink.mainnet.octez.io');
+  assert.equal(n.api, 'https://api.etherlink.tzkt.io/v1');
+  assert.equal(n.evmRpc, 'https://node.mainnet.etherlink.com');
+  assert.equal(n.evmChainId, 42793);
+  assert.equal(n.evmGateway, '0xff00000000000000000000000000000000000007');
+  assert.equal(n.faucet, undefined);   // real tez: no faucet
+  assert.match(n.bridge, /^https:\/\/bridge\.etherlink\.com\//);
 });

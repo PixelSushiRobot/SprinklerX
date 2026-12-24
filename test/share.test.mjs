@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { tezosxNet, setTezosxKey } from '../js/config.js';
+import { NETS, tezosxNet, setTezosxKey } from '../js/config.js';
 
 /* overlay.js touches the page when it loads, so its share strings can't be imported here. They are
    read out of the source instead and evaluated alone: a regression in the wording or the length
@@ -44,6 +44,15 @@ test('a post sent on Etherlink Shadownet names it, and stays as short (22 Dec 20
   } finally { setTezosxKey('previewnet'); }
 });
 
+test('a Tezos X post on mainnet names no network, like an L1 mainnet post (24 Dec 2026)', () => {
+  // the prepared Etherlink entry cannot be picked (it is switched off), so read the text with it passed in directly
+  const m = new RegExp('const shareTextForX = ([^\\n]+);').exec(src);
+  const onMain = new Function('tezosxNet', 'return (' + m[1] + ');')(() => NETS.etherlink);
+  assert.equal(onMain(2, true), '2 creators, Tezos and EVM, one pot. 🌱');
+  assert.equal(onMain(1, false), '1 creator, one pot. 🌱');
+  assert.doesNotMatch(onMain(100, true), /Etherlink|test|net/i);
+});
+
 test('the original post text for an all-tz send is unchanged', () => {
   assert.equal(shareTextFor(1), '1 creator. 1 pot. zero spreadsheets. 🌱');
   assert.equal(shareTextFor(9), '9 creators. 1 pot. zero spreadsheets. 🌱');
@@ -58,12 +67,14 @@ test('an L1 post on a test network names it, and stays short', () => {
 
 test('the card names the test network on every route, and nothing on mainnet (owner, 19 Dec 2026)', () => {
   const o = fs.readFileSync(new URL('../js/overlay.js', import.meta.url), 'utf8');
-  assert.match(o, /renderGarden\(formatMutez\(plan\.potMutez\), 'ON TEZOS X PREVIEWNET'\)/);
+  // the Tezos X card names the chosen test network (it said PREVIEWNET even on Etherlink Shadownet until 24 Dec), and nothing on mainnet
+  assert.match(o, /renderGarden\(formatMutez\(plan\.potMutez\), tezosxNet\(\)\.testnet \? 'ON ' \+ tezosxNet\(\)\.label\.toUpperCase\(\) : ''\)/);
+  assert.doesNotMatch(o, /'ON TEZOS X PREVIEWNET'/);
   assert.match(o, /renderGarden\(potText, testNet \? 'ON ' \+ testNet\.toUpperCase\(\) : ''\)/);
 });
 
 test('the longest card lines with a network note fit the 1080px card', () => {
-  for (const note of ['ON TEZOS X PREVIEWNET', 'ON SHADOWNET']) {
+  for (const note of ['ON TEZOS X PREVIEWNET', 'ON ETHERLINK SHADOWNET', 'ON SHADOWNET']) {
     const line = 'WATERED WITH 999999999.999999 XTZ ' + note;
     assert.ok(line.length * 22 * 0.6 + 68 < 1080 - 66, line + ': ' + line.length + ' chars');
   }

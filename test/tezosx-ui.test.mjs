@@ -75,10 +75,15 @@ test('shortNote says what the send needs, then where to get more; the tab hint o
   assert.equal(evm.link.href, ES.faucet);
   assert.equal(noteText(evm), 'This send needs about 90.03 XTZ. Get test XTZ from the faucet.');
   assert.equal(noteText(shortNote(NET, 'tezos', need)), 'This send needs about 90.03 XTZ. Get test XTZ from the faucet.');
-  assert.equal(noteText(shortNote({ label: 'X', bridge: 'b' }, 'evm', need)), 'This send needs about 90.03 XTZ. Get test XTZ from the bridge.');   // no tz wording for an EVM wallet
+  assert.equal(noteText(shortNote({ label: 'X', bridge: 'b', testnet: true }, 'evm', need)), 'This send needs about 90.03 XTZ. Get test XTZ from the bridge.');   // no tz wording for an EVM wallet
   const none = shortNote({ label: 'X' }, 'tezos', need);
   assert.equal(none.link, null);
   assert.equal(noteText(none), 'This send needs about 90.03 XTZ.');
+  // on mainnet the tez is real: the bridge is offered, and nothing says "test" (24 Dec 2026)
+  const main = noteText(shortNote(NETS.etherlink, 'tezos', need));
+  assert.equal(main, "This send needs about 90.03 XTZ in this tz account. Add XTZ with the bridge (Michelson tab). Your wallet's EVM balance doesn't count here.");
+  assert.equal(noteText(shortNote(NETS.etherlink, 'evm', need)), 'This send needs about 90.03 XTZ. Get XTZ from the bridge.');
+  assert.doesNotMatch(main, /test/i);
   // the amount is the check's own `need` (pot plus fee reserve), not the pot
   const plan = planOf(), c = checkBalance(1_000n, plan);
   assert.match(noteText(shortNote(NET, 'tezos', c.need)), new RegExp('about ' + formatMutez(c.need).replace('.', '\\.') + ' XTZ'));

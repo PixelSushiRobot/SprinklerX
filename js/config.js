@@ -62,13 +62,36 @@ export const NETS = {
     tezosx: true,
     enabled: true,
     contract: 'KT1BnEzWJZeuUqNUuNCLDPPGHgjkxQUtHzea'
+  },
+  /* Etherlink Mainnet (the Michelson side): REAL tez. Prepared, not live (24 Dec 2026): `enabled: false` and no
+     `contract`, so it is not in TEZOSX_KEYS, setTezosxKey refuses it, and routeFor would block it anyway. To turn it on:
+     an independent audit, deploy SprinklerTz here (contracts/deployments.json), set `contract`, then `enabled: true`.
+     Endpoints: docs.etherlink.com, network information (Michelson, EVM), checked 24 Dec: chain id `NetXohUVN5QWR4f`,
+     protocol PsUshuai, and the gateway KT18oDJ… that sprinkler_tz.tz calls has the same %call_evm type as on Shadownet.
+     No faucet: tez comes over the bridge. The wallet network name is unconfirmed: check how Temple and Kukai report it. */
+  etherlink: {
+    network: 'custom', networkName: 'etherlink-mainnet', ids: ['etherlink-mainnet', 'etherlink'],
+    label: 'Etherlink',
+    rpc: 'https://michelson.etherlink.mainnet.octez.io',
+    api: 'https://api.etherlink.tzkt.io/v1',
+    explorer: 'https://etherlink.tzkt.io',
+    evmRpc: 'https://node.mainnet.etherlink.com',
+    evmChainId: 42793,
+    evmChainName: 'Etherlink Mainnet',
+    evmGateway: '0xff00000000000000000000000000000000000007',
+    evmExplorer: 'https://explorer.etherlink.com',
+    bridge: 'https://bridge.etherlink.com/tezos',
+    testnet: false,
+    tezosx: true,
+    enabled: false
   }
 };
 /* The network a garden with a 0x recipient is paid on. Previewnet unless the hidden "Tezos X" toggle picks another.
-   `export let`: modules that import TEZOSX_KEY see the current value (an ES module live binding). */
+   `export let`: modules that import TEZOSX_KEY see the current value (an ES module live binding).
+   Only an enabled Tezos X network can be picked (24 Dec 2026: the prepared mainnet entry stays out until it is turned on). */
 export let TEZOSX_KEY = 'previewnet';
-export const TEZOSX_KEYS = Object.keys(NETS).filter(k => NETS[k].tezosx);
-export const setTezosxKey = key => { if (NETS[key] && NETS[key].tezosx) TEZOSX_KEY = key; };
+export const TEZOSX_KEYS = Object.keys(NETS).filter(k => NETS[k].tezosx && NETS[k].enabled);
+export const setTezosxKey = key => { if (TEZOSX_KEYS.includes(key)) TEZOSX_KEY = key; };
 export const tezosxNet = () => NETS[TEZOSX_KEY];
 
 /* Is a connected account on the network we expect? A wallet reports its network as `type`, and

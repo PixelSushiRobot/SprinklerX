@@ -1,0 +1,115 @@
+# Sprinkler X: audit brief
+
+For an independent security review before Sprinkler X pays real tez on **Etherlink Mainnet**. Written 24 Dec 2026.
+Everything here can be checked against the repository; where something is unknown, it says so.
+
+**Freeze the scope at one commit:** `main` at `________` (fill in when the engagement starts). Changes after that
+commit are out of scope unless agreed.
+
+## What it is
+
+Sprinkler X (https://sprinklerx.psr.fyi) splits one tez donation across 1 to 100 recipients in a single transaction.
+It is a static site (plain ES modules, no build step, no backend). Recipients can be Tezos (`tz…`) or EVM (`0x…`)
+addresses. On Etherlink, which has a Michelson (Tezos) side and an EVM side that can call each other atomically, one
+signature pays everyone, or no one.
+
+There are three payment routes:
+
+| Route | Who signs | What is called |
+| --- | --- | --- |
+| Tezos L1 (all-`tz` garden, Tezos wallet) | Tezos wallet | A batch of plain transfers on Tezos L1. No contract. Inherited from Sprinkler, which is live on mainnet. |
+| Tezos X, Tezos wallet | Tezos wallet | `SprinklerTz %split` on the Michelson side. `0x` shares go through the gateway's `%call_evm`. |
+| Tezos X, EVM wallet | EVM wallet | The NAC precompile `0xff…0007` (`callMichelson`), which calls `SprinklerTz %split`. |
+
+## In scope
+
+1. **The contract: `contracts/sprinkler_tz.tz`** (about 60 lines of Michelson). No storage, no admin and no other
+   entrypoint. It enforces: 1 to 100 entries, every amount > 0, and the amounts sum to exactly `AMOUNT`. Code hash
+   pinned in `contracts/deployments.json` (`sha256:164a64ee…2409`).
+   It calls the gateway `KT18oDJJKXMKhfE1bSuAPGp92pYcwVDiqsPw` (hard-coded). On 24 Dec 2026, Etherlink Mainnet,
+   Etherlink Shadownet and Tezos X Previewnet all had that address with the same `%call_evm` type, and protocol
+   `PsUshuai`.
+2. **How the contract is used through the gateway and NAC.** The contract was written against observed behaviour,
+   not a specification. Is that behaviour safe to rely on?
+   - **What `%call_evm` does with the empty method and data used here.** It credits the recipient's EVM balance with
+     `mutez × 10^12` wei.
+   - **Reverts.** Does a failing EVM recipient always revert the whole operation, including the `tz` transfers
+     already emitted? Seen on test networks. Is it guaranteed?
+   - **The gateway accepts bad `0x` input.** It takes a missing `0x`, any letter case, a wrong EIP-55 checksum and
+     the zero address. The contract does not check these; the app is the only defence (`js/evm-address.js`).
+   - **The EVM route's 80-recipient cap.** At 85 brand-new `tz` recipients the gas estimate runs out of gas, though 84
+     worked. Measured, not explained.
+3. **The app code that decides what gets signed.** This is the larger risk: the contract only checks that amounts
+   sum to the pot, so a wrong split or a wrong address in the app is signed faithfully.
+   - **`js/plan.js`** (113 lines): split math in BigInt mutez, rounding, the fee reserve and the balance check.
+   - **`js/micheline.js`** (64): builds the `%split` parameter, and checks the operation against the plan just
+     before signing.
+   - **`js/route.js`, `js/tezosx.js`** (39, 239): choosing the route; the Tezos-wallet send, including the check
+     that the garden did not change under the dialog.
+   - **`js/evm-address.js`** (48): EIP-55 checksum, zero address and format.
+   - **`js/evmtx.js`, `js/evmsend.js`** (159, 192): the EVM transaction (calldata, chain id, gas from
+     `eth_estimateGas`), the chain re-check just before `eth_sendTransaction`, and receipt matching.
+   - **`js/evmcheck.js`** (89): the pre-check that every `0x` can receive tez.
+   - **`js/chain.js`** (59): operation-hash validation, balance reads and retries.
+   - **`js/wallet.js`, `js/evmwallet.js`** (186, 226): wallet connection and the network
+     check (`accountOnNet`).
+   - **`js/config.js`** (112): network endpoints, the contract address, the gateway and chain ids.
+   - **`js/overlay.js`** (633): the confirm dialog, which wires the above together.
+4. **Rendering of third-party data** (names and avatars from TzKT, objkt and Tezos Domains). XSS was the critical
+   finding in the inherited audit (`SECURITY_AUDIT.md` #1), now fixed. Please re-check it.
+
+## Out of scope
+
+- The Tezos X / Etherlink kernel, the gateway and the NAC precompile themselves. We rely on them, we don't own them.
+  Please flag any assumption about them that looks unsafe.
+- Wallet software (Temple, Kukai, MetaMask, Rabby, Rainbow, Phantom) and the Octez Connect SDK (pinned 5.0.5).
+- Hosting (GitHub Pages) and DNS.
+
+## The invariants we want confirmed
+
+1. Every recipient receives exactly the share shown in the dialog, and nobody else receives anything.
+2. The contract never keeps tez (formally proved for its Michelson, see below).
+3. One bad recipient means nobody is paid (all-or-nothing).
+4. What the wallet is asked to sign always matches the garden on screen, on the network named on screen.
+5. Data from third parties (profiles, campaign lists, `?to=` links) cannot change an address or an amount without
+   the change being visible in the dialog.
+
+## What already exists (please use it, and check it)
+
+- **Formal proofs** (Mi-Cho-Coq, `proofs/`, see `proofs/README.md`). Type-checking, conservation (one transfer per
+  entry, amounts sum to `AMOUNT`) and refusals (empty, more than 100, zero amount). They assume Mi-Cho-Coq matches
+  the node, and they say nothing about the gateway, the EVM side or gas.
+- **Earlier in-house reviews:** `SECURITY_AUDIT.md`, the inherited audit plus "Tezos X additions" (16 Dec) and "EVM
+  wallet route" (22 Dec). These are self-reviews, not independent. Their residual-risk lists are a good starting
+  point.
+- **Tests** (CI: `.github/workflows/test.yml`):
+  - About 220 unit tests: `cd test && npm ci && npm test`.
+  - Headless-browser suites with a stubbed wallet: `npm run browser`.
+  - About 129 deliberate mutations, each of which must be caught: `node mutate.mjs`.
+  - Contract tests on a live network: `contracts/test.mjs`, 19 cases, last run 19/19 on Etherlink Shadownet.
+  - End-to-end checks against the chain: `contracts/e2e.mjs`.
+- **Live sends on test networks**, from Temple, Kukai web, MetaMask, Rabby and Rainbow
+  (`docs/HANDOFF.md`, "What works").
+
+## Known gaps we already know about
+
+- Nothing has been sent on Etherlink Mainnet. The mainnet entry in `js/config.js` exists but is switched off and has
+  no contract.
+- Which network name Tezos wallets report for Etherlink Mainnet is not yet confirmed.
+- The page trusts its own config. A page served with a different contract address would send to it (the same trust
+  class as the CDN pin).
+- `tz` recipients on the Tezos X route are paid on Etherlink, not on Tezos L1. The dialog says so.
+- `js/kukai-link.js` patches `window.open` to send Kukai to the right network build. It is scoped and tested, but
+  unusual.
+
+## Deployed contracts (same code, test networks)
+
+- Tezos X Previewnet: `KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK`
+- Etherlink Shadownet: `KT1BnEzWJZeuUqNUuNCLDPPGHgjkxQUtHzea`
+
+## What we'd like back
+
+- Findings with severity, a reproduction and a suggested fix.
+- A fix review after we patch.
+- A report we may publish, with the reviewed commit stated.
+- A clear line on any gateway or NAC assumption you consider unsafe to rely on for real funds.

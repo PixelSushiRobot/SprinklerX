@@ -385,7 +385,7 @@ Queued 14 Dec 2026 (owner, after the MetaMask fix):
 - [ ] CI: `evmwallet.test.mjs` percent-encoded base64 icon accepted; decoded `<` and broken `%ZZ` refused;
       `badIconChars` output. Mutation (117 cases): the icon-filter case now targets `iconOf` (its old line was
       gone, so it would have been skipped), plus new cases for the percent-decoding and the trim.
-- [ ] Live: Phantom's icon shows after the trim. 16 Dec (owner): the log said "not a base64 image" with a line
+- [x] Live: Phantom's icon shows after the trim (owner, 24 Dec 2026: it works). 16 Dec (owner): the log said "not a base64 image" with a line
       break before "data:", so Phantom's icon starts with whitespace; `safeIcon` now trims the whole string first
       (the whitespace and percent-decoding changes above were not the cause, but are kept since browsers accept
       both). A miss now logs the first characters as U+ codes.
@@ -504,7 +504,8 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
 - [x] Where to get tez when the balance is short (owner, 23 Dec; CI not yet run): `fundLink()` and `shortNote()` in
       `js/tezosx.js`. A network can list a `bridge` and a `faucet` (js/config.js); a Tezos wallet is linked to the bridge,
       an EVM wallet to the faucet, else whichever exists, else no link. Etherlink Shadownet now has both (its faucet
-      only funds 0x accounts); Previewnet has only its faucet. For mainnet, give the Tezos X network its real bridge
+      only funds 0x accounts); Previewnet has only its faucet. Tests run #82 (commit `8faec32`, 24 Dec) passed, mutate
+      included; owner checked the dialog by hand. For mainnet, give the Tezos X network its real bridge
       and no faucet, and reword "test XTZ". Tests in `tezosx-ui.test.mjs`, 2 mutation cases (127 in total).
       Layout (owner, 23 Dec: the link on the Balance row wrapped, in default blue; then "the balance should just be
       balance"): the row now shows only the balance, "3.895582 XTZ". What the send needs and where to get more moved
@@ -514,3 +515,25 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       The amount is the balance check's `need` (pot plus fee reserve). `.note a` (css/style.css) keeps the note's
       lighter colour, underlined, darker on hover.
       Browser checks updated in ui-c, ui-h and ui-n (the link is in #confirmNote, none on #balVal).
+
+### 24 Dec 2026: mainnet readiness (prepared, nothing live)
+
+- [x] **Etherlink Mainnet checked, read-only**: `michelson.etherlink.mainnet.octez.io` answers chain id
+      `NetXohUVN5QWR4f`, protocol `PsUshuai`, and the gateway `KT18oDJ…` that `sprinkler_tz.tz` hard-codes exists there
+      with the same `%call_evm` type as on Shadownet. So the contract deploys unchanged.
+- [x] **`NETS.etherlink` in `js/config.js`, switched off**: `enabled: false`, no `contract`, no faucet, `bridge` set,
+      endpoints from docs.etherlink.com (Michelson and EVM network information). `TEZOSX_KEYS` now lists only enabled
+      Tezos X networks, so it cannot be picked, and `routeFor` would block it anyway. Test in `config.test.mjs`.
+- [x] **Mainnet wording on the Tezos X route** (it only ever said "test"): the ready note says "Your wallet signs. Your
+      XTZ stays yours." (the L1 mainnet text), the low-balance note says "XTZ" not "test XTZ", and the post, the success
+      line and the card name no network, as on L1 mainnet. **Bug fixed on the way:** the card said "ON TEZOS X
+      PREVIEWNET" even on Etherlink Shadownet; it now names the chosen test network.
+- [x] Stale mutation case fixed: the "just the balance" change on 23 Dec removed the line it targeted (it would have
+      been SKIPPED, counted as survived). 3 new cases, 129 in total. CI not yet run for this batch.
+- [x] **`docs/AUDIT_BRIEF.md`**: scope, invariants, known gaps and how to run everything, for the auditor.
+- [ ] **Independent audit** (owner). Then, in order: deploy SprinklerTz on Etherlink Mainnet (`contracts/deploy.mjs`
+      needs a mainnet entry in `contracts/lib.mjs`, and a funded key: real tez), `--verify`, add it to
+      `deployments.json`, set `contract` and `enabled: true`, add a "Etherlink" button to `#txTog`, confirm the network
+      name Temple and Kukai report (`ids`), then one small real send per wallet kind. Decide then whether mainnet
+      becomes the default Tezos X network.
+- [ ] Still open from before: an all-`tz` garden has never been sent for real on Tezos L1 mainnet.
