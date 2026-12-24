@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlan, checkBalance, feeReserveMutez } from '../js/plan.js';
+import { buildPlan, checkBalance, feeReserveMutez, formatMutez } from '../js/plan.js';
 import { routeFor, confirmRows, warnings, destinationNote, balanceView, fundLink, shortNote, shortAddr } from '../js/tezosx.js';
 import { NETS } from '../js/config.js';
 
@@ -44,47 +44,44 @@ test('destinationNote says the tz recipients are paid on Tezos X, not on L1', ()
   assert.match(note, /not on Tezos L1/);
 });
 
-test('balanceView: ok, short with a faucet link, unknown with a retry', () => {
+test('balanceView shows just the balance, short or not; unknown offers a retry (owner, 23 Dec 2026)', () => {
   const plan = planOf();
-  const ok = balanceView(checkBalance(10_000_000n, plan), NET);
-  assert.deepEqual(ok, { text: '10 XTZ' });                      // just the balance, no explanation
-  const short = balanceView(checkBalance(1_000n, plan), NET);
-  assert.equal(short.href, NET.faucet);
-  assert.match(short.text, /^0\.001 XTZ · needs about /);
-  assert.equal(short.linkText, 'faucet');
-  const unknown = balanceView(checkBalance(null, plan), NET);
+  assert.deepEqual(balanceView(checkBalance(10_000_000n, plan)), { text: '10 XTZ' });
+  assert.deepEqual(balanceView(checkBalance(1_000n, plan)), { text: '0.001 XTZ', short: true });   // no "needs", no link
+  const unknown = balanceView(checkBalance(null, plan));
   assert.equal(unknown.retry, true);
   assert.equal(unknown.text, 'unavailable');
-  assert.equal(unknown.href, undefined);
 });
 
-test('a short balance links to where that kind of account gets tez (23 Dec 2026)', () => {
-  const plan = planOf(), short = checkBalance(1_000n, plan);
+const noteText = v => v.before + (v.link ? v.link.linkText : '') + v.after;
+
+test('fundLink: a tz account is sent to the bridge, a 0x account to the faucet, else whichever exists (23 Dec 2026)', () => {
   const ES = NETS['etherlink-shadownet'];
-  // Etherlink Shadownet: a tz account is funded through the bridge, a 0x account by the faucet
-  assert.equal(balanceView(short, ES, 'tezos').href, ES.bridge);
-  assert.equal(balanceView(short, ES, 'tezos').linkText, 'bridge');
-  assert.equal(balanceView(short, ES, 'evm').href, ES.faucet);
-  assert.equal(balanceView(short, ES, 'evm').linkText, 'faucet');
+  assert.deepEqual(fundLink(ES, 'tezos'), { href: ES.bridge, linkText: 'bridge' });
+  assert.deepEqual(fundLink(ES, 'evm'), { href: ES.faucet, linkText: 'faucet' });
   // Previewnet has only a faucet: both kinds get it, as before
-  assert.equal(balanceView(short, NET, 'tezos').href, NET.faucet);
-  assert.equal(balanceView(short, NET, 'evm').href, NET.faucet);
-  // a network with neither shows no link at all, never an "undefined" href
-  const none = balanceView(short, { label: 'X' }, 'tezos');
-  assert.equal(none.href, undefined); assert.equal(none.linkText, undefined);
+  assert.equal(fundLink(NET, 'tezos').href, NET.faucet);
+  assert.equal(fundLink(NET, 'evm').href, NET.faucet);
   assert.equal(fundLink({ bridge: 'b' }, 'evm').href, 'b');   // an EVM wallet falls back to the bridge
+  assert.equal(fundLink({ label: 'X' }, 'tezos'), null);      // neither: no link at all
 });
 
-test('the short-balance note says which tab, and that the EVM balance is separate, only for a tz account sent to a bridge', () => {
-  const ES = NETS['etherlink-shadownet'];
-  const t = shortNote(ES, 'tezos');
-  assert.match(t, /^Add test XTZ/);
-  assert.match(t, /Etherlink Shadownet/);
-  assert.match(t, /Michelson tab/);
-  assert.match(t, /EVM balance is separate/);
-  assert.equal(shortNote(ES, 'evm'), 'Add test XTZ to continue.');
-  assert.equal(shortNote(NET, 'tezos'), 'Add test XTZ to continue.');
-  assert.equal(shortNote({ label: 'X', bridge: 'b' }, 'evm'), 'Add test XTZ to continue.');   // an EVM wallet sent to a bridge: no tz wording
+test('shortNote says what the send needs, then where to get more; the tab hint only for a tz account sent to a bridge', () => {
+  const ES = NETS['etherlink-shadownet'], need = 90_030_000n;
+  const tz = shortNote(ES, 'tezos', need);
+  assert.equal(tz.link.href, ES.bridge);
+  assert.equal(noteText(tz), "This send needs about 90.03 XTZ in this tz account. Add test XTZ with the bridge (Michelson tab). Your wallet's EVM balance doesn't count here.");
+  const evm = shortNote(ES, 'evm', need);
+  assert.equal(evm.link.href, ES.faucet);
+  assert.equal(noteText(evm), 'This send needs about 90.03 XTZ. Get test XTZ from the faucet.');
+  assert.equal(noteText(shortNote(NET, 'tezos', need)), 'This send needs about 90.03 XTZ. Get test XTZ from the faucet.');
+  assert.equal(noteText(shortNote({ label: 'X', bridge: 'b' }, 'evm', need)), 'This send needs about 90.03 XTZ. Get test XTZ from the bridge.');   // no tz wording for an EVM wallet
+  const none = shortNote({ label: 'X' }, 'tezos', need);
+  assert.equal(none.link, null);
+  assert.equal(noteText(none), 'This send needs about 90.03 XTZ.');
+  // the amount is the check's own `need` (pot plus fee reserve), not the pot
+  const plan = planOf(), c = checkBalance(1_000n, plan);
+  assert.match(noteText(shortNote(NET, 'tezos', c.need)), new RegExp('about ' + formatMutez(c.need).replace('.', '\\.') + ' XTZ'));
 });
 
 test('balanceView is one short line: no sentence, and never a number it did not read', () => {
@@ -92,7 +89,7 @@ test('balanceView is one short line: no sentence, and never a number it did not 
   for (const b of [0n, 1n, 1_000n, 10_000_000n, 2n ** 62n]) {
     const v = balanceView(checkBalance(b, plan), NET);
     assert.ok(v.text.length < 40, v.text);
-    assert.doesNotMatch(v.text, /\.\s|This needs|including fees|Not enough/);
+    assert.doesNotMatch(v.text, /\.\s|needs|including fees|Not enough/);
   }
   assert.doesNotMatch(balanceView(checkBalance(null, plan), NET).text, /\d/);   // unreadable shows no digits at all
   assert.match(balanceView(checkBalance(0n, plan), NET).text, /^0 XTZ/);          // a real zero is shown as zero
@@ -108,7 +105,7 @@ test('checkBalance: the pot plus the fee reserve is the line, exactly', () => {
 
 test('no wallet brand names in any user-facing string from this module', () => {
   const plan = planOf();
-  const strings = [destinationNote(plan), ...warnings(plan, garden()), balanceView(checkBalance(1n, plan), NET).text, balanceView(checkBalance(null, plan), NET).text, shortNote(NETS['etherlink-shadownet'], 'tezos'), NET.label];
+  const strings = [destinationNote(plan), ...warnings(plan, garden()), balanceView(checkBalance(1n, plan), NET).text, balanceView(checkBalance(null, plan), NET).text, noteText(shortNote(NETS['etherlink-shadownet'], 'tezos', 1n)), noteText(shortNote(NET, 'evm', 1n)), NET.label];
   for (const s of strings) assert.doesNotMatch(s, /metamask|temple|kukai|umami|ledger/i, s);
 });
 

@@ -17,14 +17,15 @@ try {
   check('send is enabled', !(await page.$eval('#confirmBtn', b => b.disabled)));
   await page.click('#ovClose');
 
-  // not enough: the row carries the shortfall and a faucet link, and send is disabled
+  // not enough: the row shows just the balance, the note under the button says what the send needs and where to get more
   setBalance('1000');
   await open(); await openAndConnect();
   const short = (await text('#balVal')) || '';
-  check('short: the row says what it has and what it needs', /^0\.001 XTZ · needs about \d/.test(short) && short.length < 60, short);
-  check('short: the row has a faucet link to the Previewnet faucet', /faucet\.previewnet/.test((await page.getAttribute('#balVal a', 'href')) || ''));
-  check('short: the link opens in a new tab safely', (await page.getAttribute('#balVal a', 'target')) === '_blank' && /noopener/.test((await page.getAttribute('#balVal a', 'rel')) || ''));
-  check('short: send is disabled and the note says to add test XTZ', await page.$eval('#confirmBtn', b => b.disabled) && /Add test XTZ/.test((await text('#confirmNote')) || ''), await text('#confirmNote'));
+  check('short: the row shows just the balance (owner, 23 Dec 2026)', short === '0.001 XTZ', short);
+  check('short: no link on the Balance row (owner, 23 Dec 2026: it wrapped there)', (await page.$$('#balVal a')).length === 0);
+  check('short: the note under the button links to the Previewnet faucet', /faucet\.previewnet/.test((await page.getAttribute('#confirmNote a', 'href')) || ''));
+  check('short: the link opens in a new tab safely', (await page.getAttribute('#confirmNote a', 'target')) === '_blank' && /noopener/.test((await page.getAttribute('#confirmNote a', 'rel')) || ''));
+  check('short: send is disabled and the note says what the send needs', await page.$eval('#confirmBtn', b => b.disabled) && /^This send needs about \d+(\.\d+)? XTZ\. Get test XTZ from the faucet\.$/.test((await text('#confirmNote')) || ''), await text('#confirmNote'));
   setBalance('5000000');
 
   // unreadable: the node answers with an error

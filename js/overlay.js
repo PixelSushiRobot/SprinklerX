@@ -137,11 +137,6 @@ function setBalanceRow(view) {
   val.textContent = '';
   if (view.loading) { val.textContent = 'checking…'; return; }
   val.append(view.text);
-  if (view.href) {
-    val.append(' · ');
-    const a = document.createElement('a'); a.href = view.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = view.linkText;
-    val.append(a);
-  }
   if (view.retry) {
     val.append(' · ');
     const b = document.createElement('button'); b.type = 'button'; b.className = 'flink'; b.textContent = 'check again';
@@ -213,14 +208,23 @@ function renderXWalletState() {
   }
   const check = evm ? evmBalanceCheck(xState.balance, plan, xState.feeWei ?? null) : checkBalance(xState.balance, plan);
   setXLines({ note: destinationNote(plan) });
-  setBalanceRow(balanceView(check, net, evm ? 'evm' : 'tezos'));
+  setBalanceRow(balanceView(check));
   $('confirmBtn').disabled = !ready || !check.ok || rv.block || tooMany;
+  const short = ready && !rv.block && !tooMany && !check.ok && !check.unknown;
+  if (short) { setShortNote(note, shortNote(net, evm ? 'evm' : 'tezos', check.need)); return; }
   note.textContent = !ready ? (creators.some(c => c._err) ? 'Remove the flagged recipient to continue.' : 'Resolving addresses — one moment.')
     : rv.block ? rv.note
       : tooMany ? `An EVM wallet can pay up to ${MAX_EVM_ROUTE_RECIPIENTS} recipients at once for now. Remove some to continue.`
         : check.ok ? 'Test network only. Your wallet has the final say.'
-          : check.unknown ? "Couldn't read your balance on Tezos X just now, so nothing can be sent yet."
-            : shortNote(net, evm ? 'evm' : 'tezos');
+          : "Couldn't read your balance on Tezos X just now, so nothing can be sent yet.";
+}
+
+/* The short-balance note under the send button, with its link in the note's own lighter colour (owner, 23 Dec 2026). */
+function setShortNote(note, v) {
+  note.textContent = v.before;
+  if (!v.link) return;
+  const a = document.createElement('a'); a.href = v.link.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = v.link.linkText;
+  note.append(a, v.after);
 }
 
 function renderWalletState() {

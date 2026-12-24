@@ -504,6 +504,13 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
 - [x] Where to get tez when the balance is short (owner, 23 Dec; CI not yet run): `fundLink()` and `shortNote()` in
       `js/tezosx.js`. A network can list a `bridge` and a `faucet` (js/config.js); a Tezos wallet is linked to the bridge,
       an EVM wallet to the faucet, else whichever exists, else no link. Etherlink Shadownet now has both (its faucet
-      only funds 0x accounts); Previewnet has only its faucet, so it behaves as before. A tz account sent to a bridge
-      also gets the note "on the bridge, use the Michelson tab. Your wallet's EVM balance is separate." For mainnet, give
-      the Tezos X network its real bridge and no faucet. Tests in `tezosx-ui.test.mjs`, 2 mutation cases (127 in total).
+      only funds 0x accounts); Previewnet has only its faucet. For mainnet, give the Tezos X network its real bridge
+      and no faucet, and reword "test XTZ". Tests in `tezosx-ui.test.mjs`, 2 mutation cases (127 in total).
+      Layout (owner, 23 Dec: the link on the Balance row wrapped, in default blue; then "the balance should just be
+      balance"): the row now shows only the balance, "3.895582 XTZ". What the send needs and where to get more moved
+      into the note under the send button, which replaces the old "Add test XTZ to continue.": "This send needs about
+      90.03 XTZ. Get test XTZ from the faucet." or, for a tz account sent to a bridge, "This send needs about 90.03 XTZ
+      in this tz account. Add test XTZ with the bridge (Michelson tab). Your wallet's EVM balance doesn't count here."
+      The amount is the balance check's `need` (pot plus fee reserve). `.note a` (css/style.css) keeps the note's
+      lighter colour, underlined, darker on hover.
+      Browser checks updated in ui-c, ui-h and ui-n (the link is in #confirmNote, none on #balVal).

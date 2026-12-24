@@ -154,8 +154,8 @@ try {
   node.balanceWei = 10n ** 17n;
   await page.click('#sprinkleBtn'); await page.waitForTimeout(1500);
   check('low funds: send is off', await btnOff(), await text('#confirmNote'));
-  check('low funds: the dialog asks for test XTZ', /Add test XTZ/.test(await text('#confirmNote')), await text('#confirmNote'));
-  check('low funds: a faucet link', (await page.$$('#balVal a')).length === 1);
+  check('low funds: the note says what the send needs', /^This send needs about /.test(await text('#confirmNote')), await text('#confirmNote'));
+  check('low funds: one faucet link, in the note and not on the Balance row', (await page.$$('#confirmNote a')).length === 1 && (await page.$$('#balVal a')).length === 0);
   node.balanceWei = 5n * 10n ** 18n;
   await page.click('#ovClose');
 

@@ -83,29 +83,32 @@ export function recipientCheckView(check, plan) {
   return { block: false, loading: false, note: '', warn: '' };
 }
 
-/* The "Balance" row under the wallet, as data the overlay draws. It is one short line: the balance
-   on its own when it is enough, and when it is not, what the send needs plus a link to where the paying account can
-   get tez: a network's `bridge` for a Tezos wallet, its `faucet` for an EVM wallet, else whichever one it has
-   (23 Dec 2026: on Etherlink Shadownet the faucet only funds a 0x account). No link when the network has neither.
-   If the balance could not be read it says so and offers a retry, and never shows a guess. */
+/* The "Balance" row under the wallet, as data the overlay draws: just the balance (owner, 23 Dec 2026: "the balance
+   should just be balance"). What a short send needs, and where to get more, is the note under the send button
+   (shortNote). If the balance could not be read it says so and offers a retry, and never shows a guess. */
+export function balanceView(check) {
+  if (check.unknown) return { text: 'unavailable', retry: true };
+  const text = `${formatMutez(check.balance)} XTZ`;
+  return check.ok ? { text } : { text, short: true };
+}
+/* Where the paying account can get tez: a network's `bridge` for a Tezos wallet, its `faucet` for an EVM wallet, else
+   whichever one it has (23 Dec 2026: on Etherlink Shadownet the faucet only funds a 0x account); null when neither. */
 export function fundLink(net, kind = 'tezos') {
   const order = kind === 'evm' ? ['faucet', 'bridge'] : ['bridge', 'faucet'];
   const k = order.find(x => net && net[x]);
   return k ? { href: net[k], linkText: k } : null;
 }
-export function balanceView(check, net, kind = 'tezos') {
-  if (check.unknown) return { text: 'unavailable', retry: true };
-  const have = `${formatMutez(check.balance)} XTZ`;
-  if (check.ok) return { text: have };
-  return { text: `${have} · needs about ${formatMutez(check.need)}`, ...(fundLink(net, kind) || {}), short: true };
-}
-/* The note under a short balance. A tz account sent to a bridge gets told which tab, and that the wallet's EVM balance
-   is a separate one (owner, 23 Dec 2026: Temple showed 0.897 XTZ for its EVM account while the dialog said 0). */
-export function shortNote(net, kind = 'tezos') {
+/* The note under the send button when the balance is short, as { before, link, after } for the overlay to draw (link
+   is { href, linkText } or null). It starts with what the send needs, `need` in mutez from checkBalance or
+   evmBalanceCheck (pot plus the fee reserve). A tz account sent to a bridge is told which tab, and that the wallet's
+   EVM balance doesn't count (owner, 23 Dec 2026: Temple showed 0.897 XTZ for its EVM account while the dialog said 0). */
+export function shortNote(net, kind, need) {
+  const needs = `This send needs about ${formatMutez(need)} XTZ`;
   const l = fundLink(net, kind);
-  if (l && l.linkText === 'bridge' && kind === 'tezos')
-    return `Add test XTZ to this tz account on ${net.label}: on the bridge, use the Michelson tab. Your wallet's EVM balance is separate.`;
-  return 'Add test XTZ to continue.';
+  if (!l) return { before: needs + '.', link: null, after: '' };
+  if (l.linkText === 'bridge' && kind === 'tezos')
+    return { before: needs + ' in this tz account. Add test XTZ with the ', link: l, after: " (Michelson tab). Your wallet's EVM balance doesn't count here." };
+  return { before: needs + '. Get test XTZ from the ', link: l, after: '.' };
 }
 
 /* Wallets wrap the same failure in different shapes (Temple nests the node's error several levels
