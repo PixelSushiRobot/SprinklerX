@@ -157,13 +157,13 @@ test('any other estimate failure, or no gas price, is refused without sending', 
   }
 });
 
-test('declining in the wallet is cancelled; another wallet error is error', async () => {
+test('declining in the wallet is cancelled; an unexplained wallet error after asking is unknown (SX-01)', async () => {
   const decline = await run({ w: wallet({ send: async () => { throw Object.assign(new Error('User rejected'), { code: 4001 }); } }) });
   assert.equal(decline.r.status, 'cancelled');
   const nested = await run({ w: wallet({ send: async () => { throw Object.assign(new Error('x'), { code: -32603, data: { originalError: { code: 4001 } } }); } }) });
   assert.equal(nested.r.status, 'cancelled');
   const other = await run({ w: wallet({ send: async () => { throw new Error('boom'); } }) });
-  assert.equal(other.r.status, 'error');
+  assert.equal(other.r.status, 'unknown');   // security review SX-01, 24 Dec 2026: it was "error", which said nothing was sent
 });
 
 /* MetaMask, 14 Dec 2026: the site's account grant was for the network the wallet was on when it connected,
@@ -227,9 +227,9 @@ test('MetaMask 13.55: a fresh connection (wallet_requestPermissions) after the f
   assert.ok(asked.indexOf('wallet_requestPermissions') > asked.indexOf('eth_sendTransaction'));
 });
 
-test('a wallet that returns no hash or a bad one: error or unknown-hash, and no receipt is polled', async () => {
+test('a wallet that returns no hash or a bad one: unknown or unknown-hash, and no receipt is polled', async () => {
   const none = await run({ w: wallet({ send: async () => null }) });
-  assert.equal(none.r.status, 'error');
+  assert.equal(none.r.status, 'unknown');
   const n = node();
   const bad = await run({ n, w: wallet({ send: async () => '../x' }) });
   assert.equal(bad.r.status, 'unknown-hash');
@@ -305,4 +305,30 @@ test('a receipt from another transaction (from or to differ) is never shown as s
   // the same addresses in another letter case still match
   const same = await run({ n: node({ eth_getTransactionReceipt: { result: { status: '0x1', gasUsed: '0x1', from: FROM.toLowerCase(), to: NET.evmGateway.toUpperCase().replace('0X', '0x') } } }) });
   assert.equal(same.r.status, 'applied');
+});
+
+test('SX-01: only an EIP-1193 refusal before broadcasting means nothing was sent; anything else after asking is unknown', async () => {
+  const err = (code, message = 'x') => Object.assign(new Error(message), { code });
+  for (const e of [err(4200), err(4900), err(4901), err(-32602), err(-32000, 'insufficient funds for gas * price + value')]) {
+    const { r } = await run({ w: wallet({ send: async () => { throw e; } }) });
+    assert.equal(r.status, 'error', e.code + ' ' + e.message);
+  }
+  for (const e of [err(-32603, 'Internal JSON-RPC error'), err(-32000, 'header not found'), new Error('Failed to fetch'), err(undefined, 'timeout')]) {
+    const { r } = await run({ w: wallet({ send: async () => { throw e; } }) });
+    assert.equal(r.status, 'unknown', e.code + ' ' + e.message);
+  }
+});
+
+test('SX-01: beforeSign runs just before eth_sendTransaction, onSent gets the hash; neither runs when nothing is signed', async () => {
+  const order = [];
+  const w = wallet({ send: async () => { order.push('sign'); return HASH; } });
+  const { r } = await run({ w, deps: { fetchFn: node().fetchFn, sleep: async () => {}, beforeSign: () => order.push('begin'), onSent: h => order.push('sent:' + h) } });
+  assert.equal(r.status, 'applied');
+  assert.deepEqual(order, ['begin', 'sign', 'sent:' + HASH]);
+  // the wallet on another chain, or the garden changed: refused before any prompt, so no record is started
+  const began = [];
+  const deps = { fetchFn: node().fetchFn, sleep: async () => {}, beforeSign: () => began.push(1) };
+  await run({ w: wallet({ chain: '0x1' }), deps });
+  await run({ deps, shownKey: 'something else' });
+  assert.equal(began.length, 0);
 });

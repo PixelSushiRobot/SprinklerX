@@ -542,3 +542,33 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       op `oojPm3cAwEwpX5dfmmZCA5TK5miCMaaXpCbqUBNYfX8ZKx55564`, level 16384734, applied: 0.1 tez from
       `tz1ghSu5…c9xx` to `tz2EUKZs…j7hC`, fee 642 mutez. One recipient, so one transfer in the batch; a multi-recipient
       L1 batch is the code inherited from Sprinkler, unchanged.
+
+### 24 Dec 2026: fixes from the AI-assisted review (`docs/reviews/2026-12-24-ai-review-e64b32e.md`)
+
+The review of `e64b32e` is preliminary and AI-assisted, not the independent audit; mainnet stays off. Owner's decisions
+(24 Dec): saved lists and drafts pay the saved address and only look the name up for display, with a marker when it
+changed (SX-03); a TTCrowd campaign in a garden that would go through Etherlink is blocked, and every combination
+that does not work is blocked in one route check (SX-05); share links default to `?op=<hash>` (addresses only, equal
+split, pot left to the reader), and hand-written `?to=` links keep working. Order: SX-01, SX-02 + SX-04, SX-03,
+SX-05, `?op=`.
+
+- [x] **SX-01, a second payment after an unclear send** (CI not yet run):
+  - `js/tezosx.js execute` and `js/evmsend.js executeEvm`: once the wallet has been asked, no hash or an error that
+    does not say it came before broadcasting is `unknown`, not `error`. `refusedBeforeSending` (Tezos: wrong network,
+    Beacon pre-broadcast error types, the node's simulation refusals) and `refusedBeforeSendingEvm` (EIP-1193 4200,
+    4900, 4901, -32602, "insufficient funds") are the only ways to "nothing was sent". Both executors take
+    `deps.beforeSign` (called right before the wallet prompt) and `deps.onSent(hash)`.
+  - `js/pending.js` (new): the send is recorded in local storage (`sprinklerx-pending`, in memory if storage is off)
+    before the wallet is asked, on all three routes, and cleared only on a definite outcome (`endsPending`). While it
+    is there, every redraw of the dialog (`applyPendingGuard` in `js/overlay.js`) turns send off and says "Your last
+    sprinkle (…) may have been sent, so sending is paused", with a link to the hash if there is one and an
+    "I've checked: it wasn't sent" button. Closing, reconnecting and reloading do not clear it. With a hash, the
+    network is asked once per dialog opening and an applied or failed answer ends the pause.
+  - The L1 route had the same gap ("transaction failed — check your balance and try again" for any error, button
+    back on): it now records the send too, and a lost response pauses it.
+  - Tests: `tezosx.test.mjs` and `evmsend.test.mjs` (which errors are unknown vs refused; beforeSign/onSent order),
+    `pending.test.mjs` (new), browser suite `ui-p.mjs` (new: lost response on Tezos X and L1, close, reopen, reload,
+    a forced click, the override, a confirmed hash ending the pause, a refusal and a cancel not pausing). Mutation:
+    4 stale cases rewritten, 10 added, 139 in total.
+  - Not done here (SX-04): checking that the confirmed operation is this send; an L1 send with no usable hash still
+    shows success.

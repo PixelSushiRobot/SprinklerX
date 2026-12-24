@@ -27,6 +27,7 @@ const SUITES = [
   ['ui-m.mjs', '0x pre-check: refusing recipient, node down or slow'],
   ['ui-n.mjs', 'EVM wallet: header, picker, connect, send, remembered'],
   ['ui-o.mjs', 'the hidden Tezos X toggle: Previewnet or Etherlink Shadownet'],
+  ['ui-p.mjs', 'a send whose outcome is unknown pauses the dialog (SX-01)'],
 ];
 
 let failed = 0;

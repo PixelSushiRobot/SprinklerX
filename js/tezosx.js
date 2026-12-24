@@ -194,6 +194,23 @@ function explainSendErrorUnsafe(e) {
 
 const isCancel = e => !!e && (e.errorType === 'ABORTED_ERROR' || /abort|reject|cancel|denied/i.test(String(e.message || '')));
 
+/* Did the wallet refuse BEFORE sending? Only these say so for certain (security review SX-01, 24 Dec 2026): the
+   account is on another network, a Beacon error type that is raised before anything is broadcast, or the node's
+   own simulation refusing (the patterns explainSendError reads). Anything else, a lost connection, a timeout, a
+   BROADCAST_ERROR or UNKNOWN_ERROR, may have come after the operation reached the network: the send is "unknown",
+   never "nothing was sent". Used by the L1 route too (js/overlay.js). */
+const PRE_BROADCAST = new Set(['NETWORK_NOT_SUPPORTED', 'NO_ADDRESS_ERROR', 'NO_PRIVATE_KEY_FOUND_ERROR', 'NOT_GRANTED_ERROR',
+  'PARAMETERS_INVALID_ERROR', 'TOO_MANY_OPERATIONS', 'TRANSACTION_INVALID_ERROR', 'SIGNATURE_TYPE_NOT_SUPPORTED']);
+export function refusedBeforeSending(e) {
+  try {
+    if (!e) return false;
+    if (e.code === 'WRONG_NETWORK' || PRE_BROADCAST.has(e.errorType)) return true;
+    const t = errorText(e);
+    return /gateway_error|Cross-runtime call failed|Gateway problem|Invalid EVM address|BAD_RECIPIENT|balance_too_low|PARAMETERS_INVALID/i.test(t)
+      || /SUM_MISMATCH|ZERO_AMOUNT|TOO_MANY/.test(t);
+  } catch (_) { return false; }
+}
+
 /* Plan the garden, check it against what the dialog showed, then send. `deps`:
      getBalance(rpc, address) -> BigInt | null
      sendOperation(op) -> hash                 (throws if the wallet refuses)
@@ -204,7 +221,9 @@ const isCancel = e => !!e && (e.errorType === 'ABORTED_ERROR' || /abort|reject|c
      changed   the garden is not what the dialog showed: nothing was sent
      funds     the balance cannot cover it (check)
      cancelled the user said no in the wallet
-     error     the wallet or network failed before anything was sent (error)
+     error     the wallet refused before sending (refusedBeforeSending): nothing was sent (error)
+     unknown   the wallet was asked and gave no clear answer (an error after asking, or no hash): it may have sent
+     unknown-hash   the wallet returned something that is not an operation hash: it may have sent
      applied | failed | timeout   what happened after sending (hash) */
 export async function execute({ creators, percents, potText, shownKey, net, address, deps, buildOperation = splitOperation }) {
   // The route check ran when the dialog opened, but this is the last stop before a wallet prompt, so
@@ -227,13 +246,19 @@ export async function execute({ creators, percents, potText, shownKey, net, addr
   if (!check.ok) return { status: 'funds', check, plan };
 
   let hash;
+  // the send may be in flight from here on: the caller records it (js/pending.js) before the wallet is asked
+  if (typeof deps.beforeSign === 'function') deps.beforeSign();
   try { hash = await deps.sendOperation(op); }
-  catch (e) { return isCancel(e) ? { status: 'cancelled' } : { status: 'error', error: e, plan }; }
+  catch (e) {
+    if (isCancel(e)) return { status: 'cancelled' };
+    return refusedBeforeSending(e) ? { status: 'error', error: e, plan } : { status: 'unknown', error: e, plan };
+  }
   // The hash goes into an explorer link and is polled against the indexer, so it must look like one.
-  // This is checked AFTER sending: a wallet that returned something else has still signed, so the
-  // outcome is unknown, not "nothing sent" (the caller shows no second send for it).
-  if (!hash) return { status: 'error', error: new Error('the wallet did not return an operation hash'), plan };
+  // This is checked AFTER sending: a wallet that returned something else, or nothing, has still been
+  // asked to sign, so the outcome is unknown, not "nothing sent" (the caller shows no second send for it).
+  if (!hash) return { status: 'unknown', error: new Error('the wallet did not return an operation hash'), plan };
   if (!isOperationHash(hash)) return { status: 'unknown-hash', plan };
+  if (typeof deps.onSent === 'function') { try { deps.onSent(hash); } catch (e) { /* display only */ } }
 
   const outcome = await deps.waitForOperation(net.api, hash);
   return { status: outcome.state, hash, plan, outcome };

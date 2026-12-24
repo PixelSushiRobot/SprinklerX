@@ -7,6 +7,7 @@ const KEY = {
   draft: 'sprinklerx-draft',
   lists: 'sprinklerx-lists',          // named saved lists
   wallet: 'sprinklerx-wallet',        // the last wallet choice: { kind: 'tezos' | 'evm', evm: rdns or id }
+  pending: 'sprinklerx-pending',      // a send that may be in flight (js/pending.js)
   // history: 'sprinklerx-history',   // your sprinkles — later slice
 };
 
@@ -35,5 +36,10 @@ export const store = {
   wallet: {
     get: readWallet,
     set: ({ kind, evm = null }) => write(KEY.wallet, { kind, evm }),
+  },
+  pending: {
+    get: () => read(KEY.pending),
+    set: v => write(KEY.pending, v),
+    clear: () => wipe(KEY.pending),
   },
 };

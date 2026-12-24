@@ -93,12 +93,43 @@ test('the wallet rejecting is a cancel, not an error', async () => {
   }
 });
 
-test('any other wallet failure, or no hash back, is an error and nothing is waited on', async () => {
+test('a refusal the wallet makes before sending is an error; no hash back is unknown; nothing is waited on', async () => {
   const a = await run({ sendOperation: async () => { throw new Error('PARAMETERS_INVALID_ERROR'); } });
   assert.equal(a.r.status, 'error');
   const b = await run({ sendOperation: async () => '' });
-  assert.equal(b.r.status, 'error');
+  assert.equal(b.r.status, 'unknown');   // security review SX-01, 24 Dec 2026: it was "error", which re-enabled sending
   assert.equal(a.calls.waited.length + b.calls.waited.length, 0);
+});
+
+test('SX-01: an error after the wallet was asked is "unknown" unless it says it refused before sending', async () => {
+  // may have reached the network: never "nothing was sent"
+  for (const e of [new Error('connection lost'), new Error('Failed to fetch'), { errorType: 'BROADCAST_ERROR' }, { errorType: 'UNKNOWN_ERROR' }, null, undefined, 'boom']) {
+    const { r } = await run({ sendOperation: async () => { throw e; } });
+    assert.equal(r.status, 'unknown', String(e && (e.message || e.errorType) || e));
+  }
+  // said for certain to be before broadcasting: nothing was sent
+  const wrongNet = Object.assign(new Error('the wallet is connected to a different network'), { code: 'WRONG_NETWORK' });
+  for (const e of [{ errorType: 'TRANSACTION_INVALID_ERROR' }, { errorType: 'NOT_GRANTED_ERROR' }, { errorType: 'NETWORK_NOT_SUPPORTED' }, wrongNet,
+    { errors: [{ id: 'proto.alpha.contract.balance_too_low' }] }, { message: 'BAD_RECIPIENT' }, { errors: [{ id: 'gateway_error' }] }]) {
+    const { r } = await run({ sendOperation: async () => { throw e; } });
+    assert.equal(r.status, 'error', JSON.stringify(e));
+  }
+});
+
+test('SX-01: beforeSign runs just before the wallet is asked, and onSent gets the hash; neither runs when nothing is signed', async () => {
+  const order = [];
+  const ok = await run({ beforeSign: () => order.push('begin'), sendOperation: async () => { order.push('sign'); return OPHASH; }, onSent: h => order.push('sent:' + h) });
+  assert.equal(ok.r.status, 'applied');
+  assert.deepEqual(order, ['begin', 'sign', 'sent:' + OPHASH]);
+  // refused before any prompt (garden changed, not enough balance): no record is started
+  const began = [];
+  await run({ beforeSign: () => began.push(1) }, { shownKey: 'something else' });
+  await run({ beforeSign: () => began.push(1), getBalance: async () => 1n });
+  assert.equal(began.length, 0);
+  // an odd hash is not handed to onSent (it is never stored or linked)
+  const seen = [];
+  const odd = await run({ sendOperation: async () => '../x', onSent: h => seen.push(h) });
+  assert.equal(odd.r.status, 'unknown-hash'); assert.equal(seen.length, 0);
 });
 
 test('a wallet that returns something that is not an operation hash is "unknown-hash": sent, but never linked or polled', async () => {

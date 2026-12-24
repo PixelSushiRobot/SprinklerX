@@ -1,16 +1,17 @@
 import { $ } from './dom.js';
 import { avatarSVG } from './avatar.js';
-import { NETS, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY, TEZOSX_KEYS, setTezosxKey } from './config.js';
+import { NETS, TZKT, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY, TEZOSX_KEYS, setTezosxKey } from './config.js';
 import { creators, full, computeSplit, setLastHash, countWord } from './state.js';
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
-import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, shortNote, recipientCheckView, explainSendError, execute as executeX } from './tezosx.js';
+import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, shortNote, recipientCheckView, explainSendError, refusedBeforeSending, execute as executeX } from './tezosx.js';
 import { checkEvmRecipients } from './evmcheck.js';
 import { getSession, onSession, adoptTezos } from './session.js';
 import { renderPicker, sessionLabel, addFailedText, isRainbow, isMetaMask, rainbowTips } from './walletbar.js';
-import { executeEvm, getBalanceWei, evmBalanceCheck } from './evmsend.js';
+import { executeEvm, getBalanceWei, evmBalanceCheck, waitForReceipt } from './evmsend.js';
 import { onChain, ensureChain } from './evmwallet.js';
 import { MAX_EVM_ROUTE_RECIPIENTS } from './evmtx.js';
 import { getBalanceMutez, waitForOperation, isOperationHash } from './chain.js';
+import { pendingSend, beginSend, noteSentHash, settleSend, endsPending } from './pending.js';
 import { renderGarden } from './garden.js';
 import { escapeHTML } from './escape.js';
 import { wireSave } from './lists.js';
@@ -229,7 +230,56 @@ function setShortNote(note, v) {
 
 function renderWalletState() {
   const p = payer(); walletAddr = p ? p.address : null;
-  if (onX()) return renderXWalletState();
+  if (onX()) renderXWalletState(); else renderL1WalletState();
+  applyPendingGuard();
+}
+
+/* ── a send that may be in flight (security review SX-01; js/pending.js) ─────────────────────────────────────
+   While one is recorded, every redraw of the dialog ends here: the send button is off, whatever the route, wallet
+   or garden, and the note says why. With a hash, the network is asked once per dialog opening whether it landed;
+   a definite answer ends the pause. Without one, only the user can end it, after checking their wallet. */
+const MAY_HAVE_SENT = "Your wallet didn't confirm whether this was sent, so it may have been. Don't send it again until you've checked your wallet's history.";
+let reconciledAt = 0;
+const apiOf = n => n.api || (n === NETS.mainnet ? TZKT + '/v1' : null);
+function pendingHref(pd) {
+  const n = NETS[pd.net]; if (!n || !pd.hash) return null;
+  if (pd.route === 'evm') return n.evmExplorer ? n.evmExplorer + '/tx/' + pd.hash : null;
+  return isOperationHash(pd.hash) ? n.explorer + '/' + pd.hash : null;
+}
+function applyPendingGuard() {
+  const pd = pendingSend();
+  if (!pd) return;
+  const btn = $('confirmBtn'), note = $('confirmNote');
+  btn.disabled = true;
+  note.textContent = 'Your last sprinkle' + (pd.pot && pd.n ? ` (${pd.pot} XTZ to ${pd.n} ${pd.n === 1 ? 'creator' : 'creators'})` : '') + ' may have been sent, so sending is paused. ';
+  const href = pendingHref(pd);
+  if (href) {
+    const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'check it';
+    note.append(a, '. ');
+  } else note.append("Check your wallet's history. ");
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'flink'; b.id = 'pendingClear';
+  b.textContent = "I've checked: it wasn't sent";
+  b.onclick = () => { settleSend(); $('sprinkleErr').textContent = ''; renderWalletState(); };
+  note.append(b);
+  if (pd.hash && reconciledAt !== pd.at) { reconciledAt = pd.at; reconcilePending(pd); }
+}
+async function reconcilePending(pd) {
+  const n = NETS[pd.net]; let state = 'unknown';
+  try {
+    if (pd.route === 'evm') { if (n.evmRpc) state = (await waitForReceipt(n.evmRpc, pd.hash, { timeoutMs: 0 })).state; }
+    else { const api = apiOf(n); if (api) state = (await waitForOperation(api, pd.hash, { timeoutMs: 0 })).state; }
+  } catch (e) { state = 'unknown'; }
+  const now = pendingSend();
+  if (!now || now.at !== pd.at) return;                    // ended or replaced meanwhile
+  if (state !== 'applied' && state !== 'failed') return;   // still unknown: stay paused
+  settleSend();
+  $('sprinkleErr').textContent = state === 'applied'
+    ? 'Your last sprinkle went through, so sending is unpaused. Check you still want to send this one.'
+    : 'Your last sprinkle failed on the network, so no one was paid by it. Sending is unpaused.';
+  if ($('overlay').classList.contains('show') && $('confirmPane').style.display !== 'none') renderWalletState();
+}
+
+function renderL1WalletState() {
   // name the network, so it is clear whether this is real tez (mainnet) or a test network. The
   // Tezos X line above already says "test network"; this one used to just say "Tezos".
   $('payingVal').textContent = payNet().testnet ? payNet().networkName : 'Tezos mainnet';
@@ -384,32 +434,48 @@ function blockedByRoute(reason) {
 let xSending = false;
 async function doSprinkleX() {
   if (!xState || !walletAddr || xSending) return;
+  if (pendingSend()) { renderWalletState(); return; }   // an earlier send may be in flight: never send again (SX-01)
   if (recipientCheckView(xState.rcpt, xState.plan).block) return;   // still checking, or a 0x recipient refuses
   xSending = true;
   const net = tezosxNet(), btn = $('confirmBtn'), label = btn.textContent, err = $('sprinkleErr');
   const p = payer(), evm = !!p && p.kind === 'evm';
   btn.disabled = true; btn.textContent = 'confirm in your wallet…'; err.textContent = '';
   const restore = () => { btn.textContent = label; renderWalletState(); };
+  // recorded right before the wallet is asked, cleared only on a definite outcome (js/pending.js)
+  let began = false;
+  const beforeSign = () => {
+    began = true;
+    beginSend({ route: evm ? 'evm' : 'tezosx', net: TEZOSX_KEY, payer: walletAddr, key: xState.key, pot: formatMutez(xState.plan.potMutez), n: xState.plan.recipients.length });
+  };
+  const onSent = hash => { noteSentHash(hash); btn.textContent = 'waiting for the network…'; };
   let r;
   try {
     r = evm
-      ? await executeEvm({ creators, percents: computeSplit(), potText: $('amount').value, shownKey: xState.key, net, from: p.address, provider: p.provider, deps: { onSent: () => { btn.textContent = 'waiting for the network…'; } } })
+      ? await executeEvm({ creators, percents: computeSplit(), potText: $('amount').value, shownKey: xState.key, net, from: p.address, provider: p.provider, deps: { beforeSign, onSent } })
       : await executeX({
         creators, percents: computeSplit(), potText: $('amount').value, shownKey: xState.key, net, address: walletAddr,
         deps: {
           getBalance: getBalanceMutez,
           sendOperation: op => wallet.sendOperation(op, TEZOSX_KEY),
-          waitForOperation: (api, hash) => { btn.textContent = 'waiting for the network…'; return waitForOperation(api, hash); },
+          beforeSign, onSent,
+          waitForOperation: (api, hash) => waitForOperation(api, hash),
         },
       });
   } catch (e) {
-    // an operation that does not match its plan, or a bug: nothing was sent
     console.error('[sprinkler x] tezos x send blocked:', e);
-    xSending = false; restore();
+    xSending = false;
+    if (began) {
+      // the wallet had already been asked: whatever threw, the send may have gone out
+      restore(); err.textContent = MAY_HAVE_SENT;
+      return;
+    }
+    // an operation that does not match its plan, or a bug, before any wallet prompt: nothing was sent
+    restore();
     err.textContent = 'Something went wrong preparing this, so nothing was sent. Close this and try again.';
     return;
   }
   xSending = false;
+  if (endsPending(r.status)) settleSend();
   // where a transaction can be looked up: Blockscout for an EVM transaction, TzKT for a Tezos operation
   const txHref = h => (evm ? net.evmExplorer + '/tx/' + h : net.explorer + '/' + h);
   const txText = evm ? 'view on Blockscout ↗' : 'view on tzkt ↗';
@@ -429,6 +495,13 @@ async function doSprinkleX() {
     console.error('[sprinkler x] tezos x send failed:', r.error);
     restore();
     err.textContent = evm ? 'The wallet could not send this, so nothing was sent' + (r.error && r.error.message ? ': ' + r.error.message : '.') + (isRainbow(payer()) ? ' ' + rainbowTips() : '') : explainSendError(r.error);
+    return;
+  }
+  if (r.status === 'unknown') {
+    // The wallet was asked to sign and gave no clear answer (no hash, a lost connection, an internal error).
+    // It may have sent: the send stays recorded and the dialog stays paused (js/pending.js).
+    console.error('[sprinkler x] tezos x send outcome unknown:', r.error);
+    restore(); err.textContent = MAY_HAVE_SENT;
     return;
   }
   if (r.status === 'unknown-hash') {
@@ -484,15 +557,29 @@ async function doSprinkle() {
   const plan = l1.plan, potText = formatMutez(plan.potMutez);
   const recipients = plan.recipients.map(r => ({ addr: r.addr, mutez: r.mutez }));
   const btn = $('confirmBtn'), label = btn.textContent;
+  if (pendingSend()) { renderWalletState(); return; }   // an earlier send may be in flight: never send again (SX-01)
   btn.disabled = true; btn.textContent = 'confirm in your wallet…'; $('sprinkleErr').textContent = '';
+  beginSend({ route: 'l1', net: getPayNetKey(), payer: walletAddr, key: l1.key, pot: potText, n: plan.recipients.length });
   let hash;
   try { hash = await wallet.sprinkle(recipients); }
   catch (e) {
-    btn.disabled = false; btn.textContent = label;
+    btn.textContent = label;
     const m = (e && e.message) || '';
-    $('sprinkleErr').textContent = /abort|reject|cancel/i.test(m) ? 'you cancelled the transaction' : 'transaction failed — check your balance and try again';
+    if ((e && e.errorType === 'ABORTED_ERROR') || /abort|reject|cancel/i.test(m)) {
+      settleSend(); renderWalletState();
+      $('sprinkleErr').textContent = 'you cancelled the transaction';
+    } else if (refusedBeforeSending(e)) {
+      settleSend(); renderWalletState();
+      $('sprinkleErr').textContent = 'The wallet refused this before sending, so nothing was sent. Check your balance and try again.';
+    } else {
+      // no clear answer after the wallet was asked: it may have sent. The record stays, so the dialog stays paused.
+      console.error('[sprinkler x] send outcome unknown:', e);
+      renderWalletState();
+      $('sprinkleErr').textContent = MAY_HAVE_SENT;
+    }
     return;
   }
+  settleSend();   // the wallet signed and sent it: the success screen follows, and a new send is the user's choice
   // The wallet signed and sent it, so the garden is paid whatever the hash looks like. But the hash goes
   // into an explorer link, so only a real-shaped one is linked (SECURITY_AUDIT.md). Anything else shows
   // the success screen with no link.
@@ -511,7 +598,7 @@ async function doSprinkle() {
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));
 }
-function closeOverlay() { $('overlay').classList.remove('show'); xState = null; l1 = null; curRoute = null; const b = $('sprinkleBtn'); if (b) b.focus(); }
+function closeOverlay() { $('overlay').classList.remove('show'); reconciledAt = 0; xState = null; l1 = null; curRoute = null; const b = $('sprinkleBtn'); if (b) b.focus(); }
 /* focus trap helpers — only visible, enabled controls inside the dialog count
    (the hidden pane's buttons have no offsetParent, so they're excluded) */
 function focusables() { return [...$('overlay').querySelectorAll('button,a[href],input,[tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null && !el.disabled); }

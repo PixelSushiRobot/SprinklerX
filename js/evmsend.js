@@ -104,6 +104,10 @@ export async function waitForReceipt(rpc, hash, { sleep = realSleep, timeoutMs =
 
 const codes = e => [e && e.code, e && e.data && e.data.originalError && e.data.originalError.code];
 const isCancel = e => codes(e).includes(4001) || (e && e.code === 'REJECTED');
+/* EIP-1193 errors a wallet raises before it broadcasts: unsupported method (4200), disconnected (4900, 4901), invalid
+   params (-32602), or not enough funds for the transaction. Everything else after asking is "unknown". */
+export const refusedBeforeSendingEvm = e => codes(e).some(c => [4200, 4900, 4901, -32602].includes(c))
+  || /insufficient funds/i.test(String((e && e.message) || ''));
 
 const NOT_SET_UP = 'The Tezos X splitter contract is not set up for this network.';
 const NO_FEE = "Couldn't work out the network fee just now, so nothing was sent. Try again in a moment.";
@@ -116,7 +120,8 @@ const REFUSES = "One of the EVM creators can't receive tez, so the whole send wo
      { status: 'funds', check, plan }    not enough, or the balance could not be read; nothing sent
      { status: 'account', plan }         the wallet won't let this site use `from` on this network; nothing sent
      { status: 'cancelled' }             declined in the wallet
-     { status: 'error', error, plan }    the wallet threw; nothing is known to be sent
+     { status: 'error', error, plan }    the wallet refused before broadcasting (refusedBeforeSendingEvm); nothing sent
+     { status: 'unknown', error?, plan } the wallet was asked and gave no clear answer: it may have sent
      { status: 'unknown-hash', plan }    the wallet returned something that is not a tx hash: it may have sent
      { status: 'applied'|'failed'|'timeout', hash, plan, outcome }
    Throws only when the built transaction does not match the plan (a bug: never signed).
@@ -169,6 +174,8 @@ export async function executeEvm({ creators, percents, potText, shownKey, net, f
   let hash;
   try {
     if (!(await stillOn())) return { status: 'network', plan };
+    // the send may be in flight from here on: the caller records it (js/pending.js) before the wallet is asked
+    if (typeof deps.beforeSign === 'function') deps.beforeSign();
     try { hash = await send(); }
     catch (e) {
       if (!codes(e).includes(4100)) throw e;
@@ -178,9 +185,15 @@ export async function executeEvm({ creators, percents, potText, shownKey, net, f
       if (!(await stillOn())) return { status: 'network', plan };
       hash = await send();
     }
-  } catch (e) { return isCancel(e) ? { status: 'cancelled' } : codes(e).includes(4100) ? { status: 'account', plan } : { status: 'error', error: e, plan }; }
-  // checked AFTER sending, as on the Tezos route: the wallet may have signed, so the outcome is unknown
-  if (!hash) return { status: 'error', error: new Error('the wallet did not return a transaction hash'), plan };
+  } catch (e) {
+    if (isCancel(e)) return { status: 'cancelled' };
+    if (codes(e).includes(4100)) return { status: 'account', plan };
+    // only a refusal the wallet makes before broadcasting means nothing was sent (security review SX-01); a lost
+    // connection or an internal error after asking may have come after the transaction left
+    return refusedBeforeSendingEvm(e) ? { status: 'error', error: e, plan } : { status: 'unknown', error: e, plan };
+  }
+  // checked AFTER sending, as on the Tezos route: the wallet was asked to sign, so the outcome is unknown
+  if (!hash) return { status: 'unknown', error: new Error('the wallet did not return a transaction hash'), plan };
   if (!isTxHash(hash)) return { status: 'unknown-hash', plan };
   if (typeof deps.onSent === 'function') { try { deps.onSent(hash); } catch (e) { /* display only */ } }
 
