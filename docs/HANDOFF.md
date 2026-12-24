@@ -488,7 +488,7 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
 - [x] One row at a time (owner, 22 Dec: both rows after "t" was confusing): `applyNetRow()` in `js/overlay.js` now shows
       the Tezos X row only for a garden paid on Tezos X, and the payout Network row only for an L1 garden; `openOverlay()`
       calls it once the route is known. ui-o.mjs and ui-g.mjs each check that the other row stays hidden. Tests run #78
-      (commit `6dc5d86`, 23 Dec) passed, mutate included. Owner checked by hand: only the matching row shows.
+      (commit `6dc5d86`, 23 Dec) passed (unit and browser; the mutate job runs only by hand, so it was skipped). Owner checked by hand: only the matching row shows.
 - [x] Live on Etherlink Shadownet (owner, 23 Dec; checked on TzKT and Blockscout):
       (1) Temple, Tezos account `tz1ghSu5zo6Z3W2n3z9fBBw9sCX9KF7Uc9xx`: op `oojVaQPS4S4LNRakXL1BS3LG22LDSgGjFqCvw19bZPYWEDRa8i9`,
       applied: 0.1 tez to `KT1BnEz…` `%split`, 0.05 to `tz2EUKZsvv2ksmkPXnvAwfcwA49ADkSWj7hC` and 0.05 via `%call_evm` to
@@ -504,8 +504,8 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
 - [x] Where to get tez when the balance is short (owner, 23 Dec; CI not yet run): `fundLink()` and `shortNote()` in
       `js/tezosx.js`. A network can list a `bridge` and a `faucet` (js/config.js); a Tezos wallet is linked to the bridge,
       an EVM wallet to the faucet, else whichever exists, else no link. Etherlink Shadownet now has both (its faucet
-      only funds 0x accounts); Previewnet has only its faucet. Tests run #82 (commit `8faec32`, 24 Dec) passed, mutate
-      included; owner checked the dialog by hand. For mainnet, give the Tezos X network its real bridge
+      only funds 0x accounts); Previewnet has only its faucet. Tests run #82 (commit `8faec32`, 24 Dec) passed (unit and browser; mutate
+      skipped, by hand only); owner checked the dialog by hand. For mainnet, give the Tezos X network its real bridge
       and no faucet, and reword "test XTZ". Tests in `tezosx-ui.test.mjs`, 2 mutation cases (127 in total).
       Layout (owner, 23 Dec: the link on the Balance row wrapped, in default blue; then "the balance should just be
       balance"): the row now shows only the balance, "3.895582 XTZ". What the send needs and where to get more moved
@@ -529,11 +529,16 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       line and the card name no network, as on L1 mainnet. **Bug fixed on the way:** the card said "ON TEZOS X
       PREVIEWNET" even on Etherlink Shadownet; it now names the chosen test network.
 - [x] Stale mutation case fixed: the "just the balance" change on 23 Dec removed the line it targeted (it would have
-      been SKIPPED, counted as survived). 3 new cases, 129 in total. CI not yet run for this batch.
+      been SKIPPED, counted as survived). 3 new cases, 129 in total. Tests run #83 (commit `e64b32e`, 24 Dec): unit and
+      browser passed. Tests run #84 (by hand, same commit, 24 Dec): unit, browser and mutate all passed, 129 mutants
+      caught. `e64b32e` is the commit frozen for the audit (docs/AUDIT_BRIEF.md).
 - [x] **`docs/AUDIT_BRIEF.md`**: scope, invariants, known gaps and how to run everything, for the auditor.
 - [ ] **Independent audit** (owner). Then, in order: deploy SprinklerTz on Etherlink Mainnet (`contracts/deploy.mjs`
       needs a mainnet entry in `contracts/lib.mjs`, and a funded key: real tez), `--verify`, add it to
       `deployments.json`, set `contract` and `enabled: true`, add a "Etherlink" button to `#txTog`, confirm the network
       name Temple and Kukai report (`ids`), then one small real send per wallet kind. Decide then whether mainnet
       becomes the default Tezos X network.
-- [ ] Still open from before: an all-`tz` garden has never been sent for real on Tezos L1 mainnet.
+- [x] Real all-`tz` send on Tezos L1 mainnet (owner, 24 Dec 2026, "same as before when we ported from Sprinkler"):
+      op `oojPm3cAwEwpX5dfmmZCA5TK5miCMaaXpCbqUBNYfX8ZKx55564`, level 16384734, applied: 0.1 tez from
+      `tz1ghSu5…c9xx` to `tz2EUKZs…j7hC`, fee 642 mutez. One recipient, so one transfer in the batch; a multi-recipient
+      L1 batch is the code inherited from Sprinkler, unchanged.

@@ -3,8 +3,9 @@
 For an independent security review before Sprinkler X pays real tez on **Etherlink Mainnet**. Written 24 Dec 2026.
 Everything here can be checked against the repository; where something is unknown, it says so.
 
-**Freeze the scope at one commit:** `main` at `________` (fill in when the engagement starts). Changes after that
-commit are out of scope unless agreed.
+**Scope is frozen at one commit:** `main` at `e64b32e3ac5c586adb487eb7988245d487b7b7d6` (24 Dec 2026). At that commit CI
+passed in full (tests run #84: unit tests, browser suites, and all 129 mutants caught). Changes after that
+commit, including later docs-only edits, are out of scope unless agreed.
 
 ## What it is
 
@@ -85,7 +86,7 @@ There are three payment routes:
 - **Tests** (CI: `.github/workflows/test.yml`):
   - About 220 unit tests: `cd test && npm ci && npm test`.
   - Headless-browser suites with a stubbed wallet: `npm run browser`.
-  - About 129 deliberate mutations, each of which must be caught: `node mutate.mjs`.
+  - 129 deliberate mutations, each of which must be caught: `node mutate.mjs` (all caught in run #84).
   - Contract tests on a live network: `contracts/test.mjs`, 19 cases, last run 19/19 on Etherlink Shadownet.
   - End-to-end checks against the chain: `contracts/e2e.mjs`.
 - **Live sends on test networks**, from Temple, Kukai web, MetaMask, Rabby and Rainbow
