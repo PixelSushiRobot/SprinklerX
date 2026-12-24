@@ -1434,6 +1434,17 @@
       text-align: center
     }
 
+    /* a link in a note keeps the note's lighter colour, underlined so it still reads as a link (owner, 23 Dec 2026) */
+    .note a {
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: 2px
+    }
+
+    .note a:hover {
+      color: var(--ink)
+    }
+
     .note.err {
       color: var(--ink);
       margin-top: var(--sp-2)
