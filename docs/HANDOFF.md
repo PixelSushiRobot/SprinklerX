@@ -487,12 +487,17 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       `tezosxNet`, and the pushed deployments.json lacked the Shadownet entry. Both fixed.)
 - [x] One row at a time (owner, 22 Dec: both rows after "t" was confusing): `applyNetRow()` in `js/overlay.js` now shows
       the Tezos X row only for a garden paid on Tezos X, and the payout Network row only for an L1 garden; `openOverlay()`
-      calls it once the route is known. ui-o.mjs and ui-g.mjs each check that the other row stays hidden (CI not yet run).
-- [ ] Live on Etherlink Shadownet ("t", then "Etherlink Shadownet"): (1) Temple, a garden with one `0x`: add the
-      custom network first (Settings, Networks: paste the RPC `https://michelson.etherlink.shadownet.octez.io`; it is a
-      node address for the wallet, and opening it in a browser shows an error page. Checked 22 Dec: `/chains/main/chain_id`
-      answers `NetXtLrzvQDobza`), connect, send,
-      check the TzKT link; (2) MetaMask on chain 127823 (the app offers to add it), same garden; (3) one garden with the
-      Refuse address: the dialog should block it before the wallet opens.
+      calls it once the route is known. ui-o.mjs and ui-g.mjs each check that the other row stays hidden. Tests run #78
+      (commit `6dc5d86`, 23 Dec) passed, mutate included. Owner checked by hand: only the matching row shows.
+- [x] Live on Etherlink Shadownet (owner, 23 Dec; checked on TzKT and Blockscout):
+      (1) Temple, Tezos account `tz1ghSu5zo6Z3W2n3z9fBBw9sCX9KF7Uc9xx`: op `oojVaQPS4S4LNRakXL1BS3LG22LDSgGjFqCvw19bZPYWEDRa8i9`,
+      applied: 0.1 tez to `KT1BnEz…` `%split`, 0.05 to `tz2EUKZsvv2ksmkPXnvAwfcwA49ADkSWj7hC` and 0.05 via `%call_evm` to
+      `0xE1d2eC2E7012EB6791B026BA700723AEF152B0BA`. Temple needs the custom network added first (Settings, Networks, RPC
+      `https://michelson.etherlink.shadownet.octez.io`: a node address, not a page). Pitfall seen: Temple's built-in
+      "Etherlink Shadownet Testnet" is its EVM network; its balance is the 0x account's, so the dialog rightly showed
+      0 tez for the tz1 until it was funded through the bridge's Michelson tab.
+      (2) MetaMask `0x012C6934d9e8e1422A48Af53948754b58F373169`: tx `0x33f8296d754c1953d3114ff1d3f1545e514f4c328afa5ada8f7d5ed166706df3`,
+      status ok: 0.1 tez to the gateway `0xff…07`, calling `KT1BnEz…` `%split` with the same two recipients.
+      (3) A garden with the Refuse address `0x1433…53F6` is blocked before any wallet opens.
 - Known gap: Kukai web has no known Etherlink Shadownet build, so Kukai is not redirected there and will likely
   refuse. Not tested.
