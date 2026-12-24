@@ -34,14 +34,18 @@ test('SX-01: which outcomes end the pause, and which keep it', () => {
 });
 
 test('SX-01: a hash of the wrong shape for its route is never stored', () => {
+  const raw = () => JSON.parse(mem.get('sprinklerx-pending')).hash;   // what is written, not just what reads back
   beginSend(base);
   noteSentHash('../../account/tz1evil');
   assert.equal(pendingSend().hash, null);
+  assert.equal(raw(), null);
   noteSentHash(TXHASH);                       // an EVM hash on a Tezos route
   assert.equal(pendingSend().hash, null);
+  assert.equal(raw(), null);
   beginSend({ ...base, route: 'evm' });
   noteSentHash(TXHASH);
   assert.equal(pendingSend().hash, TXHASH);
+  assert.equal(raw(), TXHASH);
   settleSend();
 });
 

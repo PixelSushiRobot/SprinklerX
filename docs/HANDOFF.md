@@ -569,6 +569,8 @@ SX-05, `?op=`.
   - Tests: `tezosx.test.mjs` and `evmsend.test.mjs` (which errors are unknown vs refused; beforeSign/onSent order),
     `pending.test.mjs` (new), browser suite `ui-p.mjs` (new: lost response on Tezos X and L1, close, reopen, reload,
     a forced click, the override, a confirmed hash ending the pause, a refusal and a cancel not pausing). Mutation:
-    4 stale cases rewritten, 10 added, 139 in total.
+    4 stale cases rewritten, 10 added, 139 in total. Run #87 (commit `5deae4c`, by hand): unit and browser passed
+    (ui-p.mjs included); mutate caught 138 of 139. Survivor: "store a hash of the wrong shape". The read-back check
+    hid it, so pending.test.mjs now also checks what is written to storage.
   - Not done here (SX-04): checking that the confirmed operation is this send; an L1 send with no usable hash still
     shows success.
