@@ -53,6 +53,11 @@ export const NETS = {
     evmChainName: 'Etherlink Shadownet Testnet',
     evmGateway: '0xff00000000000000000000000000000000000007',
     evmExplorer: 'https://shadownet.explorer.etherlink.com',
+    /* Where test tez comes from, by wallet kind (js/tezosx.js balanceView): the faucet pays out on the EVM side (a 0x
+       account); a tz account is funded through the bridge's Michelson tab (owner, 22–23 Dec 2026: that is how both
+       test accounts got theirs). */
+    faucet: 'https://shadownet.faucet.etherlink.com/',
+    bridge: 'https://shadownet.bridge.etherlink.com/tezos',
     testnet: true,
     tezosx: true,
     enabled: true,

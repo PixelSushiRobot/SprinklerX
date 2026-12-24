@@ -84,13 +84,28 @@ export function recipientCheckView(check, plan) {
 }
 
 /* The "Balance" row under the wallet, as data the overlay draws. It is one short line: the balance
-   on its own when it is enough, and when it is not, what the send needs plus a faucet link. If the
-   balance could not be read it says so and offers a retry, and never shows a guess. */
-export function balanceView(check, net) {
+   on its own when it is enough, and when it is not, what the send needs plus a link to where the paying account can
+   get tez: a network's `bridge` for a Tezos wallet, its `faucet` for an EVM wallet, else whichever one it has
+   (23 Dec 2026: on Etherlink Shadownet the faucet only funds a 0x account). No link when the network has neither.
+   If the balance could not be read it says so and offers a retry, and never shows a guess. */
+export function fundLink(net, kind = 'tezos') {
+  const order = kind === 'evm' ? ['faucet', 'bridge'] : ['bridge', 'faucet'];
+  const k = order.find(x => net && net[x]);
+  return k ? { href: net[k], linkText: k } : null;
+}
+export function balanceView(check, net, kind = 'tezos') {
   if (check.unknown) return { text: 'unavailable', retry: true };
   const have = `${formatMutez(check.balance)} XTZ`;
   if (check.ok) return { text: have };
-  return { text: `${have} · needs about ${formatMutez(check.need)}`, href: net.faucet, linkText: 'faucet', short: true };
+  return { text: `${have} · needs about ${formatMutez(check.need)}`, ...(fundLink(net, kind) || {}), short: true };
+}
+/* The note under a short balance. A tz account sent to a bridge gets told which tab, and that the wallet's EVM balance
+   is a separate one (owner, 23 Dec 2026: Temple showed 0.897 XTZ for its EVM account while the dialog said 0). */
+export function shortNote(net, kind = 'tezos') {
+  const l = fundLink(net, kind);
+  if (l && l.linkText === 'bridge' && kind === 'tezos')
+    return `Add test XTZ to this tz account on ${net.label}: on the bridge, use the Michelson tab. Your wallet's EVM balance is separate.`;
+  return 'Add test XTZ to continue.';
 }
 
 /* Wallets wrap the same failure in different shapes (Temple nests the node's error several levels

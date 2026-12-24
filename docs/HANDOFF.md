@@ -499,5 +499,11 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       (2) MetaMask `0x012C6934d9e8e1422A48Af53948754b58F373169`: tx `0x33f8296d754c1953d3114ff1d3f1545e514f4c328afa5ada8f7d5ed166706df3`,
       status ok: 0.1 tez to the gateway `0xff…07`, calling `KT1BnEz…` `%split` with the same two recipients.
       (3) A garden with the Refuse address `0x1433…53F6` is blocked before any wallet opens.
-- Known gap: Kukai web has no known Etherlink Shadownet build, so Kukai is not redirected there and will likely
-  refuse. Not tested.
+- Known gap, accepted (owner, 23 Dec: the testnets are only for testing; the goal is that everything works on mainnet):
+  Kukai web has no known Etherlink Shadownet build, so Kukai is not redirected there and will likely refuse. Not tested.
+- [x] Where to get tez when the balance is short (owner, 23 Dec; CI not yet run): `fundLink()` and `shortNote()` in
+      `js/tezosx.js`. A network can list a `bridge` and a `faucet` (js/config.js); a Tezos wallet is linked to the bridge,
+      an EVM wallet to the faucet, else whichever exists, else no link. Etherlink Shadownet now has both (its faucet
+      only funds 0x accounts); Previewnet has only its faucet, so it behaves as before. A tz account sent to a bridge
+      also gets the note "on the bridge, use the Michelson tab. Your wallet's EVM balance is separate." For mainnet, give
+      the Tezos X network its real bridge and no faucet. Tests in `tezosx-ui.test.mjs`, 2 mutation cases (127 in total).

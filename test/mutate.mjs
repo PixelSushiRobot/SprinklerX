@@ -37,6 +37,8 @@ const MUTANTS = [
   ['js/tezosx.js', "return isCancel(e) ? { status: 'cancelled' } : { status: 'error', error: e, plan };", "return { status: 'cancelled' };", 'report every wallet error as a cancel'],
   ['js/tezosx.js', "if (!hash) return { status: 'error'", 'if (false) return { status: \'error\'', 'accept an empty operation hash'],
   ['js/tezosx.js', 'assertOperationMatchesPlan(op, plan, net.contract);', '', 'skip the operation-matches-plan check'],
+  ['js/tezosx.js', "kind === 'evm' ? ['faucet', 'bridge'] : ['bridge', 'faucet']", "['faucet', 'bridge']", 'send a tz account to a faucet that only funds 0x accounts'],
+  ['js/tezosx.js', "l.linkText === 'bridge' && kind === 'tezos'", "l.linkText === 'bridge'", 'give an EVM wallet the tz-account bridge note'],
   ['js/plan.js', 'balance >= need, balance', 'balance > need, balance', 'balance check off by one'],
   ['js/plan.js', 'if (balance === null || balance === undefined) return { ok: false', 'if (balance === null || balance === undefined) return { ok: true', 'treat an unreadable balance as enough'],
   ['js/chain.js', "if (/^\\d+$/.test(String(v))) return BigInt(v);", 'return BigInt(v);', 'accept a non-numeric balance'],

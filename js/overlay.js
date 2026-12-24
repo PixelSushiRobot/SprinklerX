@@ -3,7 +3,7 @@ import { avatarSVG } from './avatar.js';
 import { NETS, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY, TEZOSX_KEYS, setTezosxKey } from './config.js';
 import { creators, full, computeSplit, setLastHash, countWord } from './state.js';
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
-import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, recipientCheckView, explainSendError, execute as executeX } from './tezosx.js';
+import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, shortNote, recipientCheckView, explainSendError, execute as executeX } from './tezosx.js';
 import { checkEvmRecipients } from './evmcheck.js';
 import { getSession, onSession, adoptTezos } from './session.js';
 import { renderPicker, sessionLabel, addFailedText, isRainbow, isMetaMask, rainbowTips } from './walletbar.js';
@@ -213,14 +213,14 @@ function renderXWalletState() {
   }
   const check = evm ? evmBalanceCheck(xState.balance, plan, xState.feeWei ?? null) : checkBalance(xState.balance, plan);
   setXLines({ note: destinationNote(plan) });
-  setBalanceRow(balanceView(check, net));
+  setBalanceRow(balanceView(check, net, evm ? 'evm' : 'tezos'));
   $('confirmBtn').disabled = !ready || !check.ok || rv.block || tooMany;
   note.textContent = !ready ? (creators.some(c => c._err) ? 'Remove the flagged recipient to continue.' : 'Resolving addresses — one moment.')
     : rv.block ? rv.note
       : tooMany ? `An EVM wallet can pay up to ${MAX_EVM_ROUTE_RECIPIENTS} recipients at once for now. Remove some to continue.`
         : check.ok ? 'Test network only. Your wallet has the final say.'
           : check.unknown ? "Couldn't read your balance on Tezos X just now, so nothing can be sent yet."
-            : 'Add test XTZ to continue.';
+            : shortNote(net, evm ? 'evm' : 'tezos');
 }
 
 function renderWalletState() {
