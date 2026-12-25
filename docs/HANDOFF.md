@@ -452,7 +452,8 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
   the connected wallet's name too when it is known. The network follows from who pays and who is
   paid; users should not pick it (the old hidden `t` toggle for Shadownet still exists and is left alone).
 - Be honest about what was verified and how: separate "seen on chain", "tested with a stub" and "reported".
-- Previewnet is free and the default for Tezos X while testing; real tez only on the old L1 route.
+- Tezos X defaults to **Previewnet** (`TEZOSX_KEY`); **Etherlink Mainnet** is enabled and reachable via **`t`** → dropdown.
+  Real tez on Etherlink when that network is selected; L1 mainnet unchanged for all-`tz` gardens.
 - Step by step: do one thing, show the result, stop. Ask before expanding scope.
 
 
@@ -534,18 +535,16 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       browser passed. Tests run #84 (by hand, same commit, 24 Dec): unit, browser and mutate all passed, 129 mutants
       caught. `e64b32e` is the commit frozen for the audit (docs/AUDIT_BRIEF.md).
 - [x] **`docs/AUDIT_BRIEF.md`**: scope, invariants, known gaps and how to run everything, for the auditor.
-- [ ] **Etherlink mainnet** (audit recommended, not a gate):
-      - [x] Deploy + `--verify` (25 Dec 2026): `KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST`, op
+- [x] **Etherlink mainnet** (25 Dec 2026; audit recommended, not a gate):
+      - Deploy + `--verify`: `KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST`, op
         `ooHYPDgc4tiBMEGEY9M9LFWMNNdhdCPdAg2k1BTV5k2kbfiJ5fy`; `deployments.json` + `js/config.js` enabled.
-      - [x] **Temple smoke on Etherlink** (25 Dec 2026, live site):
-            [op `onwiZNsN5hW4LuCDXCD72kkgpq56kHqZfNCTqCDE3Bp69Eq6F7P`](https://etherlink.tzkt.io/onwiZNsN5hW4LuCDXCD72kkgpq56kHqZfNCTqCDE3Bp69Eq6F7P),
-            level 61246863, **applied**: 0.1 tez pot, one `0x` recipient (`0xE1d2eC2E…0BA`), `%split` on
-            `KT1AEod8…` then internal `%call_evm` to the gateway; baker fee 1169 mutez from `tz1ghSu5…c9xx`.
-            Wallet `ids` for Etherlink Michelson were accepted (no mismatch in the dialog).
-      - [x] **MetaMask smoke on Etherlink** (25 Dec 2026, EVM → `tz`): [tx
-            `0x0cfb887c…2bca2`](https://explorer.etherlink.com/tx/0x0cfb887ca8a147a156219e3f357359f29e9234553018d57f30a4d911add2bca2),
-            chain 42793, gateway `0xff…07` → `KT1AEod8…` `%split`, value 0.1 XTZ (the core EVM-wallet goal on mainnet).
-      - [ ] Optional: mixed `tz`+`0x` garden on Etherlink mainnet; more wallet brands.
+      - **Temple** → `0x`: [op `onwiZNsN…`](https://etherlink.tzkt.io/onwiZNsN5hW4LuCDXCD72kkgpq56kHqZfNCTqCDE3Bp69Eq6F7P) applied, 0.1 tez.
+      - **MetaMask** → `tz`: [tx `0x0cfb…2bca2`](https://explorer.etherlink.com/tx/0x0cfb887ca8a147a156219e3f357359f29e9234553018d57f30a4d911add2bca2),
+        gateway → `KT1AEod8…` `%split`.
+      - Tezos X dev picker: `docs/prototypes/SprinklerX-Network-Prototype.html` → shipped as dropdown (`5081f3d`).
+      - [ ] **Product:** default `TEZOSX_KEY` is still **Previewnet** (new `0x` gardens use test tez until you switch default
+        to `etherlink`). Press **`t`** to pick **Etherlink Mainnet** on the live site today.
+      - [ ] Optional later: mixed `tz`+`0x` on Etherlink mainnet; Rainbow/Rabby on 42793; flip default to Etherlink.
 - [x] Real all-`tz` send on Tezos L1 mainnet (owner, 24 Dec 2026, "same as before when we ported from Sprinkler"):
       op `oojPm3cAwEwpX5dfmmZCA5TK5miCMaaXpCbqUBNYfX8ZKx55564`, level 16384734, applied: 0.1 tez from
       `tz1ghSu5…c9xx` to `tz2EUKZs…j7hC`, fee 642 mutez. One recipient, so one transfer in the batch; a multi-recipient
@@ -553,7 +552,7 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
 
 ### 24 Dec 2026: fixes from the AI-assisted review (`docs/reviews/2026-12-24-ai-review-e64b32e.md`)
 
-The review of `e64b32e` is preliminary and AI-assisted, not the independent audit; mainnet stays off. Owner's decisions
+The review of `e64b32e` is preliminary and AI-assisted, not the independent audit. Owner's decisions
 (24 Dec): saved lists and drafts pay the saved address and only look the name up for display, with a marker when it
 changed (SX-03); a TTCrowd campaign in a garden that would go through Etherlink is blocked, and every combination
 that does not work is blocked in one route check (SX-05); share links default to `?op=<hash>` (addresses only, equal
@@ -619,3 +618,6 @@ SX-05, `?op=`.
 - [x] **SX-09, proof scope vs public invariants** (commit `6d36131`):
   - Table in `proofs/README.md`; clarified invariants in `docs/AUDIT_BRIEF.md` and `SECURITY_AUDIT.md`. Mainnet
     wording: audit recommended, not sole gate (`HANDOFF.md`).
+- [x] **AI review queue** (SX-01–SX-09): complete on `main` as of 25 Dec 2026.
+- **Mutation (25 Dec 2026, local):** 147 mutants, **5 survived** (`?op=` share default, `oplink` L1 import, two `api.js`
+  pin-drift cases; etherlink-disabled case updated in `mutate.mjs` to match live config). Re-run via Actions `mutate` job.

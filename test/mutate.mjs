@@ -171,7 +171,7 @@ const MUTANTS = [
   // a second Tezos X network, Etherlink Shadownet (hidden toggle, 22 Dec 2026)
   ['js/evmcheck.js', "String(rpc) + ':' + ", '', 'reuse a 0x check made on another network'],
   ['js/config.js', 'if (TEZOSX_KEYS.includes(key)) TEZOSX_KEY = key;', 'TEZOSX_KEY = key;', 'switch the Tezos X route to a network that is not Tezos X'],
-  ['js/config.js', "NETS[k].tezosx && NETS[k].enabled)", 'NETS[k].tezosx)', 'let the prepared, switched-off Etherlink Mainnet entry be picked'],
+  ['js/config.js', "enabled: true,\n    contract: 'KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST'", "enabled: false,\n    contract: 'KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST'", 'route to Etherlink when enabled is false in config'],
 ];
 // Not here, on purpose: the send guard in js/overlay.js (`if (recipientCheckView(...).block) return;`). overlay.js
 // touches the DOM and has no unit tests; the browser suite ui-m.mjs covers it ("forcing a click still sends nothing").

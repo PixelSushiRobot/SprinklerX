@@ -132,7 +132,7 @@ const evmNode = r => {
   return r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
 };
 // the same stub for every Tezos X network's EVM node (Etherlink Shadownet added 22 Dec 2026), so nothing reaches a real one
-for (const host of ['https://evm.previewnet.tezosx.nomadic-labs.com/**', 'https://node.shadownet.etherlink.com/**']) await page.route(host, evmNode);
+for (const host of ['https://evm.previewnet.tezosx.nomadic-labs.com/**', 'https://node.shadownet.etherlink.com/**', 'https://node.mainnet.etherlink.com/**']) await page.route(host, evmNode);
 const setEvm = ({ mode = 'ok', refusing = [] } = {}) => { evmMode = mode; evmRefusing = new Set(refusing.map(a => a.toLowerCase())); evmAsked = []; };
 const evmAskedList = () => [...evmAsked];
 const setOp = s => { opStatus = s; };
