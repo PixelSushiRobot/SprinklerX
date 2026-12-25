@@ -39,7 +39,7 @@ export const NETS = {
     contract: 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK'
   },
   /* Etherlink Shadownet Testnet (the Michelson side), the testnet that tracks the Etherlink Mainnet kernel. A hidden
-     test option (owner, 22 Dec 2026): press "t" in the dialog, then pick in the Tezos X dropdown (#txTog). Same SprinklerTz code
+     test option (owner, 22 Dec 2026): press "t", then pick in the stacked Tezos X toggle (#txTog). Same SprinklerTz code
      (deployed 22 Dec, `--verify` matches the pin, contracts/test.mjs 19/19). Endpoints from docs.etherlink.com,
      network information (Michelson and EVM). No Kukai web build is known for it, so Kukai is not redirected. */
   'etherlink-shadownet': {
@@ -68,7 +68,7 @@ export const NETS = {
      Wallet `ids`: confirm on first connect (docs/ETHERLINK_MAINNET.md). */
   etherlink: {
     network: 'custom', networkName: 'etherlink-mainnet', ids: ['etherlink-mainnet', 'etherlink'],
-    label: 'Etherlink',
+    label: 'Etherlink Mainnet',
     rpc: 'https://michelson.etherlink.mainnet.octez.io',
     api: 'https://api.etherlink.tzkt.io/v1',
     explorer: 'https://etherlink.tzkt.io',

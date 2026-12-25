@@ -89,7 +89,7 @@ test('the Tezos X network: Previewnet by default, switchable to any enabled Tezo
     assert.equal(routeLabel('tezosx'), 'Etherlink Shadownet');
     setTezosxKey('etherlink');
     assert.equal(tezosxNet(), NETS.etherlink);
-    assert.equal(routeLabel('tezosx'), 'Etherlink');
+    assert.equal(routeLabel('tezosx'), 'Etherlink Mainnet');
     for (const bad of ['mainnet', 'shadownet', 'nope', undefined]) {
       setTezosxKey(bad);
       assert.equal(tezosxNet(), NETS.etherlink, String(bad));   // ignored: not a Tezos X network
@@ -103,7 +103,7 @@ test('Etherlink Mainnet: deployed contract, endpoints, pickable when enabled (25
   const n = NETS.etherlink;
   assert.equal(n.contract, deployments.networks.etherlink.address);
   assert.equal(n.tezosx, true); assert.equal(n.testnet, false); assert.equal(n.enabled, true);
-  assert.equal(n.label, 'Etherlink');
+  assert.equal(n.label, 'Etherlink Mainnet');
   assert.equal(n.network, 'custom'); assert.deepEqual(n.ids, ['etherlink-mainnet', 'etherlink']);
   assert.equal(n.rpc, 'https://michelson.etherlink.mainnet.octez.io');
   assert.equal(n.api, 'https://api.etherlink.tzkt.io/v1');

@@ -1326,22 +1326,31 @@
       min-width: 0
     }
 
-    /* Hidden dev row: Tezos X test/main networks — a select avoids cramped segment buttons (3+ networks). */
-    .rcpt-row select.net-sel {
-      display: block;
+    #txRow {
+      align-items: flex-start
+    }
+
+    #txRow .k {
+      padding-top: calc(var(--sp-1) + 1px)
+    }
+
+    /* Tezos X dev picker: same .seg / .on look as L1 Network, stacked when there are 3+ networks. */
+    .seg.seg-stack {
+      flex-direction: column;
+      align-items: stretch;
       width: 100%;
       max-width: 14rem;
-      margin-left: auto;
-      font: inherit;
-      font-size: var(--fs-2xs);
-      font-weight: 600;
-      letter-spacing: .06em;
-      text-transform: none;
-      color: var(--ink);
-      background: var(--bg);
-      border: 1px solid var(--line);
-      padding: var(--sp-1) var(--sp-2);
-      cursor: pointer
+      margin-left: auto
+    }
+
+    .seg.seg-stack button {
+      width: 100%;
+      text-align: center
+    }
+
+    .seg.seg-stack button+button {
+      border-left: none;
+      border-top: 1px solid var(--line)
     }
 
     .seg {
