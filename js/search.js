@@ -4,6 +4,7 @@ import { creators, makeCreator, atCap, MAX, clearCreators, looksLikeEvm, evmRefu
 import { recipientsFromOpHash, isShareOpHash } from './oplink.js';
 import { creatorFromPinned, addrsEqual } from './pinned.js';
 import { ipfsURL, searchSources, enrichCreator, ttcrowdSearch, ttcrowdBrowse, ttcrowdResolve, ttcrowdStewards, warmSearch } from './api.js';
+import { parseEvmName, lookupEvmName } from './evmprofile.js';
 import { renderAll } from './grid.js';
 import { escapeHTML } from './escape.js';
 import { getLists, findList, deleteList, setLoadedList } from './lists.js';
@@ -11,7 +12,7 @@ import { getLists, findList, deleteList, setLoadedList } from './lists.js';
 /* search — one combobox for everything. Empty + focused browses your saved lists,
    then active TTCrowd campaigns; typing switches to live objkt + hack.tez + teztree
    lookup (plus list-name and campaign matches) or accepts a pasted address / .tez
-   name directly. Fully keyboard-drivable: ↑/↓ move the highlight, Enter picks,
+   name / exact EVM name directly. Fully keyboard-drivable: ↑/↓ move the highlight, Enter picks,
    Delete removes a highlighted saved list, Esc closes. */
 let searchTimer = null, searchSeq = 0;
 // navigation is tracked by STABLE ID, not list index, so results streaming in never
@@ -38,7 +39,12 @@ function rowManual(q, c) { return `<div class="ritem" data-manual="${escapeHTML(
 // a 0x that was refused: say why, because "not valid" would hide a typo the chain would have paid anyway
 function rowEvmRefused(why) { return `<div class="ritem" style="cursor:default"><div class="info"><div class="rn" style="color:var(--dim)">not a usable 0x address</div><div class="rs">${escapeHTML(why)}</div></div></div>`; }
 function rowDup(q, c) { return `<div class="ritem" style="cursor:default"><img class="av" src="${avatarSVG(q)}" alt=""><div class="info"><div class="rn">${escapeHTML(c.name)}</div><div class="rs" style="color:var(--dim)">already in your garden</div></div></div>`; }
-function rowFound(m) { const short = m.address.slice(0, 8) + '…' + m.address.slice(-4); const sub = [short, m.src, m.meta].filter(Boolean).join(' · '); return `<div class="ritem" data-addr="${escapeHTML(m.address)}" data-name="${escapeHTML(m.name || '')}" data-logo="${escapeHTML(m.logo || '')}"><img class="av" src="${escapeHTML(m.logo ? ipfsURL(m.logo) : avatarSVG(m.address))}" alt=""><div class="info"><div class="rn">${escapeHTML(m.name)}</div><div class="rs">${escapeHTML(sub)}</div></div></div>`; }
+function rowFound(m) { const short = m.address.slice(0, 8) + '…' + m.address.slice(-4); const sub = [short, m.src, m.meta].filter(Boolean).join(' · '); const logo = m.logo ? (/^https:\/\//.test(m.logo) ? m.logo : ipfsURL(m.logo)) : ''; return `<div class="ritem" data-addr="${escapeHTML(m.address)}" data-name="${escapeHTML(m.name || '')}" data-logo="${escapeHTML(logo)}"><img class="av" src="${escapeHTML(logo || avatarSVG(m.address))}" alt=""><div class="info"><div class="rn">${escapeHTML(m.name)}</div><div class="rs">${escapeHTML(sub)}</div></div></div>`; }
+function evmNameDup(addr) { return creators.some(x => x.addr && addrsEqual(x.addr, addr, 'evm')); }
+function rowEvmName(hit) {
+  if (evmNameDup(hit.address)) return rowDup(hit.name, { name: hit.name });
+  return rowFound({ address: hit.address, name: hit.name, logo: hit.avatar, src: hit.platform + ' · EVM' });
+}
 function rowNote(t) { return `<div class="ritem" style="cursor:default"><div class="info"><div class="rn" style="color:var(--dim)">${escapeHTML(t)}</div></div></div>`; }
 // TTCrowd campaign row — carries the payout wallet inline (data-caddr) so a pick
 // adds with no extra call. title/tagline/logo are live public-directory values.
@@ -170,7 +176,7 @@ function paint() {
   if (creatorRows.length) html += (split ? rowGroup('creators') : '') + creatorRows.join('');
   if (campRows.length) html += (split ? rowGroup('crowdfunding campaigns') : '') + campRows.join('');
   if (cur.pending) html += rowNote('searching…');
-  else if (!creatorRows.length && !campRows.length && !cur.lists.length && !cur.head) html = rowNote('no matches — paste a tz1… or a .tez name');
+  else if (!creatorRows.length && !campRows.length && !cur.lists.length && !cur.head) html = rowNote('no matches — paste a tz1…, a 0x, a .tez name, or an exact name like vitalik.eth');
   box.innerHTML = html; box.classList.add('show'); wireResults(box);
   if (campRows.length) enrichStewards(box, cur.camps, cur.seq);
 }
@@ -181,7 +187,8 @@ function renderResults(q) {
   nav = { activeId: null, userMoved: false };   // query changed — reset navigation
   const c = makeCreator(q);
   const refused = !c && looksLikeEvm(q) ? evmRefusal(q) : '';
-  const head = c ? (creators.some(x => x.id === c.id) ? rowDup(q, c) : rowManual(q, c)) : (refused ? rowEvmRefused(refused) : '');
+  const evmName = !c && !refused ? parseEvmName(q) : null;
+  const head = c ? (creators.some(x => x.id === c.id) ? rowDup(q, c) : rowManual(q, c)) : (refused ? rowEvmRefused(refused) : (evmName ? rowNote('resolving ' + evmName.name + '…') : ''));
   // a single character blasts every source with a near-match-all query for little
   // value — wait for a second character before hitting the network
   if (q.length < 2 && !c) { clearTimeout(searchTimer); ++searchSeq; cur = null; box.innerHTML = rowNote('keep typing…'); box.classList.add('show'); wireResults(box); return; }
@@ -190,13 +197,14 @@ function renderResults(q) {
   clearTimeout(searchTimer);
   const seq = ++searchSeq;
   searchTimer = setTimeout(() => {
-    // one buffer per generation: 3 creator sources + campaigns, each painting as it lands
-    cur = { seq, head, lists, order: [], byAddr: new Map(), camps: [], pending: true, remaining: 4 };
+    // one buffer per generation: 3 creator sources + campaigns, plus an exact EVM name when the query is one
+    cur = { seq, head, lists, order: [], byAddr: new Map(), camps: [], pending: true, remaining: 4 + (evmName ? 1 : 0) };
     // cur can be dropped (null) or replaced while a source is still answering, e.g. the query was cut to one
     // character: then this generation is over and its late answers are ignored (owner's console, 18 Dec 2026)
     const settle = () => { if (seq !== searchSeq || !cur || cur.seq !== seq) return; if (--cur.remaining <= 0) cur.pending = false; paint(); };
     searchSources(q).forEach(({ p }) => p.then(rows => { if (seq === searchSeq) mergeCreators(rows); }).catch(() => { }).finally(settle));
     ttcrowdSearch(q).then(rows => { if (seq === searchSeq && cur) cur.camps = rows; }).catch(() => { }).finally(settle);
+    if (evmName) lookupEvmName(q).then(hit => { if (seq === searchSeq && cur) cur.head = hit ? rowEvmName(hit) : ''; }).catch(() => { if (seq === searchSeq && cur) cur.head = ''; }).finally(settle);
     paint();   // initial head + "searching…" for this generation
   }, 250);
 }
@@ -260,7 +268,8 @@ function addFound(addr, name, logo) {
   if (atCap()) { errShow("that's 100 — garden's full"); return; }
   const c = makeCreator(addr); if (!c) return;
   if (name) { c.name = name; c._named = true; }
-  if (logo) c.avatar = ipfsURL(logo);
+  if (logo) c.avatar = /^https:\/\//.test(logo) ? logo : ipfsURL(logo);
+  if (c.kind === 'evm') c._pinnedAddr = c.addr;   // pay the resolved address, even if the name later moves
   if (creators.some(x => x.id === c.id)) { errShow('already in your garden'); return; }
   creators.push(c); renderAll(); enrichCreator(c);
 }
@@ -308,7 +317,15 @@ async function fillCampaigns() {
   else if (atCap()) bits.push("garden's full");
   errNote(bits.join(' · '));
 }
-function addCreator(v) { errNote(''); if (atCap()) { errShow("that's 100 — garden's full"); return; } const c = makeCreator(v); if (!c) { errShow(looksLikeEvm(v) ? 'that 0x address was refused: ' + evmRefusal(v) : "not a tz address, a 0x address or a .tez name"); return; } if (creators.some(x => x.id === c.id)) { errShow('already in your garden'); return; } creators.push(c); renderAll(); enrichCreator(c); }
+function addCreator(v) { errNote(''); if (atCap()) { errShow("that's 100 — garden's full"); return; } const c = makeCreator(v); if (!c) { errShow(looksLikeEvm(v) ? 'that 0x address was refused: ' + evmRefusal(v) : "not a tz address, a 0x address, a .tez name, or an exact EVM name"); return; } if (creators.some(x => x.id === c.id)) { errShow('already in your garden'); return; } creators.push(c); renderAll(); enrichCreator(c); }
+async function addResolvedName(name) {
+  const hit = await lookupEvmName(name);
+  if (!hit) return false;
+  if (atCap()) return 'over';
+  if (evmNameDup(hit.address)) return 'dup';
+  addFound(hit.address, hit.name, hit.avatar || '');
+  return 'added';
+}
 /* a bare TTCrowd slug — no dots or spaces (those are .tez names or junk) */
 function isSlug(t) { return /^[a-z0-9][a-z0-9-]{1,60}$/i.test(t); }
 /* paste a whole list at once — newline / comma / space / semicolon separated. Also the
@@ -342,6 +359,13 @@ export async function addMany(text) {
     if (c) {                                                  // wallet or .tez name
       if (creators.some(x => x.id === c.id)) { dup++; continue; }
       creators.push(c); enrichCreator(c); added++; continue;
+    }
+    if (parseEvmName(tok)) {                                  // exact ENS / Basename / Lens / Farcaster name
+      const st = await addResolvedName(tok);
+      if (st === 'added') { added++; continue; }
+      if (st === 'dup') { dup++; continue; }
+      if (st === 'over') { over++; continue; }
+      bad++; continue;
     }
     if (isSlug(tok)) {                                        // try as a campaign slug
       let m = list.find(x => x.slug === tok);

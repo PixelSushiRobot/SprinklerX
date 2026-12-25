@@ -40,7 +40,8 @@ links, saved lists, the garden card). It is a plain static site: no bundler, no 
 - **Nothing sent on Etherlink Shadownet or Mainnet yet.** Both now have the Michelson interface and NAC (Ganesha, 21 Aug
   2026), the same protocol as Previewnet and the same gateway `%call_evm` type (read from the nodes, 22 Dec). That makes
   them likely, not proven, to behave like Previewnet; check on Shadownet before any mainnet step.
-- **Typed EVM names** (`vitalik.eth` to an address) are not supported, only a pasted `0x`. Prefix search was
+- **Typed EVM names** resolve only as exact identities (`vitalik.eth`, `.base.eth`, `.lens`, `.farcaster`):
+  identity and platform must match, the row shows the resolved `0x`, and that address is pinned. Prefix search was
   deliberately rejected as unreliable and dangerous (look-alike names).
 - **Kukai mobile, Umami, a `0x` smart-contract wallet that accepts tez**: untested.
 - **The 85-recipient limit on the EVM to Tezos route is unexplained.** At 85 or more brand-new `tz` recipients
@@ -165,7 +166,7 @@ for this app, so the app stays on 5.0.5 with `js/kukai-link.js`; trap 2).
    22 Dec) at `0x1433d0A331287b7ef693160dEF75800A7e3D53F6`, set as `refusingEvm`. To do:
    rerun `npm test -- etherlink-shadownet`: **19 passed, 0 failed (owner, 22 Dec).** Then (d).
    app, as a hidden test option like Shadownet L1.
-6. **Smaller:** typed EVM names (`vitalik.eth`); Kukai mobile and Umami tests; update the site and GitHub
+6. **Smaller:** Kukai mobile and Umami tests; update the site and GitHub
    description now that EVM wallets work; measure the EVM route's limit for `0x` recipients.
 
 ## To verify (queued from sessions that could not run code)

@@ -98,7 +98,10 @@ Everything here is a test-network prototype, not audited. SprinklerTz's Michelso
   the profile's **own address equals the pasted one**, so an account that merely links to it is ignored.
   Names are stripped of direction overrides and zero-width characters, avatars must be `https`, and
   everything is escaped where drawn. It is display only: a miss, a failure or a slow answer leaves the
-  short address and never blocks sending. Not done: typing a name like `vitalik.eth` to find an address.
+  short address and never blocks sending. An exact name such as `vitalik.eth`, `jesse.base.eth`,
+  `vitalik.lens`, or `dwr.farcaster` is looked up the same way: identity and platform must match,
+  the search row shows the resolved `0x` before add, and that address is what gets paid. Prefix
+  and look-alike search are not done.
 - `js/` modules behind that: `plan.js` (exact BigInt mutez, cumulative-flooring rounding),
   `micheline.js` (builds and re-checks the operation), `route.js` and `tezosx.js` (route and
   send flow), `chain.js` (balance and operation status), `evm-address.js` and `keccak.js` (EIP-55,
@@ -136,7 +139,7 @@ Everything here is a test-network prototype, not audited. SprinklerTz's Michelso
   (it works today, but costs millions of gas even for 2 recipients).
 - Formal verification beyond SprinklerTz's Michelson: the gateway, the EVM side and the split math are not covered (`proofs/README.md`).
 - Wallet tests: Kukai mobile, Umami, and MetaMask without the reconnect once its bug is fixed.
-- Typing a name like `vitalik.eth` to find an `0x` address.
+- Prefix or look-alike search for EVM names. Exact names such as `vitalik.eth` do resolve.
 - Anything on Etherlink mainnet.
 
 **Known limits**
@@ -168,7 +171,7 @@ js/
   tezosx.js        the Tezos X send flow, with no DOM: plan, check, send, report
   chain.js         Tezos X balance and operation-status reads
   token.js         the saved / shared form of a recipient (used by grid.js, lists.js, draft.js)
-  evmprofile.js    name and avatar for a 0x from Web3.bio, only if it resolves back to that address
+  evmprofile.js    Web3.bio names for a 0x, and exact-name lookup to a resolved 0x
   evm-address.js   0x validation: EIP-55 checksum, zero address, missing 0x
   keccak.js        small Keccak-256, only for the EIP-55 checksum
   config.js        network config (Shadownet / Mainnet / Tezos X Previewnet), active payout network
@@ -242,7 +245,9 @@ tie. Then the remainder is distributed by the method's weights:
   percent raised, and its steward(s) — resolved to an objkt name where one
   exists — with a link out to the campaign page. "Fill all" seeds the grid from
   the active list. Adding a campaign uses its onchain recipient wallet; a
-  campaign closed to donations is flagged and skipped.
+  campaign closed to donations is flagged and skipped. Campaigns only take XTZ
+  on Tezos L1, so a garden that also has a `0x` cannot be sprinkled until the
+  `0x` is removed.
 - **Names** — type a partial name to search three live directories at once:
   objkt aliases, hack.tez builders, and Teztree handles. Results are deduped by
   wallet and tagged by source; hack.tez rows also show builder status and

@@ -36,6 +36,5 @@ export async function refusals() {
 
   await fresh();
   await paste('KT18oDJJKXMKhfE1bSuAPGp92pYcwVDiqsPw'); await paste(GOOD);
-  await page.click('#sprinkleBtn'); await page.waitForTimeout(500);
-  check('a KT1 mixed with a 0x is refused in the dialog, naming the problem', /KT1/.test((await text('#confirmNote')) || '') && await page.$eval('#confirmBtn', b => b.disabled), await text('#confirmNote'));
+  check('a KT1 mixed with a 0x stops sprinkle under the garden, naming the problem', /KT1/.test((await text('#splitfoot')) || '') && await page.$eval('#sprinkleBtn', b => b.disabled) && !(await visible('#overlay')), await text('#splitfoot'));
 }

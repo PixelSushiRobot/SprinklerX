@@ -232,6 +232,13 @@ function setShortNote(note, v) {
 }
 
 function renderWalletState() {
+  // A blocked garden must stay blocked. Name resolution calls syncConfirmReady(), and a wallet
+  // change calls this too; neither should fall through to the L1 dialog (Paying on: Tezos Mainnet).
+  if ($('overlay').classList.contains('show') && $('confirmPane').style.display !== 'none') {
+    const route = routeFor(creators, tezosxNet(), payerKind());
+    if (route.route === null) { closeOverlay(); return; }
+    if (route.route !== curRoute) { openOverlay(); return; }
+  }
   const p = payer(); walletAddr = p ? p.address : null;
   if (onX()) renderXWalletState(); else renderL1WalletState();
   applyPendingGuard();
@@ -370,7 +377,8 @@ function openOverlay() {
   const route = routeFor(creators, tezosxNet(), payerKind());
   curRoute = route.route;
   applyNetRow();
-  if (route.route === null) { blockedByRoute(route.blocked); return; }
+  // a garden this route cannot pay is stopped under the grid; do not open an empty dialog
+  if (route.route === null) { if ($('overlay').classList.contains('show')) closeOverlay(); return; }
   if (route.route === 'tezosx') { openXOverlay(route); return; }
   xState = null; l1 = null;
   $('sprinkleErr').textContent = '';
@@ -424,14 +432,15 @@ function confirmWarnings(pot, split) {
   el.style.display = bits.length ? '' : 'none';
 }
 
-/* A garden the route refuses (a KT1 mixed with 0x, Tezos X not enabled...): say why in the dialog
-   and offer nothing to send. */
+/* A garden the route refuses (a KT1 mixed with 0x, a TTCrowd campaign that would go through
+   Tezos X, Tezos X not enabled...): keep the garden visible, say why, and offer nothing to send. */
 function blockedByRoute(reason) {
   xState = null; setXLines(); setBalanceRow(null);
+  renderL1Plan();
   $('payingVal').textContent = '—';
-  $('confirmTable').innerHTML = ''; $('confirmWarn').style.display = 'none';
-  $('rcptAmt').textContent = '—'; $('rcptAcross').textContent = creators.length + ' creators';
-  $('confirmBtn').textContent = 'sprinkle'; $('confirmBtn').disabled = true;
+  $('confirmWarn').style.display = 'none';
+  $('rcptAcross').textContent = creators.length + (creators.length === 1 ? ' creator' : ' creators');
+  $('confirmBtn').disabled = true;
   $('walletK').textContent = 'Wallet'; $('walletVal').textContent = '';
   $('confirmNote').textContent = reason; $('sprinkleErr').textContent = '';
   $('confirmPane').style.display = ''; $('successPane').style.display = 'none';
@@ -553,6 +562,8 @@ async function doSprinkleX() {
 }
 
 async function doSprinkle() {
+  const route = routeFor(creators, tezosxNet(), payerKind());
+  if (route.route === null) { blockedByRoute(route.blocked); return; }
   if (onX()) return doSprinkleX();
   if (!recipientsReady() || !walletAddr || !l1 || !l1.plan) return;
   if (payNet().testnet && creators.some(c => c.addr && c.addr.startsWith('KT1'))) { renderWalletState(); return; }
@@ -647,6 +658,7 @@ $('copyListAfter').addEventListener('click', () => copyShareLink($('copyListAfte
 onSession(() => {
   if (!$('overlay').classList.contains('show') || $('confirmPane').style.display === 'none' || xSending) return;
   const r = routeFor(creators, tezosxNet(), payerKind()).route;
+  if (r === null) { closeOverlay(); return; }
   if (r !== curRoute) { openOverlay(); return; }
   if (xState) { xState.balance = undefined; xState.chainOk = undefined; renderWalletState(); if (walletAddr) loadXBalance(); }
   else renderWalletState();

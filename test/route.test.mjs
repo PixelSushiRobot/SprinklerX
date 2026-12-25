@@ -66,11 +66,13 @@ test('an EVM wallet always pays through Tezos X, even for an all-tz garden', () 
 test('SX-05: a TTCrowd campaign cannot be paid through Tezos X (L1-only payout)', () => {
   const mixed = chooseRoute([camp(), evm()], on);
   assert.equal(mixed.route, null);
-  assert.match(mixed.blocked, /TTCrowd/);
-  assert.match(mixed.blocked, /Tezos Mainnet/);
+  assert.match(mixed.blocked, /My Campaign/);
+  assert.match(mixed.blocked, /Tezos L1/);
+  assert.match(mixed.blocked, /0x address/);
   const fromEvm = chooseRoute([camp(), tz()], on, 'evm');
   assert.equal(fromEvm.route, null);
   assert.match(fromEvm.blocked, /EVM wallet/);
+  assert.match(fromEvm.blocked, /Tezos L1/);
   assert.deepEqual(chooseRoute([camp()], on, 'tezos'), { route: 'l1' });
   assert.deepEqual(chooseRoute([camp(), tz()], on, 'tezos'), { route: 'l1' });
 });

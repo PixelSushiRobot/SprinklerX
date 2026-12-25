@@ -6,7 +6,7 @@
                                         through the Tezos X gateway, even for an all-tz garden
 
    Refused in this one place (SX-05): KT1 with 0x or EVM payer; TTCrowd campaign (_slug) when the
-   garden would go through Tezos X (campaigns pay on Tezos L1 only).
+   garden would go through Tezos X. Campaigns only take XTZ on Tezos L1.
 
    Pure: takes the garden, the config and the kind of wallet paying ('tezos' when unknown), and
    returns a decision and, when it cannot proceed, a plain-language reason. It does not look at
@@ -39,11 +39,13 @@ export function chooseRoute(creators, tezosx, payer = 'tezos') {
   const camp = creators.find(c => c._slug);
   if (camp) {
     const name = camp.name || camp._slug;
+    const nEvm = creators.filter(c => c.kind === 'evm').length;
+    const drop = nEvm === 1 ? 'Remove the 0x address' : 'Remove the 0x addresses';
     return {
       route: null,
       blocked: fromEvm
-        ? `${name} is a TTCrowd campaign paid on Tezos Mainnet. An EVM wallet cannot pay it. Remove it, or pay from a Tezos wallet in an all-Tezos garden.`
-        : `${name} is a TTCrowd campaign paid on Tezos Mainnet. Remove it, or pay it from a Tezos wallet in an all-Tezos garden.`,
+        ? `${name} only takes XTZ on Tezos L1. An EVM wallet cannot pay it. Remove the campaign, or connect a Tezos wallet and keep the garden all-Tezos.`
+        : `${name} only takes XTZ on Tezos L1. ${drop} to sprinkle this garden.`,
     };
   }
   return { route: 'tezosx', contract: tezosx.contract };

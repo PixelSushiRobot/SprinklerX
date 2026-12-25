@@ -5,6 +5,9 @@ import { creators, method, yoloLevel, METHODS, setMethod, setYoloLevel, rollYolo
 import { shareToken } from './token.js';   // used below by shareURL(); also re-exported at the bottom of this section
 import { isShareOpHash } from './oplink.js';
 import { driftLabel } from './pinned.js';
+import { tezosxNet } from './config.js';
+import { routeFor } from './tezosx.js';
+import { getSession, onSession } from './session.js';
 
 const DICE = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>';
 function renderMethods() {
@@ -71,12 +74,18 @@ export function renderGrid() {
   for (let k = 0; k < open; k++) { const s = document.createElement('div'); s.className = 'eslot'; s.textContent = '+'; g.appendChild(s); }
   wrap.scrollTop = keep;
   $('count').textContent = n + ' / ' + MAX;
-  $('sprinkleBtn').disabled = !on;
+  const payer = getSession() && getSession().kind === 'evm' ? 'evm' : 'tezos';
+  const blocked = on ? routeFor(creators, tezosxNet(), payer) : { route: 'l1' };
+  const reason = blocked.route === null ? blocked.blocked : '';
+  $('sprinkleBtn').disabled = !on || !!reason;
+  $('sprinkleBtn').title = reason;
   $('shareListBtn').disabled = n === 0;
   $('saveListBtn').disabled = n === 0;
   if (n === 0) disarmClear();
   $('clearBtn').hidden = n === 0;
-  $('splitfoot').textContent = on ? readyLine(pot, n, split) : 'plant someone to start';
+  const foot = $('splitfoot');
+  foot.classList.toggle('blocked', !!reason);
+  foot.textContent = reason ? '[!] ' + reason : (on ? readyLine(pot, n, split) : 'plant someone to start');
   layoutNums();
   window.dispatchEvent(new Event('sprinklerx:change'));   // draft autosave listens for this
 }
@@ -95,6 +104,7 @@ function layoutNums() {
   [...$('grid').querySelectorAll('.tile')].forEach((t, i) => { const r = t.getBoundingClientRect(); const s = document.createElement('span'); s.className = 'slotnum'; s.textContent = i + 1; s.style.left = (r.left - wr.left + 6) + 'px'; s.style.top = (r.top - wr.top + 6) + 'px'; nl.appendChild(s); });
 }
 export function renderAll() { renderMethods(); renderGrid(); }
+onSession(() => renderGrid());
 
 $('amount').addEventListener('input', renderGrid);
 

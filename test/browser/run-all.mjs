@@ -28,6 +28,7 @@ const SUITES = [
   ['ui-n.mjs', 'EVM wallet: header, picker, connect, send, remembered'],
   ['ui-o.mjs', 'the hidden Tezos X toggle: default Etherlink; Previewnet or Shadownet via `t`'],
   ['ui-p.mjs', 'a send whose outcome is unknown pauses the dialog (SX-01)'],
+  ['ui-q.mjs', 'campaign or KT1 that cannot mix with a 0x stops sprinkle in the garden'],
 ];
 
 let failed = 0;

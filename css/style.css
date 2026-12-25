@@ -1222,6 +1222,11 @@
       letter-spacing: .04em
     }
 
+    .splitfoot.blocked {
+      color: var(--ink);
+      letter-spacing: 0
+    }
+
     .err {
       font-size: var(--fs-xs);
       color: var(--muted);
