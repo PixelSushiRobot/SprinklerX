@@ -406,9 +406,11 @@ escaped, the payout primitive stays module-scoped, and recipients are shown befo
 
 ### Residual risks and known gaps
 
-- **SprinklerTz's Michelson is formally verified** (Mi-Cho-Coq, 22 Dec 2026, `proofs/README.md`): one transfer per
-  entry, amounts sum to the pot, and an empty list, more than 100 entries or a zero amount is refused. The proof
-  assumes Mi-Cho-Coq's semantics match the Tezos X node and says nothing about the gateway or the EVM side.
+- **SprinklerTz's Michelson is formally verified** (Mi-Cho-Coq, 22 Dec 2026, `proofs/README.md`): on success, one
+  internal transfer per list entry whose **amount** matches that entry, those amounts sum to `AMOUNT`, and an empty
+  list, more than 100 entries or a zero amount is refused. The theorem's `transfer_of` does not state **destinations**
+  or gateway calldata (SX-09); those are reviewed in source and checked on testnets (`contracts/test.mjs`, `e2e.mjs`).
+  The proof assumes Mi-Cho-Coq matches the Tezos X node and says nothing about the gateway, the EVM side, or the app.
 - **The deployed contract is not checked at run time.** `contracts/deployments.json` pins a code hash
   and `deploy.mjs --verify` compares it to the chain, but the page only knows the address in
   `js/config.js` (a test keeps the two in sync). A page served with a different address would send

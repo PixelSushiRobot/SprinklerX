@@ -68,18 +68,30 @@ There are three payment routes:
 
 ## The invariants we want confirmed
 
+Each item is what we want a reviewer (human or tooling) to believe. The formal proof only covers the Michelson
+lines marked **proved**; see `proofs/README.md` ("What users are promised vs what is proved").
+
 1. Every recipient receives exactly the share shown in the dialog, and nobody else receives anything.
-2. The contract never keeps tez (formally proved for its Michelson, see below).
+   **Proved (amounts only):** on success, one transfer per list entry and amounts sum to `AMOUNT`.
+   **Not proved:** destination per entry, recipient balance deltas, gateway/EVM behaviour — checked by tests and e2e.
+2. The contract never keeps tez from a successful sprinkle.
+   **Proved:** no share of the attached `AMOUNT` stays in the payout loop on success.
+   **Not proved:** contract balance never nonzero in all circumstances (e.g. origination); deploy/tests aim for zero.
 3. One bad recipient means nobody is paid (all-or-nothing).
+   **Partial:** refusals for bad list shape; failing evaluation does not return success. Atomic batch behaviour
+   on chain is tested, not fully proved.
 4. What the wallet is asked to sign always matches the garden on screen, on the network named on screen.
+   **Not proved:** app/wallet binding (SX-02, SX-04, unit and browser tests).
 5. Data from third parties (profiles, campaign lists, `?to=` links) cannot change an address or an amount without
-   the change being visible in the dialog.
+   the change being visible in the dialog. **Not proved:** SX-03 pinning and UI markers; `?op=` loads from chain.
 
 ## What already exists (please use it, and check it)
 
 - **Formal proofs** (Mi-Cho-Coq, `proofs/`, see `proofs/README.md`). Type-checking, conservation (one transfer per
-  entry, amounts sum to `AMOUNT`) and refusals (empty, more than 100, zero amount). They assume Mi-Cho-Coq matches
-  the node, and they say nothing about the gateway, the EVM side or gas.
+  entry, **transfer amounts** sum to `AMOUNT`) and refusals (empty, more than 100, zero amount). They assume
+  Mi-Cho-Coq matches the node, do not state transfer **destinations**, and say nothing about the gateway, the EVM
+  side, the app, or gas. An independent audit is **recommended** before Etherlink mainnet but is not the only
+  gate: CI, contract tests, e2e and testnet live sends are the current bar (`docs/HANDOFF.md`).
 - **Earlier in-house reviews:** `SECURITY_AUDIT.md`, the inherited audit plus "Tezos X additions" (16 Dec) and "EVM
   wallet route" (22 Dec). These are self-reviews, not independent. Their residual-risk lists are a good starting
   point.

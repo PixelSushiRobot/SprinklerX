@@ -146,7 +146,8 @@ for this app, so the app stays on 5.0.5 with `js/kukai-link.js`; trap 2).
 4. **A Solidity splitter**, only if gas matters: today an EVM wallet paying `0x` recipients routes through
    Michelson and costs millions of gas even for 2 recipients. It might also lift the 80 cap for all-`0x`
    gardens (the cap was measured with `tz` recipients only). A new contract to write, deploy and test.
-5. **Etherlink mainnet**, only after 3 (done), an independent audit, and the Shadownet step below.
+5. **Etherlink mainnet**, after 3 (done), the Shadownet step below, and a solid test/e2e bar (an independent
+   audit is recommended when available, but not treated as the only blocker).
    **Next (picked 22 Dec 2026): Etherlink Shadownet Testnet**, the testnet that tracks the mainnet kernel. Read-only
    check done 22 Dec: protocol `PsUshuai`, gateway `KT18oDJ…` with the same `%call_evm` type, EVM gateway
    `0xff00…0007`, EVM chain 127823. `contracts/lib.mjs` now knows `etherlink-shadownet`. Steps: (a) owner funds a
@@ -533,11 +534,10 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       browser passed. Tests run #84 (by hand, same commit, 24 Dec): unit, browser and mutate all passed, 129 mutants
       caught. `e64b32e` is the commit frozen for the audit (docs/AUDIT_BRIEF.md).
 - [x] **`docs/AUDIT_BRIEF.md`**: scope, invariants, known gaps and how to run everything, for the auditor.
-- [ ] **Independent audit** (owner). Then, in order: deploy SprinklerTz on Etherlink Mainnet (`contracts/deploy.mjs`
-      needs a mainnet entry in `contracts/lib.mjs`, and a funded key: real tez), `--verify`, add it to
-      `deployments.json`, set `contract` and `enabled: true`, add a "Etherlink" button to `#txTog`, confirm the network
-      name Temple and Kukai report (`ids`), then one small real send per wallet kind. Decide then whether mainnet
-      becomes the default Tezos X network.
+- [ ] **Etherlink mainnet** (when ready; independent audit recommended but not required to start technical prep):
+      deploy SprinklerTz (`contracts/deploy.mjs`, funded key), `--verify`, `deployments.json`, set `contract` and
+      `enabled: true` in `js/config.js`, add "Etherlink" to `#txTog`, confirm wallet network `ids`, one small real send
+      per wallet kind. Decide then whether mainnet becomes the default Tezos X network.
 - [x] Real all-`tz` send on Tezos L1 mainnet (owner, 24 Dec 2026, "same as before when we ported from Sprinkler"):
       op `oojPm3cAwEwpX5dfmmZCA5TK5miCMaaXpCbqUBNYfX8ZKx55564`, level 16384734, applied: 0.1 tez from
       `tz1ghSu5…c9xx` to `tz2EUKZs…j7hC`, fee 642 mutez. One recipient, so one transfer in the batch; a multi-recipient
@@ -605,6 +605,9 @@ SX-05, `?op=`.
 - [x] **SX-08, stale 0x pre-check on network/plan change** (commit `371c945`, CI not yet run):
   - `evmRecipientCheckTag()` and dialog generation in `js/overlay.js`; `recipientCheckView` ignores mismatched tags.
     Tests in `recipient-check-view.test.mjs`.
-- [ ] **SX-07, document SprinklerTz internal operation order** (CI not yet run):
+- [x] **SX-07, document SprinklerTz internal operation order** (commit `a07dfcc`):
   - Comments in `sprinkler_tz.tz` and `js/micheline.js`; `proofs/README.md`. Contract reject cases for refusing
     `0x` first vs second in the list (`contracts/cases.mjs`).
+- [ ] **SX-09, proof scope vs public invariants** (CI not yet run):
+  - Table in `proofs/README.md`; clarified invariants in `docs/AUDIT_BRIEF.md` and `SECURITY_AUDIT.md`. Mainnet
+    wording: audit recommended, not sole gate (`HANDOFF.md`).
