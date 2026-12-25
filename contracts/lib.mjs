@@ -15,10 +15,10 @@ export const DIR = path.dirname(fileURLToPath(import.meta.url));
 export const SOURCE = path.join(DIR, 'sprinkler_tz.tz');
 export const DEPLOYMENTS = path.join(DIR, 'deployments.json');
 
-/* Test networks only, on purpose: nothing here can deploy to a network with real funds (Etherlink Mainnet)
-   until that network is added deliberately. Etherlink Shadownet added 22 Dec 2026: it runs the same Michelson
-   protocol as Previewnet (PsUshuai) and its gateway KT18oDJ… has the same %call_evm type SprinklerTz uses
-   (read from the node that day; docs/TEZOSX_SPIKES.md). Endpoints: docs.etherlink.com, network information. */
+/* Deploy targets for SprinklerTz. Test networks run the full on-chain case suite; Etherlink Mainnet is listed for
+   originate / `--verify` only (real tez, no `refusingEvm` — the refuse-order cases stay on testnets). Etherlink
+   Shadownet added 22 Dec 2026: same Michelson protocol as Previewnet (PsUshuai) and the same gateway %call_evm type
+   (docs/TEZOSX_SPIKES.md). Mainnet chain id checked 25 Dec 2026. Endpoints: docs.etherlink.com. */
 export const NETWORKS = {
   previewnet: {
     name: 'Tezos X Previewnet',
@@ -41,6 +41,14 @@ export const NETWORKS = {
     // `contract Refuse {}` (no receive), deployed by the owner from Remix on 22 Dec 2026. A Previewnet address does
     // not carry over: on another chain it is just an empty account that accepts tez.
     refusingEvm: '0x1433d0A331287b7ef693160dEF75800A7e3D53F6',
+  },
+  etherlink: {
+    name: 'Etherlink Mainnet',
+    rpc: 'https://michelson.etherlink.mainnet.octez.io',
+    evmRpc: 'https://node.mainnet.etherlink.com',
+    chainId: 'NetXohUVN5QWR4f',
+    explorer: 'https://etherlink.tzkt.io',
+    bridge: 'https://bridge.etherlink.com/tezos',
   },
 };
 

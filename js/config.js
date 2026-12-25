@@ -65,7 +65,8 @@ export const NETS = {
   },
   /* Etherlink Mainnet (the Michelson side): REAL tez. Prepared, not live (24 Dec 2026): `enabled: false` and no
      `contract`, so it is not in TEZOSX_KEYS, setTezosxKey refuses it, and routeFor would block it anyway. To turn it on:
-     an independent audit, deploy SprinklerTz here (contracts/deployments.json), set `contract`, then `enabled: true`.
+     deploy SprinklerTz here (`npm run deploy -- etherlink` in contracts/, then `--verify`), set `contract`, then
+     `enabled: true`. An independent audit is recommended but not required to start this prep.
      Endpoints: docs.etherlink.com, network information (Michelson, EVM), checked 24 Dec: chain id `NetXohUVN5QWR4f`,
      protocol PsUshuai, and the gateway KT18oDJ… that sprinkler_tz.tz calls has the same %call_evm type as on Shadownet.
      No faucet: tez comes over the bridge. The wallet network name is unconfirmed: check how Temple and Kukai report it. */

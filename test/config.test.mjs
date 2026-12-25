@@ -100,7 +100,7 @@ test('Etherlink Mainnet is prepared but switched off: it cannot be picked or pai
   const n = NETS.etherlink;
   assert.equal(n.tezosx, true); assert.equal(n.testnet, false);
   assert.equal(n.enabled, false);
-  assert.equal(n.contract, undefined);   // set only after the audit and a mainnet deploy
+  assert.equal(n.contract, undefined);   // set after mainnet deploy + verify
   assert.equal(deployments.networks.etherlink, undefined);
   assert.ok(!TEZOSX_KEYS.includes('etherlink'));
   try {

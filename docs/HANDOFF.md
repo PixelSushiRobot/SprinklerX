@@ -534,9 +534,10 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       browser passed. Tests run #84 (by hand, same commit, 24 Dec): unit, browser and mutate all passed, 129 mutants
       caught. `e64b32e` is the commit frozen for the audit (docs/AUDIT_BRIEF.md).
 - [x] **`docs/AUDIT_BRIEF.md`**: scope, invariants, known gaps and how to run everything, for the auditor.
-- [ ] **Etherlink mainnet** (when ready; independent audit recommended but not required to start technical prep):
-      deploy SprinklerTz (`contracts/deploy.mjs`, funded key), `--verify`, `deployments.json`, set `contract` and
-      `enabled: true` in `js/config.js`, add "Etherlink" to `#txTog`, confirm wallet network `ids`, one small real send
+- [ ] **Etherlink mainnet** (when ready; audit recommended, not a gate):
+      `SPRINKLERX_TZ_KEY=… npm run deploy -- etherlink` in `contracts/` (network entry added 25 Dec), `--verify`,
+      `deployments.json`, set `contract` and `enabled: true` in `js/config.js` (the Tezos X toggle picks up enabled
+      networks automatically). Confirm wallet network `ids` (`etherlink-mainnet` / `etherlink`), one small real send
       per wallet kind. Decide then whether mainnet becomes the default Tezos X network.
 - [x] Real all-`tz` send on Tezos L1 mainnet (owner, 24 Dec 2026, "same as before when we ported from Sprinkler"):
       op `oojPm3cAwEwpX5dfmmZCA5TK5miCMaaXpCbqUBNYfX8ZKx55564`, level 16384734, applied: 0.1 tez from
@@ -608,6 +609,6 @@ SX-05, `?op=`.
 - [x] **SX-07, document SprinklerTz internal operation order** (commit `a07dfcc`):
   - Comments in `sprinkler_tz.tz` and `js/micheline.js`; `proofs/README.md`. Contract reject cases for refusing
     `0x` first vs second in the list (`contracts/cases.mjs`).
-- [ ] **SX-09, proof scope vs public invariants** (CI not yet run):
+- [x] **SX-09, proof scope vs public invariants** (commit `6d36131`):
   - Table in `proofs/README.md`; clarified invariants in `docs/AUDIT_BRIEF.md` and `SECURITY_AUDIT.md`. Mainnet
     wording: audit recommended, not sole gate (`HANDOFF.md`).

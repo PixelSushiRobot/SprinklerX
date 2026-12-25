@@ -33,7 +33,11 @@ console.log(`deploying from ${from} (${bal} mutez) to ${net.name}`);
 // Origination plus the test suite costs well under 0.1 tez of fees and storage burn on
 // Previewnet; 0.3 tez leaves headroom without asking for a full faucet drip.
 const MIN_BALANCE = 300_000n;
-if (bal < MIN_BALANCE) { console.error(`Balance is too low (need ${MIN_BALANCE} mutez). Fund it at ${net.faucet}`); process.exit(1); }
+if (bal < MIN_BALANCE) {
+  const fund = net.faucet ? `Fund it at ${net.faucet}` : `Fund the deployer via the bridge (${net.bridge || 'see js/config.js'})`;
+  console.error(`Balance is too low (need ${MIN_BALANCE} mutez). ${fund}`);
+  process.exit(1);
+}
 
 const script = parseSource();
 const code = script.filter(x => x.prim === 'code')[0];

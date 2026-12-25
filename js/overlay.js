@@ -664,6 +664,19 @@ let netShown = false;
    the new network; a wallet connected for the other one is shown as such (mismatchNote, or the EVM "switch
    network" line). A button whose key is not a Tezos X network does nothing (setTezosxKey ignores it). */
 function renderTxTog() { document.querySelectorAll('#txTog button').forEach(b => b.classList.toggle('on', b.dataset.tx === TEZOSX_KEY)); }
+function buildTxTog() {
+  const seg = document.querySelector('#txTog');
+  if (!seg) return;
+  seg.replaceChildren(...TEZOSX_KEYS.map(key => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.tx = key;
+    b.textContent = NETS[key].label || key;
+    b.onclick = () => setTezosxNet(key);
+    return b;
+  }));
+  renderTxTog();
+}
 function setTezosxNet(key) {
   if (key === TEZOSX_KEY || xSending || !TEZOSX_KEYS.includes(key)) return;
   setTezosxKey(key); renderTxTog();
@@ -671,8 +684,7 @@ function setTezosxNet(key) {
   if ($('overlay').classList.contains('show') && $('confirmPane').style.display !== 'none') openOverlay();
   else renderWalletState();
 }
-document.querySelectorAll('#txTog button').forEach(b => b.onclick = () => setTezosxNet(b.dataset.tx));
-renderTxTog();
+buildTxTog();
 /* Only the row for the garden's own route is shown (owner, 22 Dec 2026: both at once was confusing): the Tezos X row
    when the garden is paid on Tezos X (a 0x recipient, or an EVM wallet), the payout Network row otherwise.
    openOverlay() calls this once the route is known, so a garden that gains or loses a 0x swaps the row. */
