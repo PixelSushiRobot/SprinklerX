@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlan, MAX_RECIPIENTS } from '../js/plan.js';
+import { buildPlan, MAX_RECIPIENTS, validateRecipient } from '../js/plan.js';
 import { makeCreator, creators, clearCreators, setMethod, computeSplit } from '../js/state.js';
 
 const rnd = n => Math.floor(Math.random() * n);
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const tzAddr = i => {
+  let x = i, tail = '';
+  for (let k = 0; k < 6; k++) { tail = B58[x % B58.length] + tail; x = Math.floor(x / B58.length); }
+  return 'tz1burnburnburnburnburnburnbur' + tail;
+};
 const mk = (n, over = {}) => Array.from({ length: n }, (_, i) => ({
-  id: 'c' + i, kind: 'tz', addr: 'tz1' + String(i).padStart(33, 'x'), name: 'n' + i, _loading: false, _err: null, ...over,
+  id: 'c' + i, kind: 'tz', addr: tzAddr(i), name: 'n' + i, _loading: false, _err: null, ...over,
 }));
 
 test('buildPlan: a frozen plan whose amounts sum to the pot', () => {
@@ -28,8 +34,27 @@ test('buildPlan: changing the creators afterwards does not change the plan', () 
 });
 
 test('buildPlan: keeps each creator\'s kind, defaulting to tz', () => {
-  const cs = mk(2); cs[1].kind = 'evm'; delete cs[0].kind;
+  const cs = mk(2); cs[1].kind = 'evm'; cs[1].addr = GOOD; delete cs[0].kind;
   assert.deepEqual(buildPlan(cs, [50, 50], '1').plan.recipients.map(r => r.kind), ['tz', 'evm']);
+});
+
+const GOOD = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
+
+test('SX-06: validateRecipient rejects the zero address and accepts canonical 0x', () => {
+  assert.equal(validateRecipient('evm', '0x' + '0'.repeat(40)).ok, false);
+  assert.equal(validateRecipient('evm', GOOD).addr, GOOD);
+});
+
+test('SX-06: buildPlan refuses a synthetic zero 0x and duplicate recipients after canonicalization', () => {
+  const cs = mk(2);
+  cs[1].kind = 'evm';
+  cs[1].addr = '0x' + '0'.repeat(40);
+  cs[1]._loading = false;
+  assert.equal(buildPlan(cs, [50, 50], '1').error.code, 'bad-recipient');
+  cs[1].addr = GOOD;
+  cs[0].kind = 'evm';
+  cs[0].addr = GOOD.toLowerCase();
+  assert.equal(buildPlan(cs, [50, 50], '1').error.code, 'duplicate-recipient');
 });
 
 test('buildPlan: refuses with a code instead of building a half-valid plan', () => {
@@ -55,7 +80,7 @@ test('integration: real creators and computeSplit() for every method, 1 to 100 r
     for (const n of [1, 2, 3, 9, 12, 13, 50, 100]) {
       clearCreators(); setMethod(method);
       for (let i = 0; i < n; i++) {
-        const c = makeCreator('tz1burnburnburnburnburnburnburjAYjjX');
+        const c = makeCreator(tzAddr(i));
         c.id = 'id' + i; c.activity = 3 + rnd(98); c.received = 3 + rnd(98); c._loading = false;
         creators.push(c);
       }

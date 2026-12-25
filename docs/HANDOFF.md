@@ -595,7 +595,10 @@ SX-05, `?op=`.
   - `js/route.js`: TTCrowd campaigns (`_slug`) are L1-only; if the garden would be paid through Tezos X (a 0x recipient
     or an EVM wallet), the route is refused with a plain reason. KT1-with-0x blocking stays in the same module.
   - `routeFor` passes the network label into the message. Tests in `route.test.mjs`.
-- [x] **`?op=` share links** (CI not yet run):
+- [x] **`?op=` share links** (commit `ec65e9e`, CI passed):
   - After a successful sprinkle, `setShareOpHash` makes `shareURL()` emit `?op=<hash>` instead of `?to=`. Loading
     `?op=` calls `loadFromOp()` (addresses from chain, equal split, pot blank). Hand-written `?to=` links unchanged.
   - `js/oplink.js`, `recipientsFromSplitOperation` / `recipientsFromL1Operation` in `js/chain.js`. Tests: `oplink.test.mjs`.
+- [ ] **SX-06, revalidate recipients in the frozen plan** (CI not yet run):
+  - `js/plan.js` `validateRecipient()` at the end of `buildPlan()`: EIP-55 0x, tz/KT1 shape, no zero address, no
+    duplicates after canonicalization. Tests in `plan.test.mjs`.

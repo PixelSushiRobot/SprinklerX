@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { packDataBytes } from '@taquito/michel-codec';
 import { splitParameter, splitOperation, readSplitParameter, assertOperationMatchesPlan, ENTRYPOINT } from '../js/micheline.js';
 import { buildPlan } from '../js/plan.js';
+import { base58CheckEncode } from '../js/base58check.js';
 
 const KT = 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK';
 // the parameter type, as contracts/sprinkler_tz.tz declares it: list (pair (or (address %tz) (string %evm)) mutez)
@@ -16,6 +17,13 @@ const TYPE = {
 };
 
 const EVM = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
+const evmAddr = i => '0x' + (i + 1).toString(16).padStart(40, '0');
+const tzAt = async i => {
+  const pkh = new Uint8Array(20);
+  new DataView(pkh.buffer).setUint32(0, i + 1, false);
+  pkh[4] = (i * 11) & 0xff;
+  return base58CheckEncode(new Uint8Array([6, 161, 159, ...pkh]));
+};
 const TZ1 = 'tz1burnburnburnburnburnburnburjAYjjX';
 const TZ2 = 'tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb';
 const garden = () => [
@@ -115,9 +123,10 @@ test('assertOperationMatchesPlan: refuses a plan whose own shares do not add up 
   assert.throws(() => assertOperationMatchesPlan(op, broken, KT), /do not add up to the pot/);
 });
 
-test('a 100-recipient plan packs against the contract type and fits the operation size limit', () => {
+test('a 100-recipient plan packs against the contract type and fits the operation size limit', async () => {
+  const tzs = await Promise.all(Array.from({ length: 50 }, (_, k) => tzAt(k)));
   const cs = Array.from({ length: 100 }, (_, i) => ({
-    id: 'i' + i, kind: i % 2 ? 'evm' : 'tz', addr: i % 2 ? EVM : TZ1, name: 'n', _loading: false, _err: null,
+    id: 'i' + i, kind: i % 2 ? 'evm' : 'tz', addr: i % 2 ? evmAddr(i) : tzs[i / 2], name: 'n', _loading: false, _err: null,
   }));
   const { plan: p } = buildPlan(cs, Array(100).fill(1), '100');
   assert.equal(p.recipients.length, 100);

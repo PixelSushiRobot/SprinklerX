@@ -160,6 +160,7 @@ const MUTANTS = [
   ['js/route.js', 'const camp = creators.find(c => c._slug);', '', 'send a TTCrowd campaign through Tezos X'],
   ['js/grid.js', 'if (shareOpHash) {', 'if (false) {', 'share a sprinkle as ?op= instead of ?to='],
   ['js/oplink.js', 'return recipientsFromL1Operation(items);', 'return null;', 'read recipients from an L1 operation link'],
+  ['js/plan.js', 'const v = validateRecipient(kind, c.addr);', 'const v = { ok: true, addr: c.addr };', 'reject bad 0x addresses in the final plan'],
   ['js/wallet.js', 'if (acc.address !== expectedFrom)', 'if (false)', 'sign with a different active account'],
   ['js/pinned.js', 'c._pinnedAddr = c.addr;', '', 'load a saved recipient without pinning the address'],
   ['js/api.js', 'c.addr = pinned;', '', 'let enrichment move a pinned recipient address'],

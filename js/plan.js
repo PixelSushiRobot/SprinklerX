@@ -14,8 +14,24 @@
    since 14 Dec 2026, the plain Tezos batch in overlay.js, which used to floor each share and
    hand the remainder to the largest (the old payoutMutez, now removed). */
 
+import { checkEvmAddress } from './evm-address.js';
+
 export const MUTEZ_PER_TEZ = 1_000_000n;
 export const MAX_RECIPIENTS = 100;   // SprinklerTz rejects more (TOO_MANY)
+const TZ_ADDR = /^(tz1|tz2|tz3|KT1)[1-9A-HJ-NP-Za-km-z]{33}$/;
+
+/* SX-06: last gate before a plan is frozen — canonical 0x/tz forms, no zero address, no dupes. */
+export function validateRecipient(kind, addr) {
+  const k = kind === 'evm' ? 'evm' : 'tz';
+  if (k === 'evm') {
+    const r = checkEvmAddress(String(addr ?? ''));
+    if (!r.ok) return r;
+    return { ok: true, addr: r.address };
+  }
+  const a = String(addr ?? '').trim();
+  if (!TZ_ADDR.test(a)) return { ok: false, reason: 'not a valid Tezos address' };
+  return { ok: true, addr: a };
+}
 
 /* "90" -> 90000000n, "1.5" -> 1500000n. Plain decimal only, at most 6 decimals: anything
    else (1e2, 0.0000001, "abc") is refused instead of rounded, so the pot is exactly what the
@@ -87,7 +103,8 @@ const deepFreeze = o => { Object.values(o).forEach(v => { if (v && typeof v === 
    amount field's value. Returns { plan } or { error: { code, message } }.
 
    codes: no-recipients, not-ready (a creator is still resolving or has an error), pot,
-          too-many, pot-too-small (some share would be 0 mutez; the contract refuses those) */
+          too-many, pot-too-small (some share would be 0 mutez; the contract refuses those),
+          bad-recipient, duplicate-recipient */
 export function buildPlan(creators, percents, potText) {
   const fail = (code, message) => ({ error: { code, message } });
   if (!creators.length) return fail('no-recipients', 'Add at least one recipient.');
@@ -104,10 +121,20 @@ export function buildPlan(creators, percents, potText) {
   if (zero >= 0) {
     return fail('pot-too-small', `That pot is too small to give all ${creators.length} recipients at least 1 mutez. Raise it or remove recipients.`);
   }
-  return {
-    plan: deepFreeze({
-      potMutez: pot.mutez,
-      recipients: creators.map((c, i) => ({ id: c.id, kind: c.kind || 'tz', addr: c.addr, name: c.name, mutez: amounts[i] })),
-    }),
-  };
+  const seen = new Set();
+  const recipients = [];
+  for (let i = 0; i < creators.length; i++) {
+    const c = creators[i];
+    const kind = c.kind || 'tz';
+    const v = validateRecipient(kind, c.addr);
+    if (!v.ok) {
+      const why = kind === 'evm' ? `This 0x address can't be paid: ${v.reason}.` : `Recipient ${i + 1} isn't a valid Tezos address.`;
+      return fail('bad-recipient', why);
+    }
+    const key = kind === 'evm' ? v.addr.toLowerCase() : v.addr;
+    if (seen.has(key)) return fail('duplicate-recipient', 'Each recipient must be a different address.');
+    seen.add(key);
+    recipients.push({ id: c.id, kind, addr: v.addr, name: c.name, mutez: amounts[i] });
+  }
+  return { plan: deepFreeze({ potMutez: pot.mutez, recipients }) };
 }
