@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { chooseRoute, routeLabel } from '../js/route.js';
 
 const KT_SPRINKLER = 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK';
-const on = { enabled: true, contract: KT_SPRINKLER };
+const on = { enabled: true, contract: KT_SPRINKLER, label: 'Tezos X Previewnet' };
+const camp = () => ({ kind: 'tz', addr: 'tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb', name: 'My Campaign', _slug: 'my-campaign' });
 const tz = (name = 'a') => ({ kind: 'tz', addr: 'tz1burnburnburnburnburnburnburjAYjjX', name });
 const evm = () => ({ kind: 'evm', addr: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', name: '0xd8dA…6045' });
 const kt1 = () => ({ kind: 'tz', addr: 'KT18oDJJKXMKhfE1bSuAPGp92pYcwVDiqsPw', name: 'a DAO' });
@@ -60,6 +61,18 @@ test('an EVM wallet always pays through Tezos X, even for an all-tz garden', () 
   assert.deepEqual(chooseRoute([evm()], on, 'evm'), { route: 'tezosx', contract: KT_SPRINKLER });
   assert.deepEqual(chooseRoute([tz(), tz()], on, 'tezos'), { route: 'l1' });
   assert.deepEqual(chooseRoute([tz(), tz()], on), { route: 'l1' });   // unknown payer: as before
+});
+
+test('SX-05: a TTCrowd campaign cannot be paid through Tezos X (L1-only payout)', () => {
+  const mixed = chooseRoute([camp(), evm()], on);
+  assert.equal(mixed.route, null);
+  assert.match(mixed.blocked, /TTCrowd/);
+  assert.match(mixed.blocked, /Tezos L1/);
+  const fromEvm = chooseRoute([camp(), tz()], on, 'evm');
+  assert.equal(fromEvm.route, null);
+  assert.match(fromEvm.blocked, /EVM wallet/);
+  assert.deepEqual(chooseRoute([camp()], on, 'tezos'), { route: 'l1' });
+  assert.deepEqual(chooseRoute([camp(), tz()], on, 'tezos'), { route: 'l1' });
 });
 
 test('an EVM wallet with Tezos X off, or a KT1 in the garden, is blocked with its own wording', () => {
