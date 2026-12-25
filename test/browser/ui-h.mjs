@@ -1,4 +1,4 @@
-import { server, browser, results, pageErrors, check, text, visible, page, setBalance } from './ui-check.mjs';
+import { server, browser, results, pageErrors, check, text, visible, page, setBalance, pickTezosX } from './ui-check.mjs';
 import { open, openAndConnect } from './ui-b.mjs';
 
 const rowOrder = () => page.$$eval('#confirmPane .rcpt .rcpt-row', rows => rows.filter(r => r.offsetParent !== null).map(r => r.querySelector('.k').textContent.trim()));
@@ -19,7 +19,11 @@ try {
 
   // not enough: the row shows just the balance, the note under the button says what the send needs and where to get more
   setBalance('1000');
-  await open(); await openAndConnect();
+  await open();
+  await page.keyboard.press('t');
+  await page.click('#sprinkleBtn'); await page.waitForTimeout(500);
+  await pickTezosX('previewnet');
+  await page.click('#connectBtn'); await page.waitForTimeout(1000);
   const short = (await text('#balVal')) || '';
   check('short: the row shows just the balance (owner, 23 Dec 2026)', short === '0.001 XTZ', short);
   check('short: no link on the Balance row (owner, 23 Dec 2026: it wrapped there)', (await page.$$('#balVal a')).length === 0);

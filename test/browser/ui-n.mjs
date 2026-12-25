@@ -13,7 +13,7 @@ const cors = { 'access-control-allow-origin': '*' };
    `addFails`: refuses to add a chain. `authorized` survives a reload
    (sessionStorage), like a real wallet that remembers the site. */
 await page.addInitScript(() => {
-  const st = window.__evm = { chain: '0x1f440', knows: true, sent: [], calls: [], reject: [], addr: '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA', hash: '0x' + 'ab'.repeat(32) };
+  const st = window.__evm = { chain: '0xa729', knows: true, sent: [], calls: [], reject: [], addr: '0xcDf628FFB461d6b3daa1E6fE9AA898f7C7a32cBA', hash: '0x' + 'ab'.repeat(32) };
   const authorized = v => { if (v === undefined) return sessionStorage.getItem('evm-auth') === '1'; sessionStorage.setItem('evm-auth', v ? '1' : '0'); };
   const provider = {
     async request({ method, params }) {
@@ -41,7 +41,7 @@ await page.addInitScript(() => {
 /* the Tezos X EVM node */
 const node = { balanceWei: 5n * 10n ** 18n, receipt: '0x1', asked: [] };
 const TXHASH = '0x' + 'ab'.repeat(32);
-await page.route('https://evm.previewnet.tezosx.nomadic-labs.com/**', async r => {
+await page.route('https://node.mainnet.etherlink.com/**', async r => {
   let body = {};
   try { body = JSON.parse(r.request().postData() || '{}'); } catch (e) { /* not JSON-RPC */ }
   node.asked.push(body.method);
@@ -97,8 +97,8 @@ try {
   await setEvm({ knows: false, chain: '0x1' });
   await page.click('#hdrEvm0'); await page.waitForTimeout(800);
   const w1 = await evm();
-  check('connect: Tezos X Previewnet was added to the wallet', !!w1.added && w1.added.chainId === '0x1f440' && w1.added.chainName === 'Tezos X Previewnet', JSON.stringify(w1.added));
-  check('connect: the wallet is on Tezos X afterwards', w1.chain === '0x1f440');
+  check('connect: Etherlink Mainnet was added to the wallet', !!w1.added && w1.added.chainId === '0xa729' && w1.added.chainName === 'Etherlink Mainnet', JSON.stringify(w1.added));
+  check('connect: the wallet is on Etherlink afterwards', w1.chain === '0xa729');
   check('header: shows the wallet name and short address', (await text('#hdrWallet')).includes('Testwallet · 0xcDf6…2cBA'), await text('#hdrWallet'));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sprinklerx-wallet')));
   check('the choice is remembered (kind and wallet, no address)', saved && saved.kind === 'evm' && saved.evm === 'io.test.wallet' && !JSON.stringify(saved).includes('0x'), JSON.stringify(saved));
@@ -106,11 +106,11 @@ try {
   // 3. an EVM wallet pays an all-tz garden through Tezos X, in one transaction to the gateway
   await paste(TZ); await paste(TZ2); await setPot('1');
   await page.click('#sprinkleBtn'); await page.waitForTimeout(1200);
-  check('dialog: an EVM wallet pays on Tezos X, even for an all-tz garden', (await text('#payingVal')) === 'Tezos X Previewnet', await text('#payingVal'));
+  check('dialog: an EVM wallet pays on Tezos X, even for an all-tz garden', (await text('#payingVal')) === 'Etherlink Mainnet', await text('#payingVal'));
   check('dialog: "From" shows the wallet name', (await text('#walletVal')).includes('Testwallet'), await text('#walletVal'));
   check('dialog: the balance is read from the EVM node', (await text('#balVal')).startsWith('5 XTZ'), await text('#balVal'));
   check('dialog: send is enabled', !(await btnOff()), await text('#confirmNote'));
-  check('dialog: no Rainbow testnet-mode hint for another wallet', (await text('#confirmNote')) === 'Test network only. Your wallet has the final say.', await text('#confirmNote'));
+  check('dialog: mainnet wording on the confirm note', (await text('#confirmNote')) === 'Your wallet signs. Your XTZ stays yours.', await text('#confirmNote'));
   await page.click('#confirmBtn');
   await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
   const tx = (await evm()).sent;
@@ -118,7 +118,7 @@ try {
   check('send: to the gateway, from the connected account', tx[0].to.toLowerCase() === GATEWAY && tx[0].from === FROM, JSON.stringify([tx[0].to, tx[0].from]));
   check('send: the pot in wei', BigInt(tx[0].value) === 10n ** 18n, tx[0].value);
   check('send: callMichelson call data, with gas set', /^0x[0-9a-f]{8}/.test(tx[0].data) && BigInt(tx[0].gas) === 3_000_000n, tx[0].gas);
-  check('success: the link goes to Blockscout', (await page.getAttribute('#txLink', 'href')) === 'https://blockscout.previewnet.tezosx.nomadic-labs.com/tx/0x' + 'ab'.repeat(32), await page.getAttribute('#txLink', 'href'));
+  check('success: the link goes to the Etherlink explorer', (await page.getAttribute('#txLink', 'href')) === 'https://explorer.etherlink.com/tx/0x' + 'ab'.repeat(32), await page.getAttribute('#txLink', 'href'));
   await page.click('#ovClose');
 
   // 4. a reload keeps the remembered wallet connected, without a prompt
@@ -130,9 +130,9 @@ try {
   await setEvm({ chain: '0x1', sent: [] });
   await paste(TZ); await paste(GOOD); await setPot('1');
   await page.click('#sprinkleBtn'); await page.waitForTimeout(1500);
-  check('wrong chain: the dialog says so, and send is off', /isn't on Tezos X Previewnet/.test(await text('#confirmNote')) && (await btnOff()), await text('#confirmNote'));
+  check('wrong chain: the dialog says so, and send is off', /isn't on Etherlink Mainnet/.test(await text('#confirmNote')) && (await btnOff()), await text('#confirmNote'));
   await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
-  check('wrong chain: "switch network" moves the wallet to Tezos X', (await evm()).chain === '0x1f440');
+  check('wrong chain: "switch network" moves the wallet to Etherlink', (await evm()).chain === '0xa729');
   check('wrong chain: then send is allowed', !(await btnOff()), await text('#confirmNote'));
 
   // 5b. a wallet that refuses an unknown chain in its own words (Rainbow: "Chain Id not supported"): still added
@@ -141,7 +141,7 @@ try {
   await page.click('#sprinkleBtn'); await page.waitForTimeout(1500);
   await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
   const w5 = await evm();
-  check('"Chain Id not supported": the chain is still added and switched', !!w5.added && w5.chain === '0x1f440', JSON.stringify([w5.added && w5.added.chainId, w5.chain]));
+  check('"Chain Id not supported": the chain is still added and switched', !!w5.added && w5.chain === '0xa729', JSON.stringify([w5.added && w5.added.chainId, w5.chain]));
 
   // 5c. a wallet that won't add it either: the dialog gives the details to add it by hand
   await page.click('#ovClose');
@@ -149,10 +149,10 @@ try {
   await page.click('#sprinkleBtn'); await page.waitForTimeout(1500);
   await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
   const addErr = await text('#sprinkleErr');
-  check('add refused: the dialog gives the network details to add by hand', /couldn't add Tezos X Previewnet/.test(addErr) && addErr.includes('https://evm.previewnet.tezosx.nomadic-labs.com') && addErr.includes('128064'), addErr);
+  check('add refused: the dialog gives the network details to add by hand', /couldn't add Etherlink Mainnet/.test(addErr) && addErr.includes('https://node.mainnet.etherlink.com') && addErr.includes('42793'), addErr);
   await setEvm({ knows: true, rainbow: false, addFails: false });
   await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
-  check('add refused: once the network is there, switching works and send is allowed', (await evm()).chain === '0x1f440' && !(await btnOff()), await text('#confirmNote'));
+  check('add refused: once the network is there, switching works and send is allowed', (await evm()).chain === '0xa729' && !(await btnOff()), await text('#confirmNote'));
 
   // 6. declining in the wallet sends nothing and says so
   await setEvm({ reject: ['eth_sendTransaction'] });
@@ -185,7 +185,7 @@ try {
   await openMenu();
   await page.click('#hdrTezos'); await page.waitForTimeout(1000);
   const net = await page.evaluate(() => window.__stub.clients.at(-1).network);
-  check('header Tezos connect: on Tezos X for a garden with a 0x', net.name === 'tezosx-previewnet', JSON.stringify(net));
+  check('header Tezos connect: on Etherlink for a garden with a 0x', net.name === 'etherlink-mainnet', JSON.stringify(net));
   check('header: shows the Tezos wallet', /^Tezos wallet · tz1hkh/.test(await text('#hdrWallet')), await text('#hdrWallet'));
   check('the remembered kind is now Tezos', (await page.evaluate(() => JSON.parse(localStorage.getItem('sprinklerx-wallet')).kind)) === 'tezos');
 

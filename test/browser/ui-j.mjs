@@ -36,7 +36,7 @@ try {
     check('...and the odd value is in no link', !links.some(l => l.includes('evil') || l.startsWith('javascript:')), JSON.stringify(links));
   }
 
-  // Tezos X: the card and the post name Tezos X Previewnet
+  // Tezos X (default Etherlink Mainnet): card and post do not name a test network
   await open('1.5');
   await recordCard();
   await openAndConnect();
@@ -45,10 +45,10 @@ try {
   await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
   await page.waitForTimeout(1500);
   const card = await page.evaluate(() => window.__card);
-  check('Tezos X card says the pot and ON TEZOS X PREVIEWNET', card.includes('WATERED WITH 1.5 XTZ ON TEZOS X PREVIEWNET'), card.filter(s => /WATERED/.test(s)).join(' | '));
+  check('Tezos X card says the pot, without a test-network banner', card.includes('WATERED WITH 1.5 XTZ') && !/PREVIEWNET|SHADOWNET/.test(card), card.filter(s => /WATERED/.test(s)).join(' | '));
   const post = decodeURIComponent(await page.getAttribute('#shareX', 'href'));
-  check('Tezos X post says creators, EVM and Tezos X Previewnet', /2 creators, Tezos and EVM, one pot, on Tezos X Previewnet/.test(post) && !/recipient/.test(post.split('?op=')[0]), post.slice(0, 140));
-  check('Tezos X: the link is shown and goes to the Previewnet explorer', (await visible('#txLink')) && /tzkt\.previewnet\.tezosx/.test(await page.getAttribute('#txLink', 'href')));
+  check('Tezos X post says creators and EVM, without naming the network', /2 creators, Tezos and EVM, one pot\. 🌱/.test(post) && !/recipient/.test(post.split('?op=')[0]), post.slice(0, 140));
+  check('Tezos X: the link is shown and goes to the Etherlink explorer', (await visible('#txLink')) && /etherlink\.tzkt\.io/.test(await page.getAttribute('#txLink', 'href')));
 
   // and the next L1 card must NOT inherit the network note
   await page.click('#ovClose');

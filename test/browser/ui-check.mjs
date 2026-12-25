@@ -34,7 +34,7 @@ function tzktOpMock(status) {
     }));
   }
   const plan = planFromOpMock();
-  const KT = NETS.previewnet.contract;
+  const KT = NETS.etherlink.contract;
   const op = splitOperation(plan, KT);
   return [{
     type: 'transaction', status,
@@ -92,7 +92,7 @@ await page.route('https://esm.sh/**', route => route.fulfill({
 /* balance and operation status come from the network: serve what each scenario needs */
 let balance = '5000000', opStatus = 'applied';
 await page.route('**/chains/main/blocks/head/context/contracts/**/balance', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(balance) }));
-for (const h of ['https://data.objkt.com/**', 'https://api.tzkt.io/**', 'https://api.previewnet.tezosx.tzkt.io/**', 'https://api.shadownet.tzkt.io/**', 'https://shadownet.tzkt.io/**', 'https://crowd.thetezos.com/**', 'https://www.teztree.com/**', 'https://hacktez.com/**', 'https://avatar.objkt.com/**', 'https://api.web3.bio/**'])
+for (const h of ['https://data.objkt.com/**', 'https://api.tzkt.io/**', 'https://api.previewnet.tezosx.tzkt.io/**', 'https://api.etherlink.tzkt.io/**', 'https://api.shadownet.etherlink.tzkt.io/**', 'https://api.shadownet.tzkt.io/**', 'https://shadownet.tzkt.io/**', 'https://etherlink.tzkt.io/**', 'https://crowd.thetezos.com/**', 'https://www.teztree.com/**', 'https://hacktez.com/**', 'https://avatar.objkt.com/**', 'https://api.web3.bio/**'])
   await page.route(h, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: r.request().url().includes('graphql') ? '{"data":{"holder":[]}}' : '[]' }));
 /* LIFO: register after the generic TzKT catch-all so on-chain verification gets a real operation group */
 await page.route(`**/operations/${OPHASH}`, r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(tzktOpMock(opStatus)) }));
@@ -113,6 +113,18 @@ async function fresh(query = '') {
   await page.waitForTimeout(300);
 }
 const paste = async s => { await page.fill('#search', s); await page.press('#search', 'Enter'); await page.waitForTimeout(500); };
+
+/* Hidden Network row (`t`): pick Previewnet, Shadownet, or Etherlink Mainnet. */
+async function pickTezosX(key) {
+  if (!(await visible('#txSwitcher'))) {
+    await page.keyboard.press('t');
+    await page.waitForTimeout(150);
+  }
+  await page.click('#txTogTrigger');
+  await page.waitForTimeout(150);
+  await page.click(`#txTogMenu .xnet-option[data-tx="${key}"]`);
+  await page.waitForTimeout(400);
+}
 
 const setBalance = b => { balance = b; };
 /* the Tezos X EVM node, used only for the 0x pre-check (js/evmcheck.js): every 0x can receive unless
@@ -136,4 +148,4 @@ for (const host of ['https://evm.previewnet.tezosx.nomadic-labs.com/**', 'https:
 const setEvm = ({ mode = 'ok', refusing = [] } = {}) => { evmMode = mode; evmRefusing = new Set(refusing.map(a => a.toLowerCase())); evmAsked = []; };
 const evmAskedList = () => [...evmAsked];
 const setOp = s => { opStatus = s; };
-export { page, server, browser, results, check, text, visible, fresh, paste, GOOD, TZ, pageErrors, setBalance, setOp, setOpMock, setEvm, evmAskedList };
+export { page, server, browser, results, check, text, visible, fresh, paste, pickTezosX, GOOD, TZ, pageErrors, setBalance, setOp, setOpMock, setEvm, evmAskedList };

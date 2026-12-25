@@ -11,10 +11,11 @@ test('the contract address in config.js is the deployed one in contracts/deploym
   assert.equal(NETS.previewnet.contract, deployments.networks.previewnet.address);
 });
 
-test('config.js never points the app at a mainnet or other network by accident', () => {
-  assert.equal(TEZOSX_DEFAULT_KEY, 'previewnet');   // production launch: switch to 'etherlink' in js/config.js
-  assert.equal(TEZOSX_KEY, 'previewnet');
-  assert.equal(tezosxNet(), NETS.previewnet);
+test('defaults: L1 mainnet and Tezos X Etherlink Mainnet; testnets via `t`', () => {
+  assert.equal(TEZOSX_DEFAULT_KEY, 'etherlink');
+  assert.equal(TEZOSX_KEY, 'etherlink');
+  assert.equal(tezosxNet(), NETS.etherlink);
+  assert.equal(NETS.etherlink.testnet, false);
   assert.equal(NETS.previewnet.testnet, true);
   assert.equal(NETS.previewnet.tezosx, true);
   // the existing L1 networks are untouched and carry no Tezos X fields
@@ -81,7 +82,7 @@ test('Etherlink Shadownet: deployed contract, its own chain, and the endpoints f
   assert.notEqual(n.evmChainId, NETS.previewnet.evmChainId);
 });
 
-test('the Tezos X network: Previewnet by default, switchable to any enabled Tezos X network', () => {
+test('the Tezos X network: Etherlink by default, switchable to any enabled Tezos X network', () => {
   assert.deepEqual(TEZOSX_KEYS, ['previewnet', 'etherlink-shadownet', 'etherlink']);
   try {
     setTezosxKey('etherlink-shadownet');
@@ -95,9 +96,9 @@ test('the Tezos X network: Previewnet by default, switchable to any enabled Tezo
       setTezosxKey(bad);
       assert.equal(tezosxNet(), NETS.etherlink, String(bad));   // ignored: not a Tezos X network
     }
-  } finally { setTezosxKey('previewnet'); }
-  assert.equal(tezosxNet(), NETS.previewnet);
-  assert.equal(routeLabel('tezosx'), 'Tezos X Previewnet');
+  } finally { setTezosxKey('etherlink'); }
+  assert.equal(tezosxNet(), NETS.etherlink);
+  assert.equal(routeLabel('tezosx'), 'Etherlink Mainnet');
 });
 
 test('Etherlink Mainnet: deployed contract, endpoints, pickable when enabled (25 Dec 2026)', () => {
@@ -117,7 +118,7 @@ test('Etherlink Mainnet: deployed contract, endpoints, pickable when enabled (25
   try {
     setTezosxKey('etherlink');
     assert.equal(tezosxNet(), NETS.etherlink);
-  } finally { setTezosxKey('previewnet'); }
+  } finally { setTezosxKey('etherlink'); }
   const r = routeFor([{ kind: 'evm', addr: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', name: 'a' }], n, 'tezos');
   assert.equal(r.route, 'tezosx');
 });

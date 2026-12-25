@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPlan, checkBalance, feeReserveMutez, formatMutez } from '../js/plan.js';
 import { routeFor, confirmRows, warnings, destinationNote, balanceView, fundLink, shortNote, shortAddr } from '../js/tezosx.js';
-import { NETS } from '../js/config.js';
+import { NETS, tezosxNet } from '../js/config.js';
 
 const NET = { ...NETS.previewnet };
 const EVM = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
@@ -38,9 +38,9 @@ test('warnings: unnamed recipients, an unchecksummed 0x, tiny shares, and none w
   assert.deepEqual(warnings(planOf(one, [100]), one), []);
 });
 
-test('destinationNote says the tz recipients are paid on Tezos X, not on L1', () => {
+test('destinationNote says the tz recipients are paid on the chosen Tezos X network, not on L1', () => {
   const note = destinationNote(planOf());
-  assert.match(note, /Tezos X/);
+  assert.match(note, new RegExp(tezosxNet().label));
   assert.match(note, /not on Tezos L1/);
 });
 

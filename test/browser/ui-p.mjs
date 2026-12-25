@@ -52,7 +52,7 @@ try {
 
   // 3. a recorded hash that the network confirms: the pause ends on its own when the dialog opens
   await open();
-  await page.evaluate(h => localStorage.setItem('sprinklerx-pending', JSON.stringify({ v: 1, route: 'tezosx', net: 'previewnet', payer: '', key: '', pot: '1', n: 2, at: Date.now(), hash: h })), OPHASH);
+  await page.evaluate(h => localStorage.setItem('sprinklerx-pending', JSON.stringify({ v: 1, route: 'tezosx', net: 'etherlink', payer: '', key: '', pot: '1', n: 2, at: Date.now(), hash: h })), OPHASH);
   await page.click('#sprinkleBtn'); await page.waitForTimeout(2000);
   check('a recorded hash the network applied: unpaused, and the user is told', !(await stored()) && /went through/.test((await text('#sprinkleErr')) || ''), await text('#sprinkleErr'));
 

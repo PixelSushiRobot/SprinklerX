@@ -1,8 +1,8 @@
 # Etherlink Mainnet: turn Sprinkler X on (owner runbook)
 
-Real XTZ on the Michelson side. The app stays on Tezos X Previewnet until you deploy SprinklerTz on Etherlink Mainnet, wire `js/config.js`, and smoke-test wallets. An independent audit is **recommended**, not a gate.
+Real XTZ on the Michelson side. Gardens with a `0x` recipient (or an EVM payer) default to **Etherlink Mainnet** after deploy and config are in place. An independent audit is **recommended**, not a gate.
 
-**Repo state (25 Dec 2026):** SprinklerTz on Etherlink Mainnet at **`KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST`** (`--verify` OK). `NETS.etherlink.enabled` is true. **`TEZOSX_DEFAULT_KEY`** stays **`previewnet`** during testing; set to **`etherlink`** for production. Smokes: Temple (`0x`), MetaMask (`tz`), Rabby (mixed).
+**Repo state (25 Dec 2026):** SprinklerTz on Etherlink Mainnet at **`KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST`** (`--verify` OK). `NETS.etherlink.enabled` is true. **`TEZOSX_DEFAULT_KEY` is `etherlink`** (production). Press **`t`** in the confirm dialog to pick Previewnet or Etherlink Shadownet for test tez. Smokes: Temple (`0x`), MetaMask (`tz`), Rabby (mixed).
 
 ---
 
@@ -65,7 +65,7 @@ On success:
 
 The hidden Tezos X toggle (`t` in the confirm dialog) will show **Etherlink** automatically (`js/overlay.js` builds buttons from `TEZOSX_KEYS`).
 
-**Default network:** `TEZOSX_KEY` still starts as `previewnet`. After smoke tests, you may change the default in `config.js` if you want new `0x` gardens to default to Etherlink.
+**Default network:** `TEZOSX_KEY` starts as **`etherlink`** (`TEZOSX_DEFAULT_KEY`). To test on Previewnet or Shadownet without changing code, press **`t`** and use the Tezos X dropdown.
 
 ---
 
@@ -80,7 +80,7 @@ Temple ships Etherlink as a default network (v2.0.18+). **You must confirm** wha
 
 1. Host the enabled build (or run locally: `npx serve .` from repo root).
 2. Add a **single `tz` test recipient** and a tiny pot (e.g. 0.001 XTZ). Use a garden **without** `0x` if you want to stay on L1 first; for Tezos X, add one `0x` or connect an EVM wallet so the route is Tezos X.
-3. Press **`t`** → choose **Etherlink** in the Tezos X row.
+3. For Tezos X, the dialog should already say **Etherlink Mainnet**; use **`t`** only if you need a test network.
 4. Connect **Temple** (or Kukai) on Etherlink Michelson.
 5. If the dialog shows a **network mismatch**, open the browser console and inspect the connected account’s `network` object (type/name). If the wallet uses a string not in `ids`, add it to `etherlink.ids` in `js/config.js` (lowercase) and redeploy.
 

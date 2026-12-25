@@ -1,9 +1,13 @@
-import { check, text, visible, fresh, paste, page, GOOD, setBalance, setOp } from './ui-check.mjs';
+import { check, text, visible, fresh, paste, page, GOOD, setBalance, setOp, pickTezosX } from './ui-check.mjs';
 import { open, openAndConnect } from './ui-b.mjs';
 
 export async function refusals() {
   setBalance('1000');
-  await open(); await openAndConnect();
+  await open();
+  await page.keyboard.press('t');
+  await page.click('#sprinkleBtn'); await page.waitForTimeout(500);
+  await pickTezosX('previewnet');
+  await page.click('#connectBtn'); await page.waitForTimeout(1000);
   check('short balance: send is disabled', await page.$eval('#confirmBtn', b => b.disabled));
   check('...the row shows just the balance, and the note under the button says what it needs, with a faucet link', (await text('#balVal')) === '0.001 XTZ' && /^This send needs about \d/.test((await text('#confirmNote')) || '') && /faucet\.previewnet/.test((await page.getAttribute('#confirmNote a', 'href')) || ''), (await text('#balVal')) + ' / ' + (await text('#confirmNote')));
   check('...and nothing was sent', (await page.evaluate(() => window.__stub.sent.length)) === 0);

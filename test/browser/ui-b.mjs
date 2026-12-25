@@ -11,7 +11,7 @@ export async function dialogAndSend() {
   await open();
   await page.click('#sprinkleBtn');
   await page.waitForTimeout(800);
-  check('a garden with a 0x says "Paying on: Tezos X Previewnet"', (await text('#payingVal')) === 'Tezos X Previewnet', await text('#payingVal'));
+  check('a garden with a 0x says "Paying on: Etherlink Mainnet"', (await text('#payingVal')) === 'Etherlink Mainnet', await text('#payingVal'));
   check('the table has both creators and an EVM tag', (await page.locator('#confirmTable tr').count()) === 2 && (await page.locator('#confirmTable .rcpt-addr').allTextContents()).includes('EVM'));
   const amounts = await page.$$eval('#confirmTable tr td:last-child', tds => tds.map(t => t.textContent.trim()));
   check('the amounts are exact tez', amounts.length === 2 && amounts.every(a => /^\d+(\.\d+)? XTZ$/.test(a)), amounts.join(' + '));
@@ -24,7 +24,7 @@ export async function dialogAndSend() {
   await page.click('#connectBtn');
   await page.waitForTimeout(800);
   const client = await page.evaluate(() => window.__stub.clients.at(-1).network);
-  check('the wallet is asked for { custom, tezosx-previewnet }', client.type === 'custom' && client.name === 'tezosx-previewnet' && /michelson\.previewnet/.test(client.rpcUrl), JSON.stringify(client));
+  check('the wallet is asked for Etherlink Michelson', client.type === 'custom' && client.name === 'etherlink-mainnet' && /michelson\.etherlink\.mainnet/.test(client.rpcUrl), JSON.stringify(client));
   check('the balance is shown and send is enabled when it is enough', (await text('#balVal')) === '5 XTZ' && !(await page.$eval('#confirmBtn', b => b.disabled)), await text('#balVal'));
 
   await page.click('#confirmBtn');
@@ -32,12 +32,12 @@ export async function dialogAndSend() {
   const sent = await page.evaluate(() => window.__stub.sent);
   check('exactly one operation reached the wallet', sent.length === 1 && sent[0].operationDetails.length === 1);
   const op = sent[0].operationDetails[0];
-  check('it is one transaction to SprinklerTz carrying the whole pot', op.kind === 'transaction' && op.destination === 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK' && op.amount === '1000000' && op.parameters.entrypoint === 'split');
+  check('it is one transaction to SprinklerTz carrying the whole pot', op.kind === 'transaction' && op.destination === 'KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST' && op.amount === '1000000' && op.parameters.entrypoint === 'split');
   check('the parameter pays the tz as Left and the 0x as Right', op.parameters.value.map(v => v.args[0].prim).join() === 'Left,Right');
   const total = op.parameters.value.reduce((s, v) => s + BigInt(v.args[1].int), 0n);
   check('the shares in the signed operation sum to the pot', total === 1000000n, String(total));
-  check('the success screen says it was on Tezos X Previewnet', /on Tezos X Previewnet\./.test((await text('#successLead')) || ''), await text('#successLead'));
-  check('the transaction link goes to the Previewnet explorer', /tzkt\.previewnet\.tezosx/.test(await page.getAttribute('#txLink', 'href')), await page.getAttribute('#txLink', 'href'));
+  check('the success screen does not name a test network', !/Previewnet|Shadownet|test/i.test((await text('#successLead')) || ''), await text('#successLead'));
+  check('the transaction link goes to the Etherlink explorer', /etherlink\.tzkt\.io/.test(await page.getAttribute('#txLink', 'href')), await page.getAttribute('#txLink', 'href'));
 }
 
 export async function links() {

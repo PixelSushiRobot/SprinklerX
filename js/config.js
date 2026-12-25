@@ -64,7 +64,7 @@ export const NETS = {
     contract: 'KT1BnEzWJZeuUqNUuNCLDPPGHgjkxQUtHzea'
   },
   /* Etherlink Mainnet (the Michelson side): REAL tez. Live (25 Dec 2026): deployed, `--verify` matches pin.
-     Default route stays Previewnet until owner smoke-tests and may change `TEZOSX_KEY`. No faucet — bridge.
+     Production default (`TEZOSX_DEFAULT_KEY`). No faucet — bridge. Press `t` for test networks.
      Wallet `ids`: confirm on first connect (docs/ETHERLINK_MAINNET.md). */
   etherlink: {
     network: 'custom', networkName: 'etherlink-mainnet', ids: ['etherlink-mainnet', 'etherlink'],
@@ -84,10 +84,9 @@ export const NETS = {
     contract: 'KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST'
   }
 };
-/* Default Tezos X network for gardens with a 0x recipient (or an EVM payer). Testing phase: a **testnet**
-   (faucet tez). Production launch: change to `'etherlink'` so new gardens use Etherlink Mainnet without pressing `t`.
-   The hidden **`t`** dropdown can always override for dev (Previewnet, Shadownet, Etherlink). */
-export const TEZOSX_DEFAULT_KEY = 'previewnet';   // production: 'etherlink'
+/* Default Tezos X network for gardens with a 0x recipient (or an EVM payer). **Etherlink Mainnet** (real XTZ).
+   Press **`t`** in the confirm dialog to pick Previewnet or Etherlink Shadownet for test tez. */
+export const TEZOSX_DEFAULT_KEY = 'etherlink';
 /* `export let`: importers see live updates when setTezosxKey runs. */
 export let TEZOSX_KEY = TEZOSX_DEFAULT_KEY;
 export const TEZOSX_KEYS = Object.keys(NETS).filter(k => NETS[k].tezosx && NETS[k].enabled);

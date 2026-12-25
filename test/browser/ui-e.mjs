@@ -17,7 +17,7 @@ export async function card() {
   await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
   await page.waitForTimeout(1500);   // the card redraws once avatars load
   const strings = await page.evaluate(() => window.__card);
-  check('the card says the exact pot that was sent (1.5), not the field value', strings.includes('WATERED WITH 1.5 XTZ ON TEZOS X PREVIEWNET'), strings.filter(s => /WATERED/.test(s)).join(' | '));
+  check('the card says the exact pot that was sent (1.5), not the field value', strings.includes('WATERED WITH 1.5 XTZ') && !/PREVIEWNET|SHADOWNET/.test(strings), strings.filter(s => /WATERED/.test(s)).join(' | '));
   check('the card shows the 0x recipient by its short form', strings.includes('0xd8dA…6045'), strings.filter(s => /^0x/.test(s)).join(' | '));
   check('the card shows the transaction hash', strings.some(s => /^TX ooZbr31yfEfX/.test(s)), strings.filter(s => /^TX/.test(s)).join(' | '));
   check('the card footer still says MADE WITH SPRINKLER X', strings.includes('MADE WITH SPRINKLER X'));

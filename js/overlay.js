@@ -763,13 +763,15 @@ function setTezosxNet(key) {
   else renderWalletState();
 }
 buildTxTog();
-/* Only the row for the garden's own route is shown (owner, 22 Dec 2026: both at once was confusing): the Tezos X row
-   when the garden is paid on Tezos X (a 0x recipient, or an EVM wallet), the payout Network row otherwise.
-   openOverlay() calls this once the route is known, so a garden that gains or loses a 0x swaps the row. */
+/* One hidden Network row (`t`): L1 gardens get the Shadownet/Mainnet toggle, Tezos X gardens the dropdown.
+   openOverlay() calls this once the route is known, so a garden that gains or loses a 0x swaps the control. */
 function applyNetRow() {
   const x = curRoute === 'tezosx';
-  const show = { netRow: netShown && !x, txRow: netShown && x };
-  for (const id in show) { const r = $(id); if (r) r.style.display = show[id] ? '' : 'none'; }
+  const row = $('netRow'), tog = $('netTog'), sw = $('txSwitcher');
+  if (row) { row.style.display = netShown ? '' : 'none'; row.classList.toggle('xnet', x); }
+  if (tog) tog.style.display = x ? 'none' : '';
+  if (sw) sw.style.display = x ? '' : 'none';
+  if (!netShown || !x) closeTxMenu();
 }
 applyNetRow();
 document.addEventListener('keydown', e => {

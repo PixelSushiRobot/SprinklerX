@@ -452,7 +452,7 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
   the connected wallet's name too when it is known. The network follows from who pays and who is
   paid; users should not pick it (the old hidden `t` toggle for Shadownet still exists and is left alone).
 - Be honest about what was verified and how: separate "seen on chain", "tested with a stub" and "reported".
-- Tezos X defaults to **Previewnet** (`TEZOSX_KEY`); **Etherlink Mainnet** is enabled and reachable via **`t`** → dropdown.
+- Tezos X defaults to **Etherlink Mainnet** (`TEZOSX_DEFAULT_KEY = 'etherlink'`); **Previewnet** and **Etherlink Shadownet** stay reachable via **`t`** → dropdown.
   Real tez on Etherlink when that network is selected; L1 mainnet unchanged for all-`tz` gardens.
 - Step by step: do one thing, show the result, stop. Ask before expanding scope.
 
@@ -542,9 +542,8 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       - **MetaMask** → `tz`: [tx `0x0cfb…2bca2`](https://explorer.etherlink.com/tx/0x0cfb887ca8a147a156219e3f357359f29e9234553018d57f30a4d911add2bca2),
         gateway → `KT1AEod8…` `%split`.
       - Tezos X dev picker: `docs/prototypes/SprinklerX-Network-Prototype.html` → shipped as dropdown (`5081f3d`).
-      - **Default Tezos X network (owner, 25 Dec):** **testing** → `TEZOSX_DEFAULT_KEY = 'previewnet'` in `js/config.js`;
-        **production** → set to `'etherlink'` (one line). Mainnet stays enabled; use **`t` → Etherlink Mainnet** to
-        exercise real XTZ before launch.
+      - **Default Tezos X network (owner, 25 Dec):** **`TEZOSX_DEFAULT_KEY = 'etherlink'`** in `js/config.js` (production).
+        Press **`t`** → dropdown to use Previewnet or Etherlink Shadownet with test tez.
       - **Rabby** mixed `tz`+`0x` on Etherlink (25 Dec): [tx
         `0x51bdb49…6cebe`](https://explorer.etherlink.com/tx/0x51bdb49cd987384d7b41b2f0a80abe8a62a70de3da6e47acc9750eac6446cebe),
         chain 42793, 0.1 XTZ → gateway → `KT1AEod8…` `%split` (Michelson `tz` + `0x` legs).

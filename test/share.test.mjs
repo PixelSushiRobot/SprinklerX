@@ -16,10 +16,11 @@ const grab = name => {
 const shareTextForX = grab('shareTextForX');
 const shareTextFor = grab('shareTextFor');
 
-test('a Tezos X post names Tezos X Previewnet and calls everyone a creator (owner, 19–20 Dec 2026)', () => {
+test('a Tezos X post on Etherlink Mainnet names no network (default, 25 Dec 2026)', () => {
   for (const [n, evm] of [[1, false], [1, true], [2, true], [12, true], [100, true]]) {
     const t = shareTextForX(n, evm);
-    assert.match(t, /on Tezos X Previewnet\. 🌱$/);
+    assert.doesNotMatch(t, /Previewnet|Etherlink|test|net/i);
+    assert.match(t, /one pot\. 🌱$/);
     assert.match(t, new RegExp('^' + n + ' creator'));
     assert.doesNotMatch(t, /recipient/);
     assert.doesNotMatch(t, /0x/);   // the kind of creator is "EVM", not the address prefix (owner, 20 Dec 2026)
@@ -41,16 +42,14 @@ test('a post sent on Etherlink Shadownet names it, and stays as short (22 Dec 20
     assert.equal(shareTextForX(2, true), '2 creators, Tezos and EVM, one pot, on Etherlink Shadownet. 🌱');
     const longest = shareTextForX(100, true);
     assert.ok([...longest].length < 100, 'text is ' + [...longest].length + ' characters');
-  } finally { setTezosxKey('previewnet'); }
+  } finally { setTezosxKey('etherlink'); }
 });
 
-test('a Tezos X post on mainnet names no network, like an L1 mainnet post (24 Dec 2026)', () => {
-  // the prepared Etherlink entry cannot be picked (it is switched off), so read the text with it passed in directly
-  const m = new RegExp('const shareTextForX = ([^\\n]+);').exec(src);
-  const onMain = new Function('tezosxNet', 'return (' + m[1] + ');')(() => NETS.etherlink);
-  assert.equal(onMain(2, true), '2 creators, Tezos and EVM, one pot. 🌱');
-  assert.equal(onMain(1, false), '1 creator, one pot. 🌱');
-  assert.doesNotMatch(onMain(100, true), /Etherlink|test|net/i);
+test('a Tezos X post on Previewnet names the test network (`t` dropdown)', () => {
+  try {
+    setTezosxKey('previewnet');
+    assert.match(shareTextForX(2, true), /on Tezos X Previewnet\. 🌱$/);
+  } finally { setTezosxKey('etherlink'); }
 });
 
 test('the original post text for an all-tz send is unchanged', () => {

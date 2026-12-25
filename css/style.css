@@ -1441,17 +1441,17 @@
     }
 
     @container (max-width: 310px) {
-      #txRow {
+      #netRow.xnet {
         align-items: stretch;
         flex-direction: column;
         gap: var(--sp-2)
       }
 
-      #txRow .xnet-switcher {
+      #netRow .xnet-switcher {
         width: 100%
       }
 
-      #txRow .xnet-trigger {
+      #netRow .xnet-trigger {
         height: 30px
       }
     }
