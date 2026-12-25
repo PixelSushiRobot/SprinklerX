@@ -4,6 +4,24 @@
    a wallet does before it will sign anything. See SECURITY_AUDIT.md finding #5. */
 const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
+export function base58Encode(bytes) {
+  let num = 0n;
+  for (const b of bytes) num = num * 256n + BigInt(b);
+  const chars = [];
+  while (num > 0n) { chars.unshift(ALPHABET[Number(num % 58n)]); num /= 58n; }
+  let zeros = 0;
+  for (const b of bytes) { if (b !== 0) break; zeros++; }
+  return '1'.repeat(zeros) + (chars.join('') || '');
+}
+
+export async function base58CheckEncode(payload) {
+  const hash1 = new Uint8Array(await crypto.subtle.digest('SHA-256', payload));
+  const hash2 = new Uint8Array(await crypto.subtle.digest('SHA-256', hash1));
+  const full = new Uint8Array(payload.length + 4);
+  full.set(payload); full.set(hash2.slice(0, 4), payload.length);
+  return base58Encode(full);
+}
+
 export function base58Decode(str) {
   let num = 0n;
   for (const ch of str) {

@@ -591,7 +591,11 @@ SX-05, `?op=`.
   - `js/api.js`: live lookup for `.tez` / campaign slug sets `_resolverDrift` when it differs from the pin; `addr` stays
     pinned. Garden tiles, confirm table and warning rows show a marker.
   - Tests: `pinned.test.mjs`, `ui-d.mjs` updated for pin-not-token behaviour.
-- [ ] **SX-05, block gardens that cannot work on the chosen route** (CI not yet run):
+- [x] **SX-05, block gardens that cannot work on the chosen route** (commit `59ce6c2`):
   - `js/route.js`: TTCrowd campaigns (`_slug`) are L1-only; if the garden would be paid through Tezos X (a 0x recipient
     or an EVM wallet), the route is refused with a plain reason. KT1-with-0x blocking stays in the same module.
   - `routeFor` passes the network label into the message. Tests in `route.test.mjs`.
+- [x] **`?op=` share links** (CI not yet run):
+  - After a successful sprinkle, `setShareOpHash` makes `shareURL()` emit `?op=<hash>` instead of `?to=`. Loading
+    `?op=` calls `loadFromOp()` (addresses from chain, equal split, pot blank). Hand-written `?to=` links unchanged.
+  - `js/oplink.js`, `recipientsFromSplitOperation` / `recipientsFromL1Operation` in `js/chain.js`. Tests: `oplink.test.mjs`.

@@ -3,6 +3,7 @@ import { avatarSVG } from './avatar.js';
 import { escapeHTML } from './escape.js';
 import { creators, method, yoloLevel, METHODS, setMethod, setYoloLevel, rollYolo, full, computeSplit, displayOrder, gardenCols, isWhale, MAX, clearCreators } from './state.js';
 import { shareToken } from './token.js';   // used below by shareURL(); also re-exported at the bottom of this section
+import { isShareOpHash } from './oplink.js';
 import { driftLabel } from './pinned.js';
 
 const DICE = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>';
@@ -95,14 +96,17 @@ export function renderAll() { renderMethods(); renderGrid(); }
 
 $('amount').addEventListener('input', renderGrid);
 
-/* share the current garden as a ?to= link — emits the nicest identifier per creator
-   (campaign slug > .tez name > wallet), in the arranged order, so the link round-trips
-   through the same prefill parser main.js already uses. */
+/* share the garden: after a sprinkle, ?op=<hash> (addresses on chain, equal split, pot for
+   the reader). Before that, or when editing, ?to= with the usual tokens still works. */
 const SHARE_LABEL = 'copy link';
+let shareOpHash = '';
+export function setShareOpHash(h) { shareOpHash = isShareOpHash(h) ? h : ''; }
+export function clearShareOpHash() { shareOpHash = ''; }
 export { shareToken } from './token.js';   // moved to token.js so it can be tested without the DOM
-// commas stay literal (valid in a query, and the paste path splits on them) so the link
-// stays short enough to fit in a social post
 export function shareURL() {
+  if (shareOpHash) {
+    return location.origin + location.pathname + '?op=' + encodeURIComponent(shareOpHash);
+  }
   const toks = displayOrder().map(i => shareToken(creators[i])).filter(Boolean);
   return location.origin + location.pathname + '?to=' + toks.map(encodeURIComponent).join(',');
 }
@@ -139,7 +143,7 @@ $('clearBtn').addEventListener('click', () => {
   }
   disarmClear();
   if ($('saveName').style.display !== 'none') $('saveNameCancel').click();   // nothing left to name
-  clearCreators(); renderAll();
+  clearShareOpHash(); clearCreators(); renderAll();
 });
 
 /* Photos-style Drag and Drop */

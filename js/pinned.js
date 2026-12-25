@@ -6,6 +6,10 @@ import { makeCreator, makeEvmCreator, looksLikeEvm } from './state.js';
 
 const TZ = /^(tz1|tz2|tz3|KT1)[1-9A-HJ-NP-Za-km-z]{33}$/;
 const isSlug = t => /^[a-z0-9][a-z0-9-]{1,60}$/i.test(t);
+const slugInput = t => {
+  const s = String(t || '').trim();
+  return s && isSlug(s) && !TZ.test(s) && !looksLikeEvm(s);
+};
 
 export const addrsEqual = (a, b, kind = 'tz') => {
   if (!a || !b) return false;
@@ -29,7 +33,7 @@ export function creatorFromPinned(entry) {
     const c = built.creator;
     c._pinnedAddr = c.addr;
     c._input = input || c.addr;
-    if (input && isSlug(input)) { c._slug = input; c._named = true; c.id = input.toLowerCase(); }
+    if (slugInput(input)) { c._slug = input; c._named = true; c.id = input.toLowerCase(); }
     if (entry.name) { c.name = entry.name; c._named = true; }
     if (entry.avatar) c.avatar = entry.avatar;
     c._loading = false;
@@ -43,7 +47,7 @@ export function creatorFromPinned(entry) {
   c.addr = pinned;
   c._pinnedAddr = pinned;
   c._loading = false;
-  if (input && isSlug(input)) { c._slug = input; c._named = true; c.id = input.toLowerCase(); }
+  if (slugInput(input)) { c._slug = input; c._named = true; c.id = input.toLowerCase(); }
   else if (input && /\.tez$/i.test(input)) { c._input = input; c._isAddr = false; c.id = input.toLowerCase(); }
   if (entry.name) { c.name = entry.name; c._named = true; }
   if (entry.avatar) c.avatar = entry.avatar;

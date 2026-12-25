@@ -1,6 +1,7 @@
 import { $ } from './dom.js';
 import { avatarSVG } from './avatar.js';
-import { creators, makeCreator, atCap, MAX, clearCreators, looksLikeEvm, evmRefusal } from './state.js';
+import { creators, makeCreator, atCap, MAX, clearCreators, looksLikeEvm, evmRefusal, setMethod } from './state.js';
+import { recipientsFromOpHash, isShareOpHash } from './oplink.js';
 import { creatorFromPinned, addrsEqual } from './pinned.js';
 import { ipfsURL, searchSources, enrichCreator, ttcrowdSearch, ttcrowdBrowse, ttcrowdResolve, ttcrowdStewards, warmSearch } from './api.js';
 import { renderAll } from './grid.js';
@@ -314,6 +315,20 @@ function isSlug(t) { return /^[a-z0-9][a-z0-9-]{1,60}$/i.test(t); }
    ?to= prefill path in main.js, so a link gets the same validation, dedupe and size cap
    as a paste. Each token is tried as a wallet / .tez first, then as a TTCrowd campaign
    slug (resolved from the cached list, with a /summary fallback for one not listed). */
+/* ?op=<hash> from a share link: recipients from chain, equal split, pot left blank. */
+export async function loadFromOp(hash) {
+  errNote('');
+  if (!isShareOpHash(hash)) { errShow('that operation link does not look like a transaction hash'); return; }
+  const rec = await recipientsFromOpHash(hash);
+  if (!rec || !rec.length) { errShow('could not read recipients from that operation'); return; }
+  clearCreators(); renderAll();
+  setMethod('equal');
+  setLoadedList(null);
+  $('amount').value = '';
+  await addMany(rec.map(r => r.addr).join(','));
+  errNote('loaded from operation · equal split · set the pot');
+}
+
 export async function addMany(text) {
   errNote('');
   const tokens = text.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);

@@ -15,6 +15,13 @@ test('SX-03: creatorFromPinned pays the stored address, not a re-parsed bad toke
   assert.equal(c.name, 'vitalik');
 });
 
+test('SX-03: a pinned tz1 whose token looks like a slug is not treated as TTCrowd', () => {
+  const c = creatorFromPinned({ input: TZ, address: TZ, name: 'burn' });
+  assert.ok(c);
+  assert.equal(c.addr, TZ);
+  assert.ok(!c._slug);
+});
+
 test('SX-03: a .tez token with a pinned tz1 keeps the pin', () => {
   const c = creatorFromPinned({ input: 'alice.tez', address: TZ, name: 'alice.tez' });
   assert.ok(c);

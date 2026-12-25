@@ -40,15 +40,27 @@ await page.addInitScript(() => {
 
 /* the Tezos X EVM node */
 const node = { balanceWei: 5n * 10n ** 18n, receipt: '0x1', asked: [] };
-await page.route('https://evm.previewnet.tezosx.nomadic-labs.com/**', r => {
+const TXHASH = '0x' + 'ab'.repeat(32);
+await page.route('https://evm.previewnet.tezosx.nomadic-labs.com/**', async r => {
   let body = {};
   try { body = JSON.parse(r.request().postData() || '{}'); } catch (e) { /* not JSON-RPC */ }
   node.asked.push(body.method);
+  const sentTx = await page.evaluate(() => {
+    const st = window.__evm;
+    const t = st && st.sent && st.sent.at(-1);
+    return t ? { hash: st.hash, from: t.from, to: t.to, value: t.value, input: t.data } : null;
+  });
   const reply = body.method === 'eth_getBalance' ? { result: '0x' + node.balanceWei.toString(16) }
     : body.method === 'eth_estimateGas' ? { result: '0x2625a0' }
       : body.method === 'eth_gasPrice' ? { result: '0x3b9aca00' }
-        : body.method === 'eth_getTransactionReceipt' ? { result: node.receipt ? { status: node.receipt, gasUsed: '0x1' } : null }
-          : { result: '0x0' };
+        : body.method === 'eth_getTransactionReceipt' ? {
+          result: node.receipt && sentTx ? {
+            status: node.receipt, gasUsed: '0x1', transactionHash: sentTx.hash,
+            from: sentTx.from, to: sentTx.to,
+          } : null,
+        }
+          : body.method === 'eth_getTransactionByHash' ? { result: sentTx }
+            : { result: '0x0' };
   return r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify({ jsonrpc: '2.0', id: body.id || 1, ...reply }) });
 });
 

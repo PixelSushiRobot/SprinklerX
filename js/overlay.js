@@ -15,7 +15,7 @@ import { pendingSend, beginSend, noteSentHash, settleSend, endsPending } from '.
 import { renderGarden } from './garden.js';
 import { escapeHTML } from './escape.js';
 import { wireSave } from './lists.js';
-import { shareURL, copyShareLink } from './grid.js';
+import { shareURL, copyShareLink, setShareOpHash } from './grid.js';
 import * as wallet from './wallet.js';
 import { driftLabel } from './pinned.js';
 
@@ -536,6 +536,7 @@ async function doSprinkleX() {
   // applied
   const plan = r.plan, n = plan.recipients.length;
   setLastHash(r.hash);
+  setShareOpHash(r.hash);
   shareText = shareTextForX(n, plan.recipients.some(x => x.kind === 'evm'));
   $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' creator' : ' creators') + (tezosxNet().testnet ? ' on ' + tezosxNet().label : '') + '.';
   $('txLink').href = txHref(r.hash); $('txLink').style.display = '';   // r.hash is a checked operation or transaction hash here
@@ -615,6 +616,7 @@ async function doSprinkle() {
   }
   settleSend();
   setLastHash(hash);
+  setShareOpHash(hash);
   const testNet = payNet().testnet ? payNet().networkName : '';
   shareText = testNet ? shareTextForTest(creators.length, testNet) : shareTextFor(creators.length);
   $('successLead').textContent = potText + ' XTZ, sprinkled across ' + countWord() + (creators.length === 1 ? ' creator' : ' creators') + (testNet ? ' on ' + testNet + '.' : '.');

@@ -22,6 +22,7 @@ test('config.js never points the app at a mainnet or other network by accident',
     assert.equal(NETS[k].contract, undefined);
     assert.equal(NETS[k].kukaiLink, undefined);
   }
+  assert.equal(NETS.shadownet.api, 'https://api.shadownet.tzkt.io/v1');
   assert.equal(NETS.mainnet.network, 'mainnet');
   assert.equal(NETS.mainnet.testnet, false);
 });

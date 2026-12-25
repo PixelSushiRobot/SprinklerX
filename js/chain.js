@@ -84,6 +84,24 @@ export function verifyTezosSplit(items, { payer, contract, plan }) {
   } catch (e) { return false; }
 }
 
+/* Read-only views for ?op= share links: recipient addresses from an applied operation group. */
+export function recipientsFromSplitOperation(items, contract) {
+  if (!Array.isArray(items) || !contract || !items.every(o => o && o.status === 'applied')) return null;
+  const call = items.find(o => o.type === 'transaction' && tzTarget(o) === contract
+    && o.parameter && o.parameter.entrypoint === ENTRYPOINT);
+  if (!call) return null;
+  try {
+    return splitPairsFromParameter(call.parameter.value).map(({ kind, addr }) => ({ kind, addr }));
+  } catch (e) { return null; }
+}
+
+export function recipientsFromL1Operation(items) {
+  if (!Array.isArray(items) || !items.every(o => o && o.status === 'applied')) return null;
+  const txs = items.filter(o => o.type === 'transaction');
+  if (!txs.length) return null;
+  return txs.map(t => ({ kind: 'tz', addr: tzTarget(t) }));
+}
+
 /* L1 batch: one applied transaction per recipient from the payer (order as returned by the indexer). */
 export function verifyL1Batch(items, { payer, recipients }) {
   if (!Array.isArray(items) || !payer || !Array.isArray(recipients)) return false;

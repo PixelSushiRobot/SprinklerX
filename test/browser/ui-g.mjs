@@ -1,4 +1,4 @@
-import { server, browser, results, pageErrors, check, text, visible, fresh, paste, page, TZ } from './ui-check.mjs';
+import { server, browser, results, pageErrors, check, text, visible, fresh, paste, page, TZ, setOpMock } from './ui-check.mjs';
 
 try {
   const TZ2 = 'tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb';
@@ -23,6 +23,7 @@ try {
   await page.click('#connectBtn'); await page.waitForTimeout(800);
   const net = await page.evaluate(() => window.__stub.clients.at(-1).network);
   check('the wallet is asked for Shadownet, not mainnet', net.name === 'Shadownet' && /shadownet/.test(net.rpcUrl), JSON.stringify(net));
+  setOpMock({ kind: 'l1', pot: '10', addrs: [{ kind: 'tz', addr: TZ }, { kind: 'tz', addr: TZ2 }] });
   await page.click('#confirmBtn');
   await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
   const link = await page.getAttribute('#txLink', 'href');

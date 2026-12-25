@@ -44,7 +44,11 @@ export async function links() {
   await fresh();
   await paste(TZ); await paste(GOOD);
   const link = await page.evaluate(async () => (await import('/js/grid.js')).shareURL());
-  check('the share link carries the 0x in checksum form', link.includes(encodeURIComponent(GOOD)), link);
+  check('before a sprinkle the share link still uses ?to= with the 0x', link.includes('?to=') && link.includes(encodeURIComponent(GOOD)), link);
+  await fresh('?op=ooZbr31yfEfXrejpDUMbsy9qQGXqX82G7Hrhu2FQSGYx1x9Y7Yy');
+  await page.waitForTimeout(1200);
+  check('?op= loads both recipients from the mocked operation', (await text('#count')) === '2 / 100', await text('#count'));
+  check('?op= selects equal split and leaves the pot blank', (await page.$eval('#amount', el => el.value)) === '' && (await page.evaluate(async () => (await import('/js/state.js')).method)) === 'equal', await text('#amount'));
   await fresh('?to=' + encodeURIComponent(TZ + ',' + GOOD));
   await page.waitForTimeout(800);
   check('?to= with a 0x loads it back into the garden', (await text('#count')) === '2 / 100', await text('#count'));

@@ -1,4 +1,4 @@
-import { check, text, visible, fresh, paste, page, GOOD, TZ } from './ui-check.mjs';
+import { check, text, visible, fresh, paste, page, GOOD, TZ, setOpMock } from './ui-check.mjs';
 import { open, openAndConnect } from './ui-b.mjs';
 
 /* record every string the garden card draws, so the card can be checked without reading pixels */
@@ -12,6 +12,7 @@ export async function card() {
   await open('1.5');
   await recordCard();
   await openAndConnect();
+  setOpMock({ pot: '1.5' });
   await page.click('#confirmBtn');
   await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
   await page.waitForTimeout(1500);   // the card redraws once avatars load
@@ -22,7 +23,7 @@ export async function card() {
   check('the card footer still says MADE WITH SPRINKLER X', strings.includes('MADE WITH SPRINKLER X'));
   const shareHref = await page.getAttribute('#shareX', 'href');
   const decoded = decodeURIComponent(shareHref);
-  check('the X share post carries a ?to= link that includes the 0x', decoded.includes('?to=') && decoded.includes(GOOD), decoded.slice(0, 220));
+  check('the X share post carries a ?op= link for the sprinkle hash', decoded.includes('?op=') && decoded.includes('ooZbr31yfEfX'), decoded.slice(0, 220));
   check('the success screen still offers copy list link and save as list', await visible('#copyListAfter') && await visible('#saveAfterBtn'));
 }
 

@@ -1,4 +1,4 @@
-import { server, browser, results, pageErrors, check, text, visible, fresh, paste, page, TZ } from './ui-check.mjs';
+import { server, browser, results, pageErrors, check, text, visible, fresh, paste, page, TZ, setOpMock } from './ui-check.mjs';
 
 try {
   const TZ2 = 'tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb';
@@ -12,6 +12,7 @@ try {
   const net = await page.evaluate(() => window.__stub.clients.at(-1).network);
   check('L1: the wallet is asked for mainnet, exactly as before', net.type === 'mainnet', JSON.stringify(net));
   check('L1: send is enabled once connected', !(await page.$eval('#confirmBtn', b => b.disabled)));
+  setOpMock({ kind: 'l1', pot: '10', addrs: [{ kind: 'tz', addr: TZ }, { kind: 'tz', addr: TZ2 }] });
   await page.click('#confirmBtn');
   await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
   const sent = await page.evaluate(() => window.__stub.sent);
@@ -57,6 +58,7 @@ try {
 
   await openWith('1');
   const shownAgain = await page.$$eval('#confirmTable tr td:last-child', tds => tds.map(t => t.textContent.trim()));
+  setOpMock({ kind: 'l1', pot: '1', addrs: [{ kind: 'tz', addr: TZ }, { kind: 'tz', addr: TZ2 }, { kind: 'tz', addr: TZ3 }] });
   await page.click('#confirmBtn');
   await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
   const ops3 = (await page.evaluate(() => window.__stub.sent)).at(-1).operationDetails;

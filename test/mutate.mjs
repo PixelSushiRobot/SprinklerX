@@ -158,6 +158,8 @@ const MUTANTS = [
   ['js/chain.js', 'if (!ok) return { state: \'mismatch\' };', '', 'trust "applied" without matching the plan'],
   ['js/config.js', 'return onNet(type) && onNet(name);', 'return onNet(type) || onNet(name);', 'accept a wallet on the wrong network'],
   ['js/route.js', 'const camp = creators.find(c => c._slug);', '', 'send a TTCrowd campaign through Tezos X'],
+  ['js/grid.js', 'if (shareOpHash) {', 'if (false) {', 'share a sprinkle as ?op= instead of ?to='],
+  ['js/oplink.js', 'return recipientsFromL1Operation(items);', 'return null;', 'read recipients from an L1 operation link'],
   ['js/wallet.js', 'if (acc.address !== expectedFrom)', 'if (false)', 'sign with a different active account'],
   ['js/pinned.js', 'c._pinnedAddr = c.addr;', '', 'load a saved recipient without pinning the address'],
   ['js/api.js', 'c.addr = pinned;', '', 'let enrichment move a pinned recipient address'],

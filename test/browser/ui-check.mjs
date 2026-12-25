@@ -4,7 +4,47 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { fileURLToPath } from 'node:url';
+import { buildPlan } from '../../js/plan.js';
+import { splitOperation } from '../../js/micheline.js';
+import { NETS } from '../../js/config.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');   // the repo root, wherever it was cloned
+const OPHASH = 'ooZbr31yfEfXrejpDUMbsy9qQGXqX82G7Hrhu2FQSGYx1x9Y7Yy';
+const STUB_PAYER = 'tz1hkhDoYWckAWhNyvjkvVojZ2w4fwvdeeyi';
+const TZ_STUB = 'tz1burnburnburnburnburnburnburjAYjjX';
+const EVM_STUB = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
+const defaultOpMock = () => ({ kind: 'tezosx', pot: '1', addrs: [{ kind: 'tz', addr: TZ_STUB }, { kind: 'evm', addr: EVM_STUB }] });
+let opMock = defaultOpMock();
+const setOpMock = patch => { opMock = { ...opMock, ...patch }; };
+const resetOpMock = () => { opMock = defaultOpMock(); };
+function planFromOpMock() {
+  const n = opMock.addrs.length;
+  const shares = Array(n).fill(100 / n);
+  return buildPlan(opMock.addrs.map((a, i) => ({
+    kind: a.kind, addr: a.addr, name: String(i), _loading: false, _err: null, id: String(i),
+  })), shares, opMock.pot).plan;
+}
+function tzktOpMock(status) {
+  if (opMock.kind === 'l1') {
+    const plan = planFromOpMock();
+    return plan.recipients.map(r => ({
+      type: 'transaction', status,
+      sender: { address: STUB_PAYER },
+      target: { address: r.addr },
+      amount: String(r.mutez),
+    }));
+  }
+  const plan = planFromOpMock();
+  const KT = NETS.previewnet.contract;
+  const op = splitOperation(plan, KT);
+  return [{
+    type: 'transaction', status,
+    sender: { address: STUB_PAYER },
+    target: { address: KT },
+    amount: String(plan.potMutez),
+    parameter: { entrypoint: 'split', value: op.parameters.value },
+    errors: status === 'applied' ? undefined : [{ type: 'SUM_MISMATCH' }],
+  }];
+}
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
   const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/^\/$/, '/index.html'));
@@ -52,9 +92,10 @@ await page.route('https://esm.sh/**', route => route.fulfill({
 /* balance and operation status come from the network: serve what each scenario needs */
 let balance = '5000000', opStatus = 'applied';
 await page.route('**/chains/main/blocks/head/context/contracts/**/balance', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(balance) }));
-await page.route('**/operations/ooZbr31yfEfXrejpDUMbsy9qQGXqX82G7Hrhu2FQSGYx1x9Y7Yy', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([{ status: opStatus, errors: opStatus === 'applied' ? undefined : [{ type: 'SUM_MISMATCH' }] }]) }));
-for (const h of ['https://data.objkt.com/**', 'https://api.tzkt.io/**', 'https://crowd.thetezos.com/**', 'https://www.teztree.com/**', 'https://hacktez.com/**', 'https://avatar.objkt.com/**', 'https://api.web3.bio/**'])
+for (const h of ['https://data.objkt.com/**', 'https://api.tzkt.io/**', 'https://api.previewnet.tezosx.tzkt.io/**', 'https://api.shadownet.tzkt.io/**', 'https://shadownet.tzkt.io/**', 'https://crowd.thetezos.com/**', 'https://www.teztree.com/**', 'https://hacktez.com/**', 'https://avatar.objkt.com/**', 'https://api.web3.bio/**'])
   await page.route(h, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: r.request().url().includes('graphql') ? '{"data":{"holder":[]}}' : '[]' }));
+/* LIFO: register after the generic TzKT catch-all so on-chain verification gets a real operation group */
+await page.route(`**/operations/${OPHASH}`, r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(tzktOpMock(opStatus)) }));
 
 const GOOD = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
 const TZ = 'tz1burnburnburnburnburnburnburjAYjjX';
@@ -64,6 +105,7 @@ const text = sel => page.evaluate(s => { const e = document.querySelector(s); re
 const visible = sel => page.evaluate(s => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none' && e.offsetParent !== null; }, sel);
 
 async function fresh(query = '') {
+  resetOpMock();
   await page.goto(`http://127.0.0.1:8768/index.html${query}`);
   await page.evaluate(() => localStorage.clear());
   await page.goto(`http://127.0.0.1:8768/index.html${query}`);
@@ -94,4 +136,4 @@ for (const host of ['https://evm.previewnet.tezosx.nomadic-labs.com/**', 'https:
 const setEvm = ({ mode = 'ok', refusing = [] } = {}) => { evmMode = mode; evmRefusing = new Set(refusing.map(a => a.toLowerCase())); evmAsked = []; };
 const evmAskedList = () => [...evmAsked];
 const setOp = s => { opStatus = s; };
-export { page, server, browser, results, check, text, visible, fresh, paste, GOOD, TZ, pageErrors, setBalance, setOp, setEvm, evmAskedList };
+export { page, server, browser, results, check, text, visible, fresh, paste, GOOD, TZ, pageErrors, setBalance, setOp, setOpMock, setEvm, evmAskedList };
