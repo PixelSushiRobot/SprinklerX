@@ -1,6 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getBalanceMutez, summarizeOperation, waitForOperation, isOperationHash } from '../js/chain.js';
+import { buildPlan } from '../js/plan.js';
+import { NETS } from '../js/config.js';
+import { splitOperation } from '../js/micheline.js';
+import { getBalanceMutez, summarizeOperation, waitForOperation, isOperationHash, verifyTezosSplit, verifyL1Batch } from '../js/chain.js';
+
+const ME = 'tz1hkhDoYWckAWhNyvjkvVojZ2w4fwvdeeyi';
+const KT = NETS.previewnet.contract;
+const ready = c => ({ ...c, _loading: false, _err: null, id: c.addr, name: c.addr });
+const samplePlan = () => buildPlan([
+  ready({ kind: 'tz', addr: 'tz1burnburnburnburnburnburnburjAYjjX' }),
+  ready({ kind: 'evm', addr: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045' }),
+], [50, 50], '1').plan;
+const splitItems = (plan, payer = ME) => [{
+  type: 'transaction', status: 'applied',
+  sender: { address: payer },
+  target: { address: KT },
+  amount: plan.potMutez.toString(),
+  parameter: { entrypoint: 'split', value: splitOperation(plan, KT).parameters.value },
+}];
 
 test('isOperationHash: a real operation hash passes, and nothing that could redirect a link does', () => {
   // real hashes from Previewnet (docs/TEZOSX_SPIKES.md)
@@ -84,4 +102,33 @@ test('waitForOperation: times out as "timeout", not as a failure', async () => {
 test('waitForOperation: asks the right URL', async () => {
   let url; await waitForOperation('https://api/v1', 'oo/1', { fetchFn: async u => { url = u; return ok([{ status: 'applied' }]); }, sleep: noSleep });
   assert.equal(url, 'https://api/v1/operations/oo%2F1');
+});
+
+test('SX-04: verifyTezosSplit and verifyL1Batch tie applied status to this payment', () => {
+  const plan = samplePlan();
+  const good = splitItems(plan);
+  assert.equal(verifyTezosSplit(good, { payer: ME, contract: KT, plan }), true);
+  assert.equal(verifyTezosSplit([{ status: 'applied', type: 'transaction', amount: 1 }], { payer: ME, contract: KT, plan }), false);
+  const wrongPayer = splitItems(plan, 'tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb');
+  assert.equal(verifyTezosSplit(wrongPayer, { payer: ME, contract: KT, plan }), false);
+  const recips = plan.recipients.map(r => ({ addr: r.addr, mutez: r.mutez }));
+  const l1 = recips.map(r => ({ type: 'transaction', status: 'applied', sender: { address: ME }, target: { address: r.addr }, amount: r.mutez.toString() }));
+  assert.equal(verifyL1Batch(l1, { payer: ME, recipients: recips }), true);
+  assert.equal(verifyL1Batch(l1.slice(0, 1), { payer: ME, recipients: recips }), false);
+});
+
+test('SX-04: waitForOperation returns mismatch when applied ops are not this send', async () => {
+  const plan = samplePlan();
+  const r = await waitForOperation('api', 'oo1', {
+    fetchFn: async () => ok([{ status: 'applied', type: 'transaction' }]),
+    sleep: noSleep,
+    expect: { payer: ME, contract: KT, plan },
+  });
+  assert.equal(r.state, 'mismatch');
+  const okR = await waitForOperation('api', 'oo1', {
+    fetchFn: async () => ok(splitItems(plan)),
+    sleep: noSleep,
+    expect: { payer: ME, contract: KT, plan },
+  });
+  assert.equal(okR.state, 'applied');
 });

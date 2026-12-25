@@ -204,7 +204,7 @@ const PRE_BROADCAST = new Set(['NETWORK_NOT_SUPPORTED', 'NO_ADDRESS_ERROR', 'NO_
 export function refusedBeforeSending(e) {
   try {
     if (!e) return false;
-    if (e.code === 'WRONG_NETWORK' || PRE_BROADCAST.has(e.errorType)) return true;
+    if (e.code === 'WRONG_NETWORK' || e.code === 'ACCOUNT_CHANGED' || PRE_BROADCAST.has(e.errorType)) return true;
     const t = errorText(e);
     return /gateway_error|Cross-runtime call failed|Gateway problem|Invalid EVM address|BAD_RECIPIENT|balance_too_low|PARAMETERS_INVALID/i.test(t)
       || /SUM_MISMATCH|ZERO_AMOUNT|TOO_MANY/.test(t);
@@ -260,6 +260,8 @@ export async function execute({ creators, percents, potText, shownKey, net, addr
   if (!isOperationHash(hash)) return { status: 'unknown-hash', plan };
   if (typeof deps.onSent === 'function') { try { deps.onSent(hash); } catch (e) { /* display only */ } }
 
-  const outcome = await deps.waitForOperation(net.api, hash);
+  const outcome = await deps.waitForOperation(net.api, hash, { expect: { payer: address, contract: net.contract, plan } });
+  // indexer says applied but the operation is not this payment: never success (security review SX-04)
+  if (outcome.state === 'mismatch') return { status: 'unknown-hash', plan };
   return { status: outcome.state, hash, plan, outcome };
 }

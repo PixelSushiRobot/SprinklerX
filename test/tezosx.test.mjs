@@ -143,6 +143,18 @@ test('a wallet that returns something that is not an operation hash is "unknown-
   }
 });
 
+test('SX-04: indexer "applied" for the wrong operation is unknown-hash, not success', async () => {
+  const { r } = await run({ waitForOperation: async () => ({ state: 'mismatch' }) });
+  assert.equal(r.status, 'unknown-hash');
+});
+
+test('SX-02: if the active account changed before signing, nothing is sent', async () => {
+  const e = Object.assign(new Error('the active wallet account changed'), { code: 'ACCOUNT_CHANGED' });
+  const { r, calls } = await run({ sendOperation: async () => { throw e; } });
+  assert.equal(r.status, 'error');
+  assert.equal(calls.waited.length, 0);
+});
+
 test('a failed operation is "failed" with its hash, and a timeout is "timeout" with its hash', async () => {
   const f = await run({ waitForOperation: async () => ({ state: 'failed', status: 'failed', reason: 'SUM_MISMATCH' }) });
   assert.equal(f.r.status, 'failed');

@@ -552,7 +552,8 @@ that does not work is blocked in one route check (SX-05); share links default to
 split, pot left to the reader), and hand-written `?to=` links keep working. Order: SX-01, SX-02 + SX-04, SX-03,
 SX-05, `?op=`.
 
-- [x] **SX-01, a second payment after an unclear send** (CI not yet run):
+- [x] **SX-01, a second payment after an unclear send** (tests run #51690405874, 25 Dec: unit, browser and
+      mutate all passed, 139 mutants caught):
   - `js/tezosx.js execute` and `js/evmsend.js executeEvm`: once the wallet has been asked, no hash or an error that
     does not say it came before broadcasting is `unknown`, not `error`. `refusedBeforeSending` (Tezos: wrong network,
     Beacon pre-broadcast error types, the node's simulation refusals) and `refusedBeforeSendingEvm` (EIP-1193 4200,
@@ -572,5 +573,14 @@ SX-05, `?op=`.
     4 stale cases rewritten, 10 added, 139 in total. Run #87 (commit `5deae4c`, by hand): unit and browser passed
     (ui-p.mjs included); mutate caught 138 of 139. Survivor: "store a hash of the wrong shape". The read-back check
     hid it, so pending.test.mjs now also checks what is written to storage.
-  - Not done here (SX-04): checking that the confirmed operation is this send; an L1 send with no usable hash still
-    shows success.
+- [x] **SX-02 + SX-04, bind the wallet to the reviewed payment and confirm the right send** (CI not yet run):
+  - **SX-02:** `accountOnNet` rejects contradictory wallet network metadata (e.g. `mainnet` + `tezosx-previewnet`).
+    `wallet.sendOperation` and `wallet.sprinkle` refuse to sign if the active account is no longer the payer the
+    dialog showed (`ACCOUNT_CHANGED`, treated as refused-before-sending).
+  - **SX-04:** Tezos X waits on TzKT only after verifying the applied group is a `%split` to the configured contract
+    from the payer with the frozen plan (`js/chain.js`). EVM waits on a receipt whose `from`/`to` are present and
+    match, then checks `eth_getTransactionByHash` value and calldata against the built transaction. A mismatch is
+    `unknown-hash`, never success. L1 now waits for confirmation and checks the batch before the success screen; a
+    non-hash wallet response no longer shows success.
+  - Tests: `config.test.mjs`, `chain.test.mjs`, `tezosx.test.mjs`, `evmsend.test.mjs`, `payer.test.mjs`; mutation
+    cases added (147 in total, local run).

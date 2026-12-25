@@ -98,10 +98,35 @@ export const tezosxNet = () => NETS[TEZOSX_KEY];
    for a custom network also as `name`; Kukai answered with the typed form even when asked for the
    custom one (docs/TEZOSX_SPIKES.md), so either may carry the name. Checked for Tezos X only: the
    existing L1 flow is left exactly as it was. */
+const KNOWN_NET_IDS = (() => {
+  const s = new Set();
+  for (const cfg of Object.values(NETS)) {
+    if (cfg.ids) for (const id of cfg.ids) s.add(id.toLowerCase());
+  }
+  return s;
+})();
+
+/* Security review SX-02 (24 Dec 2026): accept an account only when every network field the wallet
+   reports agrees it is this network, not when one field says previewnet and another says mainnet. */
 export function accountOnNet(account, net) {
   const n = account && account.network;
   if (!n || !net || !Array.isArray(net.ids)) return false;
-  return [n.type, n.name].some(x => typeof x === 'string' && net.ids.includes(x.toLowerCase()));
+  const want = new Set(net.ids.map(x => x.toLowerCase()));
+  const onNet = id => typeof id === 'string' && want.has(id.toLowerCase());
+  const foreign = id => typeof id === 'string' && id.toLowerCase() !== 'custom' && KNOWN_NET_IDS.has(id.toLowerCase()) && !onNet(id);
+
+  const type = typeof n.type === 'string' ? n.type : '';
+  const name = typeof n.name === 'string' ? n.name : '';
+  if (foreign(type) || foreign(name)) return false;
+
+  if (type && name) {
+    const t = type.toLowerCase();
+    if (t === 'custom') return onNet(name);
+    return onNet(type) && onNet(name);
+  }
+  if (type) return type.toLowerCase() === 'custom' ? false : onNet(type);
+  if (name) return onNet(name);
+  return false;
 }
 export const TZKT = 'https://api.tzkt.io';  // reads — always mainnet
 

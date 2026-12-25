@@ -141,9 +141,20 @@ export async function getActive(key = getPayNetKey()) {
 /* One prepared operation (js/micheline.js builds it from the plan), signed by the wallet. The
    account's network is checked again right before asking, so a session that switched networks in
    the wallet cannot sign this for the wrong chain. Returns the operation hash. */
-export async function sendOperation(op, key) {
+export function assertPayer(acc, expectedFrom) {
+  if (!expectedFrom || !acc || !acc.address) return;
+  if (acc.address !== expectedFrom) {
+    const e = new Error('the active wallet account changed'); e.code = 'ACCOUNT_CHANGED'; throw e;
+  }
+}
+
+export async function sendOperation(op, key, expectedFrom = null) {
   const c = await ensure(key);
-  await activeOn(c, key);
+  const acc = await activeOn(c, key);
+  if (!acc || !acc.address) {
+    const e = new Error('no active account'); e.errorType = 'NO_ADDRESS_ERROR'; throw e;
+  }
+  assertPayer(acc, expectedFrom);
   const res = await c.requestOperation({ operationDetails: [op] });
   return res.transactionHash || res.opHash || (res.transactionHashes && res.transactionHashes[0]) || '';
 }
@@ -173,8 +184,13 @@ export async function disconnect() { if (client) await client.clearActiveAccount
 // rebuild for a new payout network, clearing any prior session
 export async function setNetwork() { await ensure(); }
 // recipients: [{ addr, mutez }] — one batched operation; the wallet forges + signs
-export async function sprinkle(recipients) {
+export async function sprinkle(recipients, expectedFrom = null) {
   const c = await ensure();
+  const acc = await activeOn(c, getPayNetKey());
+  if (!acc || !acc.address) {
+    const e = new Error('no active account'); e.errorType = 'NO_ADDRESS_ERROR'; throw e;
+  }
+  assertPayer(acc, expectedFrom);
   const res = await c.requestOperation({
     operationDetails: recipients.map(r => ({
       kind: 'transaction',

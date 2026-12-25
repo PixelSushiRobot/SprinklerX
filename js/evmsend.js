@@ -87,15 +87,30 @@ export function evmBalanceCheck(balanceWei, plan, feeWei = null) {
    `expect` { from, to }: a receipt whose from or to is present and differs is 'mismatch' (the hash the wallet
    returned belongs to another transaction), checked before its status is believed. */
 const sameHexAddr = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
-export async function waitForReceipt(rpc, hash, { sleep = realSleep, timeoutMs = 120000, everyMs = 3000, now = Date.now, expect = null, ...o } = {}) {
+export async function waitForReceipt(rpc, hash, { sleep = realSleep, timeoutMs = 120000, everyMs = 3000, now = Date.now, expect = null, tx = null, ...o } = {}) {
   const t0 = now();
   for (;;) {
     const j = await rpcCall(rpc, 'eth_getTransactionReceipt', [hash], o);
     const rc = j && j.error === undefined ? j.result : null;
     if (rc && typeof rc === 'object') {
-      if (expect && ['from', 'to'].some(k => rc[k] != null && expect[k] && !sameHexAddr(rc[k], expect[k]))) return { state: 'mismatch' };
-      if (rc.status === '0x1') return { state: 'applied', gasUsed: rc.gasUsed };
       if (rc.status === '0x0') return { state: 'failed', gasUsed: rc.gasUsed };
+      if (rc.status === '0x1') {
+        if (expect) {
+          if (!rc.from || !rc.to || !sameHexAddr(rc.from, expect.from) || !sameHexAddr(rc.to, expect.to)) return { state: 'mismatch' };
+          if (rc.transactionHash && !sameHexAddr(rc.transactionHash, hash)) return { state: 'mismatch' };
+        }
+        if (expect && tx) {
+          const raw = await rpcCall(rpc, 'eth_getTransactionByHash', [hash], o);
+          const got = raw && raw.error === undefined ? raw.result : null;
+          if (!got || !sameHexAddr(got.hash || hash, hash)) return { state: 'mismatch' };
+          if (!sameHexAddr(got.from, expect.from) || !sameHexAddr(got.to, expect.to)) return { state: 'mismatch' };
+          try {
+            if (BigInt(got.value) !== BigInt(tx.value)) return { state: 'mismatch' };
+          } catch (e) { return { state: 'mismatch' }; }
+          if (String(got.input || '').toLowerCase() !== String(tx.data || '').toLowerCase()) return { state: 'mismatch' };
+        }
+        return { state: 'applied', gasUsed: rc.gasUsed };
+      }
     }
     if (now() - t0 >= timeoutMs) return { state: 'timeout' };
     await sleep(everyMs);
@@ -197,7 +212,9 @@ export async function executeEvm({ creators, percents, potText, shownKey, net, f
   if (!isTxHash(hash)) return { status: 'unknown-hash', plan };
   if (typeof deps.onSent === 'function') { try { deps.onSent(hash); } catch (e) { /* display only */ } }
 
-  const outcome = await waitForReceipt(net.evmRpc, hash, { ...o, expect: { from, to: tx.to }, ...(deps.now ? { now: deps.now } : {}), ...(deps.timeoutMs ? { timeoutMs: deps.timeoutMs } : {}) });
+  const outcome = await waitForReceipt(net.evmRpc, hash, {
+    ...o, expect: { from, to: tx.to }, tx, ...(deps.now ? { now: deps.now } : {}), ...(deps.timeoutMs ? { timeoutMs: deps.timeoutMs } : {}),
+  });
   // a receipt for some other transaction (from or to differ): the wallet's hash is not this send, so its outcome
   // is unknown. Shown as "may have been sent, do not send again", never as success.
   if (outcome.state === 'mismatch') return { status: 'unknown-hash', plan };

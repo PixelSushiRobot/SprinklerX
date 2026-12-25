@@ -28,6 +28,8 @@ export async function getBalanceMutez(rpc, address, { fetchFn = fetch, tries = 3
   return null;
 }
 
+import { readSplitParameter, ENTRYPOINT } from './micheline.js';
+
 /* TzKT returns every operation of a group, internal ones included. The group is applied only if
    every one of them is. Anything else terminal is a failure; nothing yet is "pending". */
 export function summarizeOperation(items) {
@@ -41,15 +43,78 @@ export function summarizeOperation(items) {
   return { state: 'pending' };
 }
 
+const tzSender = o => (o && o.sender && (o.sender.address || o.sender)) || '';
+const tzTarget = o => (o && o.target && (o.target.address || o.target)) || '';
+
+function pairsFromTzktParameter(value) {
+  if (!Array.isArray(value)) throw new TypeError('not a split list');
+  return value.map(p => {
+    if (p && p.or && p.mutez !== undefined && (typeof p.or.tz === 'string') !== (typeof p.or.evm === 'string')) {
+      return { kind: typeof p.or.evm === 'string' ? 'evm' : 'tz', addr: p.or.tz ?? p.or.evm, mutez: BigInt(p.mutez) };
+    }
+    throw new TypeError('unrecognised parameter shape');
+  });
+}
+
+function splitPairsFromParameter(value) {
+  if (!Array.isArray(value) || !value.length) throw new TypeError('empty parameter');
+  if (value[0] && value[0].prim) return readSplitParameter(value);
+  return pairsFromTzktParameter(value);
+}
+
+/* Security review SX-04: the applied group must be this %split to SprinklerTz from the payer, with this plan. */
+export function verifyTezosSplit(items, { payer, contract, plan }) {
+  if (!Array.isArray(items) || !items.length || !payer || !contract || !plan) return false;
+  if (!items.every(o => o && o.status === 'applied')) return false;
+  const call = items.find(o => o.type === 'transaction' && tzTarget(o) === contract
+    && o.parameter && o.parameter.entrypoint === ENTRYPOINT);
+  if (!call) return false;
+  if (tzSender(call) !== payer) return false;
+  try {
+    if (BigInt(call.amount) !== plan.potMutez) return false;
+    const got = splitPairsFromParameter(call.parameter.value);
+    if (got.length !== plan.recipients.length) return false;
+    let sum = 0n;
+    for (let i = 0; i < got.length; i++) {
+      const g = got[i], w = plan.recipients[i];
+      if (g.kind !== w.kind || g.addr !== w.addr || g.mutez !== w.mutez) return false;
+      sum += g.mutez;
+    }
+    return sum === plan.potMutez;
+  } catch (e) { return false; }
+}
+
+/* L1 batch: one applied transaction per recipient from the payer (order as returned by the indexer). */
+export function verifyL1Batch(items, { payer, recipients }) {
+  if (!Array.isArray(items) || !payer || !Array.isArray(recipients)) return false;
+  const txs = items.filter(o => o && o.type === 'transaction' && o.status === 'applied');
+  if (txs.length !== recipients.length) return false;
+  for (let i = 0; i < recipients.length; i++) {
+    const t = txs[i], r = recipients[i];
+    if (tzSender(t) !== payer || tzTarget(t) !== r.addr) return false;
+    try { if (BigInt(t.amount) !== r.mutez) return false; } catch (e) { return false; }
+  }
+  return true;
+}
+
 /* Polls until the operation is applied or failed. On timeout it says so: the caller must NOT treat
-   that as a failure (the operation may still land) and must not offer a second send. */
-export async function waitForOperation(api, hash, { fetchFn = fetch, sleep = realSleep, timeoutMs = 90000, everyMs = 3000, now = Date.now } = {}) {
+   that as a failure (the operation may still land) and must not offer a second send.
+   `expect` { payer, contract, plan } or { payer, recipients }: when set, "applied" is returned only
+   if the on-chain operations match (SX-04); otherwise the state is "mismatch". */
+export async function waitForOperation(api, hash, { fetchFn = fetch, sleep = realSleep, timeoutMs = 90000, everyMs = 3000, now = Date.now, expect = null } = {}) {
   const t0 = now();
   for (;;) {
     try {
       const r = await fetchFn(`${api}/operations/${encodeURIComponent(hash)}`);
       if (r.ok) {
-        const s = summarizeOperation(await r.json());
+        const items = await r.json();
+        const s = summarizeOperation(items);
+        if (s.state === 'applied' && expect) {
+          const ok = expect.plan
+            ? verifyTezosSplit(items, expect)
+            : expect.recipients && verifyL1Batch(items, { payer: expect.payer, recipients: expect.recipients });
+          if (!ok) return { state: 'mismatch' };
+        }
         if (s.state !== 'pending') return s;
       }
     } catch (e) { /* the indexer can lag or blip; keep polling */ }

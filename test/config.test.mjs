@@ -56,6 +56,9 @@ test('accountOnNet accepts the forms the wallets reported, and nothing else', ()
   ]) assert.equal(accountOnNet(wrong, net), false, JSON.stringify(wrong));
   assert.equal(accountOnNet({ network: { type: 'tezosx-previewnet' } }, NETS.mainnet), false);
   assert.equal(accountOnNet({ network: { type: 'tezosx-previewnet' } }, undefined), false);
+  // SX-02: a contradictory descriptor must not pass just because one field matches
+  assert.equal(accountOnNet({ network: { type: 'mainnet', name: 'tezosx-previewnet' } }, net), false);
+  assert.equal(accountOnNet({ network: { type: 'tezosx-previewnet', name: 'not-a-real-network-id' } }, net), false);
 });
 
 /* Etherlink Shadownet Testnet, a hidden test choice for the Tezos X route (owner, 22 Dec 2026). */

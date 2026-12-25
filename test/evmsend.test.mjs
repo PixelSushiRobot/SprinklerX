@@ -21,6 +21,7 @@ const garden = () => [
 const POT = '1';
 const shown = () => planKey(buildPlan(garden(), [50, 50], POT).plan);
 const hex = n => '0x' + BigInt(n).toString(16);
+const EVM_TX = await buildEvmSplitTx(buildPlan(garden(), [50, 50], POT).plan, NET);
 
 /* a fake Tezos X EVM node. Each field is the reply for that method (a function gets the params). */
 function node(over = {}) {
@@ -29,7 +30,8 @@ function node(over = {}) {
     eth_getBalance: { result: hex(5n * XTZ) },
     eth_estimateGas: { result: hex(2_500_000n) },
     eth_gasPrice: { result: hex(1_000_000_000n) },
-    eth_getTransactionReceipt: { result: { status: '0x1', gasUsed: '0x2a' } },
+    eth_getTransactionReceipt: { result: { status: '0x1', gasUsed: '0x2a', from: FROM, to: NET.evmGateway, transactionHash: HASH } },
+    eth_getTransactionByHash: { result: { hash: HASH, from: FROM, to: NET.evmGateway, value: EVM_TX.value, input: EVM_TX.data } },
     ...over,
   };
   const fetchFn = async (url, opts) => {
@@ -294,6 +296,21 @@ test('the transaction names the Tezos X chain (chainId 0x1f440), so a wallet on 
   const { r, w } = await run();
   assert.equal(r.status, 'applied');
   assert.equal(w.sent[0].chainId, '0x1f440');
+});
+
+test('SX-04: a receipt without from/to, or on-chain value/calldata that differs, is never success', async () => {
+  const noFrom = await run({ n: node({ eth_getTransactionReceipt: { result: { status: '0x1', gasUsed: '0x1', to: NET.evmGateway } } }) });
+  assert.equal(noFrom.r.status, 'unknown-hash');
+  const badValue = await run({ n: node({
+    eth_getTransactionReceipt: { result: { status: '0x1', gasUsed: '0x1', from: FROM, to: NET.evmGateway, transactionHash: HASH } },
+    eth_getTransactionByHash: { result: { hash: HASH, from: FROM, to: NET.evmGateway, value: hex(1n), input: EVM_TX.data } },
+  }) });
+  assert.equal(badValue.r.status, 'unknown-hash');
+  const badData = await run({ n: node({
+    eth_getTransactionReceipt: { result: { status: '0x1', gasUsed: '0x1', from: FROM, to: NET.evmGateway, transactionHash: HASH } },
+    eth_getTransactionByHash: { result: { hash: HASH, from: FROM, to: NET.evmGateway, value: EVM_TX.value, input: '0xdead' } },
+  }) });
+  assert.equal(badData.r.status, 'unknown-hash');
 });
 
 test('a receipt from another transaction (from or to differ) is never shown as success', async () => {

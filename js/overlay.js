@@ -456,7 +456,7 @@ async function doSprinkleX() {
         creators, percents: computeSplit(), potText: $('amount').value, shownKey: xState.key, net, address: walletAddr,
         deps: {
           getBalance: getBalanceMutez,
-          sendOperation: op => wallet.sendOperation(op, TEZOSX_KEY),
+          sendOperation: op => wallet.sendOperation(op, TEZOSX_KEY, walletAddr),
           beforeSign, onSent,
           waitForOperation: (api, hash) => waitForOperation(api, hash),
         },
@@ -561,7 +561,7 @@ async function doSprinkle() {
   btn.disabled = true; btn.textContent = 'confirm in your wallet…'; $('sprinkleErr').textContent = '';
   beginSend({ route: 'l1', net: getPayNetKey(), payer: walletAddr, key: l1.key, pot: potText, n: plan.recipients.length });
   let hash;
-  try { hash = await wallet.sprinkle(recipients); }
+  try { hash = await wallet.sprinkle(recipients, walletAddr); }
   catch (e) {
     btn.textContent = label;
     const m = (e && e.message) || '';
@@ -579,21 +579,45 @@ async function doSprinkle() {
     }
     return;
   }
-  settleSend();   // the wallet signed and sent it: the success screen follows, and a new send is the user's choice
-  // The wallet signed and sent it, so the garden is paid whatever the hash looks like. But the hash goes
-  // into an explorer link, so only a real-shaped one is linked (SECURITY_AUDIT.md). Anything else shows
-  // the success screen with no link.
   const linkable = isOperationHash(hash);
-  setLastHash(linkable ? hash : '');
-  const testNet = payNet().testnet ? payNet().networkName : '';   // e.g. "Shadownet"; '' on mainnet
+  if (linkable) { noteSentHash(hash); btn.textContent = 'waiting for the network…'; }
+  if (!linkable) {
+    renderWalletState();
+    $('sprinkleErr').textContent = "The wallet reported a result in a form this page doesn't recognise, so it can't confirm it. The transaction may have been sent. Do not send it again; check your wallet's history first.";
+    return;
+  }
+  const api = apiOf(payNet());
+  const outcome = api
+    ? await waitForOperation(api, hash, { expect: { payer: walletAddr, recipients } })
+    : { state: 'timeout' };
+  if (outcome.state === 'mismatch' || outcome.state === 'unknown-hash') {
+    renderWalletState();
+    $('sprinkleErr').textContent = MAY_HAVE_SENT;
+    return;
+  }
+  if (outcome.state === 'timeout') {
+    btn.textContent = label; btn.disabled = true;
+    $('sprinkleErr').innerHTML = '';
+    $('sprinkleErr').append('The transaction was sent but is not confirmed yet. Do not send it again. Check it here: ');
+    const a = document.createElement('a'); a.href = payNet().explorer + '/' + hash; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'view on tzkt ↗';
+    $('sprinkleErr').append(a);
+    return;
+  }
+  if (outcome.state === 'failed') {
+    settleSend(); btn.textContent = label; btn.disabled = true;
+    $('sprinkleErr').textContent = 'The transaction failed on the network, so no one was paid.' + (outcome.reason ? ' (' + outcome.reason + ')' : '');
+    return;
+  }
+  settleSend();
+  setLastHash(hash);
+  const testNet = payNet().testnet ? payNet().networkName : '';
   shareText = testNet ? shareTextForTest(creators.length, testNet) : shareTextFor(creators.length);
   $('successLead').textContent = potText + ' XTZ, sprinkled across ' + countWord() + (creators.length === 1 ? ' creator' : ' creators') + (testNet ? ' on ' + testNet + '.' : '.');
-  if (linkable) { $('txLink').href = payNet().explorer + '/' + hash; $('txLink').style.display = ''; }
-  else { $('txLink').removeAttribute('href'); $('txLink').style.display = 'none'; }
+  $('txLink').href = payNet().explorer + '/' + hash; $('txLink').style.display = '';
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();
-  renderGarden(potText, testNet ? 'ON ' + testNet.toUpperCase() : '');   // e.g. ON SHADOWNET; nothing on mainnet
+  renderGarden(potText, testNet ? 'ON ' + testNet.toUpperCase() : '');
   $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText('x'));
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));
