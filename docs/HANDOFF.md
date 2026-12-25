@@ -542,9 +542,12 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       - **MetaMask** → `tz`: [tx `0x0cfb…2bca2`](https://explorer.etherlink.com/tx/0x0cfb887ca8a147a156219e3f357359f29e9234553018d57f30a4d911add2bca2),
         gateway → `KT1AEod8…` `%split`.
       - Tezos X dev picker: `docs/prototypes/SprinklerX-Network-Prototype.html` → shipped as dropdown (`5081f3d`).
-      - [ ] **Product:** default `TEZOSX_KEY` is still **Previewnet** (new `0x` gardens use test tez until you switch default
-        to `etherlink`). Press **`t`** to pick **Etherlink Mainnet** on the live site today.
-      - [ ] Optional later: mixed `tz`+`0x` on Etherlink mainnet; Rainbow/Rabby on 42793; flip default to Etherlink.
+      - **Default Tezos X network (owner, 25 Dec):** **testing** → `TEZOSX_DEFAULT_KEY = 'previewnet'` in `js/config.js`;
+        **production** → set to `'etherlink'` (one line). Mainnet stays enabled; use **`t` → Etherlink Mainnet** to
+        exercise real XTZ before launch.
+      - **Rabby** mixed `tz`+`0x` on Etherlink (25 Dec): [tx
+        `0x51bdb49…6cebe`](https://explorer.etherlink.com/tx/0x51bdb49cd987384d7b41b2f0a80abe8a62a70de3da6e47acc9750eac6446cebe),
+        chain 42793, 0.1 XTZ → gateway → `KT1AEod8…` `%split` (Michelson `tz` + `0x` legs).
 - [x] Real all-`tz` send on Tezos L1 mainnet (owner, 24 Dec 2026, "same as before when we ported from Sprinkler"):
       op `oojPm3cAwEwpX5dfmmZCA5TK5miCMaaXpCbqUBNYfX8ZKx55564`, level 16384734, applied: 0.1 tez from
       `tz1ghSu5…c9xx` to `tz2EUKZs…j7hC`, fee 642 mutez. One recipient, so one transfer in the batch; a multi-recipient

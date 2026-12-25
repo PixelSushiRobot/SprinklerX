@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { NETS, TEZOSX_KEY, TEZOSX_KEYS, setTezosxKey, tezosxNet, accountOnNet } from '../js/config.js';
+import { NETS, TEZOSX_KEY, TEZOSX_DEFAULT_KEY, TEZOSX_KEYS, setTezosxKey, tezosxNet, accountOnNet } from '../js/config.js';
 import { routeLabel } from '../js/route.js';
 import { routeFor } from '../js/tezosx.js';
 
@@ -12,6 +12,7 @@ test('the contract address in config.js is the deployed one in contracts/deploym
 });
 
 test('config.js never points the app at a mainnet or other network by accident', () => {
+  assert.equal(TEZOSX_DEFAULT_KEY, 'previewnet');   // production launch: switch to 'etherlink' in js/config.js
   assert.equal(TEZOSX_KEY, 'previewnet');
   assert.equal(tezosxNet(), NETS.previewnet);
   assert.equal(NETS.previewnet.testnet, true);

@@ -84,10 +84,12 @@ export const NETS = {
     contract: 'KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST'
   }
 };
-/* The network a garden with a 0x recipient is paid on. Previewnet unless the hidden "Tezos X" toggle picks another.
-   `export let`: modules that import TEZOSX_KEY see the current value (an ES module live binding).
-   Any enabled Tezos X network can be picked in the hidden row (`t`). */
-export let TEZOSX_KEY = 'previewnet';
+/* Default Tezos X network for gardens with a 0x recipient (or an EVM payer). Testing phase: a **testnet**
+   (faucet tez). Production launch: change to `'etherlink'` so new gardens use Etherlink Mainnet without pressing `t`.
+   The hidden **`t`** dropdown can always override for dev (Previewnet, Shadownet, Etherlink). */
+export const TEZOSX_DEFAULT_KEY = 'previewnet';   // production: 'etherlink'
+/* `export let`: importers see live updates when setTezosxKey runs. */
+export let TEZOSX_KEY = TEZOSX_DEFAULT_KEY;
 export const TEZOSX_KEYS = Object.keys(NETS).filter(k => NETS[k].tezosx && NETS[k].enabled);
 export const setTezosxKey = key => { if (TEZOSX_KEYS.includes(key)) TEZOSX_KEY = key; };
 export const tezosxNet = () => NETS[TEZOSX_KEY];
