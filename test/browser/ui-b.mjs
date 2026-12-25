@@ -9,6 +9,8 @@ export const openAndConnect = async () => { await page.click('#sprinkleBtn'); aw
 
 export async function dialogAndSend() {
   await open();
+  const kinds = await page.$$eval('#grid .tile .kind', els => els.map(e => e.textContent.trim()));
+  check('mixed tiles say Tezos or EVM even after a name resolves', kinds.includes('Tezos') && kinds.includes('EVM'), kinds.join(', '));
   await page.click('#sprinkleBtn');
   await page.waitForTimeout(800);
   check('a garden with a 0x says "Paying on: Etherlink Mainnet"', (await text('#payingVal')) === 'Etherlink Mainnet', await text('#payingVal'));

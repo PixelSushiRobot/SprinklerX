@@ -28,6 +28,7 @@ try {
   check('a name that resolves to the same address is shown', n[0].name === 'vitalik.eth' && n[0].src === 'ens', JSON.stringify(n));
   check('...with its avatar', n[0].avatar === 'https://euc.li/vitalik.eth');
   check('...and the tile shows the name', (await text('#grid .tile .nm')) === 'vitalik.eth', await text('#grid .tile .nm'));
+  check('...and the tile still says EVM once the name has resolved', (await text('#grid .tile .kind')) === 'EVM', await text('#grid .tile .kind'));
 
   await fresh();
   await paste(OTHER);

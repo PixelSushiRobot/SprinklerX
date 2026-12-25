@@ -47,6 +47,8 @@ export function renderGrid() {
     const statusHtml = c._loading ? '<div class="nm-sub">resolving…</div>'
       : (c._err ? '<div class="nm-sub err">' + escapeHTML(c._err) + '</div>'
         : (drift ? '<div class="nm-sub warn">' + escapeHTML(drift) + '</div>' : ''));
+    // resolved names hide whether the wallet is tz or 0x; the kind stays visible on every tile
+    const kindHtml = `<div class="kind">${c.kind === 'evm' ? 'EVM' : 'Tezos'}</div>`;
     const avHtml = `<img class="av" src="${escapeHTML(c.avatar || avatarSVG(c.id))}" alt="">`;
     const xHtml = `<button class="x" title="remove" aria-label="remove ${escapeHTML(c.name)}">×</button>`;
     if (whale) {
@@ -54,10 +56,10 @@ export function renderGrid() {
       // when order changes the split, and is the only drag start so the list can scroll
       const grip = method === 'boss' ? `<button class="grip" type="button" title="drag, or use ↑ / ↓" aria-label="move ${escapeHTML(c.name)}, rank ${pos + 1} of ${n}">≡</button>` : '';
       const numHtml = on ? `<div class="num"><span class="tz">${fmtTz(pot * pc / 100)}</span><span class="pc">${pc.toFixed(1)}%</span></div>` : '';
-      t.innerHTML = `<div class="tilefill" style="width:${fill}%"></div>${grip}<span class="rank">${pos + 1}</span>${avHtml}<div class="info"><div class="nm">${escapeHTML(c.name)}</div>${statusHtml}</div>${crownHtml}${numHtml}${xHtml}`;
+      t.innerHTML = `<div class="tilefill" style="width:${fill}%"></div>${grip}<span class="rank">${pos + 1}</span>${avHtml}<div class="info"><div class="nm">${escapeHTML(c.name)}</div>${kindHtml}${statusHtml}</div>${crownHtml}${numHtml}${xHtml}`;
     } else {
       const numHtml = on ? `<div class="num"><span class="tz">${(pot * pc / 100).toFixed(1)} XTZ</span></div>` : '';
-      t.innerHTML = `<div class="tilefill" style="height:${fill}%"></div>${crownHtml}${xHtml}${avHtml}<div class="nm">${escapeHTML(c.name)}</div>${statusHtml}${numHtml}`;
+      t.innerHTML = `<div class="tilefill" style="height:${fill}%"></div>${crownHtml}${xHtml}${avHtml}<div class="nm">${escapeHTML(c.name)}</div>${kindHtml}${statusHtml}${numHtml}`;
     }
     t.dataset.id = c.id;
     const av = t.querySelector('.av'); av.onerror = () => { av.onerror = null; av.src = avatarSVG(c.id); };  // JS fallback (CSP blocks inline onerror)

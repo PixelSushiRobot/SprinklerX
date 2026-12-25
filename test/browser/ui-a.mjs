@@ -42,6 +42,7 @@ export async function oldRoute() {
   await paste(TZ);
   await page.click('#sprinkleBtn');
   await page.waitForTimeout(500);
+  check('an all-tz tile says Tezos', (await text('#grid .tile .kind')) === 'Tezos', await text('#grid .tile .kind'));
   check('an all-tz garden says "Paying on: Tezos Mainnet"', (await text('#payingVal')) === 'Tezos Mainnet', await text('#payingVal'));
   check('...and shows no Tezos X lines', !(await visible('#xNote')) && !(await visible('#balRow')));
   check('...and the old network toggle row is still hidden by default', !(await visible('#netRow')));

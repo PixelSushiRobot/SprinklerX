@@ -1029,6 +1029,16 @@
       text-align: center
     }
 
+    .tile .kind {
+      position: relative;
+      z-index: 1;
+      font-size: var(--fs-2xs);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--dim);
+      line-height: var(--lh-snug)
+    }
+
     .tile .num {
       position: relative;
       z-index: 1;
@@ -1150,6 +1160,10 @@
     }
 
     .tile.wrow .nm {
+      text-align: left
+    }
+
+    .tile.wrow .kind {
       text-align: left
     }
 
