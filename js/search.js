@@ -1,6 +1,7 @@
 import { $ } from './dom.js';
 import { avatarSVG } from './avatar.js';
 import { creators, makeCreator, atCap, MAX, clearCreators, looksLikeEvm, evmRefusal } from './state.js';
+import { creatorFromPinned, addrsEqual } from './pinned.js';
 import { ipfsURL, searchSources, enrichCreator, ttcrowdSearch, ttcrowdBrowse, ttcrowdResolve, ttcrowdStewards, warmSearch } from './api.js';
 import { renderAll } from './grid.js';
 import { escapeHTML } from './escape.js';
@@ -215,16 +216,42 @@ async function renderBrowse() {
   enrichStewards(box, camps, seq);
 }
 
-/* load a saved list — replaces the current garden (the row warned if there was one),
-   replaying stored tokens through addMany so everything re-resolves live */
+/* load a saved list — replaces the current garden; recipients pay their saved addresses */
 async function loadList(id) {
   const l = findList(id); if (!l) return;
-  const tokens = (l.recipients || []).map(r => r && r.input).filter(Boolean).join(',');
   clearCreators(); renderAll();
-  if (tokens) await addMany(tokens);
-  setLoadedList(l.id);                                   // saving again offers "update list"
+  if (l.recipients && l.recipients.length) await restoreRecipients(l.recipients);
+  setLoadedList(l.id);
   const summary = $('addErr').textContent;
   errNote('loaded ' + l.name + (summary ? ' · ' + summary : ''));
+}
+
+/* Restore saved list or draft rows: pay pinned addresses, resolve names for display only (SX-03). */
+export async function restoreRecipients(entries) {
+  errNote('');
+  let added = 0, dup = 0, bad = 0, over = 0;
+  const refusedEvm = [];
+  for (const row of entries) {
+    if (atCap()) { over++; continue; }
+    const c = creatorFromPinned(row);
+    if (!c) {
+      const hint = row && (row.input || row.address);
+      if (hint && looksLikeEvm(hint)) refusedEvm.push(`${String(hint).slice(0, 8)}… (${evmRefusal(hint)})`);
+      bad++; continue;
+    }
+    const kind = c.kind || 'tz';
+    if (creators.some(x => x.addr && addrsEqual(x.addr, c.addr, kind))) { dup++; continue; }
+    creators.push(c); enrichCreator(c); added++;
+  }
+  renderAll();
+  const bits = [];
+  if (added) bits.push(`added ${added}`);
+  if (dup) bits.push(`${dup} already in`);
+  if (bad) bits.push(`${bad} not valid`);
+  if (over) bits.push(`${over} over the max of ${MAX}`);
+  if (refusedEvm.length) bits.push(`${refusedEvm.length} 0x refused: ${refusedEvm.join('; ')}`);
+  (refusedEvm.length ? errShow : errNote)(bits.filter(Boolean).join(' · ') || '');
+  clearSearch();
 }
 
 function addFound(addr, name, logo) {

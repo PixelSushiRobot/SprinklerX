@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { creatorFromPinned, addrsEqual, driftLabel } from '../js/pinned.js';
+
+const GOOD = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
+const TZ = 'tz1burnburnburnburnburnburnburjAYjjX';
+
+test('SX-03: creatorFromPinned pays the stored address, not a re-parsed bad token', () => {
+  const badTok = GOOD.replace('d8dA', 'D8dA');
+  const c = creatorFromPinned({ input: badTok, address: GOOD, name: 'vitalik' });
+  assert.ok(c);
+  assert.equal(c.kind, 'evm');
+  assert.equal(c.addr, GOOD);
+  assert.equal(c._pinnedAddr, GOOD);
+  assert.equal(c.name, 'vitalik');
+});
+
+test('SX-03: a .tez token with a pinned tz1 keeps the pin', () => {
+  const c = creatorFromPinned({ input: 'alice.tez', address: TZ, name: 'alice.tez' });
+  assert.ok(c);
+  assert.equal(c.addr, TZ);
+  assert.equal(c._pinnedAddr, TZ);
+  assert.equal(c._input, 'alice.tez');
+});
+
+test('addrsEqual and driftLabel', () => {
+  assert.equal(addrsEqual(GOOD, GOOD.toLowerCase(), 'evm'), true);
+  assert.equal(addrsEqual(TZ, TZ + 'x', 'tz'), false);
+  const c = { addr: TZ, _resolverDrift: 'tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb' };
+  assert.match(driftLabel(c, a => a), /paying.*saved address/);
+});

@@ -1,7 +1,7 @@
 /* named saved lists — the address book. A list stores recipients only (no pot or
    method, by design). Loading lives in the search dropdown (search.js), which
-   replays the stored tokens through addMany so names, avatars and TTCrowd campaign
-   recipients all re-resolve live rather than being trusted from storage.
+   calls restoreRecipients so payment uses each saved address; names and campaigns are
+   looked up again only for display, with a marker if they drift (SX-03).
 
    This module owns the data (via store.lists) and the inline "name this list"
    control, used under "sprinkle it" (panel 04) and on the success screen. Saving

@@ -4,6 +4,7 @@ import { renderAll } from './grid.js';
 import { syncConfirmReady } from './overlay.js';
 import { isValidTezosAddress } from './base58check.js';
 import { lookupEvmProfile } from './evmprofile.js';
+import { addrsEqual } from './pinned.js';
 
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const ipfsURL = u => !u ? null : (u.startsWith('ipfs://') ? 'https://ipfs.io/ipfs/' + u.slice(7) : u);
@@ -55,9 +56,33 @@ export async function enrichCreator(c) {
   try { await enrichOne(c); } finally { enrichDone(); }
   renderSoon();
 }
+async function liveResolverAddress(c) {
+  if (c._slug) {
+    try {
+      const info = await ttcrowdResolve(c._slug);
+      if (info && info.address) return info.address;
+    } catch (e) { /* slug lookup is display-only for pinned recipients */ }
+    return null;
+  }
+  if (c._input && /\.tez$/i.test(c._input)) {
+    try {
+      const d = await fetchJSON(`${TZKT}/v1/domains?name=${encodeURIComponent(c._input.toLowerCase())}`);
+      const rec = Array.isArray(d) ? d[0] : null;
+      return rec && (((rec.address && rec.address.address)) || (rec.owner && rec.owner.address)) || null;
+    } catch (e) { return null; }
+  }
+  return null;
+}
+
 async function enrichOne(c) {
   // removed while it waited for a slot — nothing to resolve
   if (!creators.includes(c)) return;
+  if (c._pinnedAddr) {
+    const pinned = c._pinnedAddr;
+    const live = await liveResolverAddress(c);
+    if (live && !addrsEqual(live, pinned, c.kind || 'tz')) c._resolverDrift = live;
+    c.addr = pinned;
+  }
   // A 0x recipient is already validated (EIP-55) and has no profile here: objkt, TzKT, hack.tez
   // and Teztree are all keyed on Tezos addresses. Duplicates are still caught, by address.
   if (c.kind === 'evm') {
@@ -74,7 +99,7 @@ async function enrichOne(c) {
     return;
   }
   try {
-    if (!c.addr) {
+    if (!c.addr && !c._pinnedAddr) {
       const d = await fetchJSON(`${TZKT}/v1/domains?name=${encodeURIComponent(c._input.toLowerCase())}`);
       const rec = Array.isArray(d) ? d[0] : null;
       // TzKT returns the forward record as an object {address}; hack.tez subdomains

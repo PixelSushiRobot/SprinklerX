@@ -36,6 +36,8 @@ export function warnings(plan, creators) {
   }
   const least = plan.recipients.reduce((m, r) => (r.mutez < m ? r.mutez : m), plan.potMutez);
   if (least < 100_000n) out.push(`[!] smallest share is ${formatMutez(least)} XTZ.`);
+  const drifted = creators.filter(c => c._resolverDrift);
+  if (drifted.length) out.push(`[!] ${drifted.length} ${drifted.length === 1 ? 'name/campaign now points elsewhere' : 'names/campaigns now point elsewhere'} — payment uses each saved address (see the table).`);
   return out;
 }
 

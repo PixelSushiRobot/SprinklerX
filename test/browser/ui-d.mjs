@@ -23,7 +23,7 @@ export async function draftAndLists() {
   })), { GOOD, TZ });
   await reload();
   const t = await creatorsNow();
-  check('a draft holding a wrong-checksum 0x drops it on restore (the stored address field is ignored)', t.length === 1 && t[0].kind === 'tz', JSON.stringify(t.map(c => c.kind)));
+  check('a draft with a bad 0x token still pays the saved address when the pin is valid', t.length === 2 && t.some(c => c.kind === 'evm' && c.addr === GOOD), JSON.stringify(t));
 
   // a draft with a lowercase 0x loads, as an unchecksummed address
   await page.evaluate(({ GOOD }) => localStorage.setItem('sprinklerx-draft', JSON.stringify({ v: 1, pot: '3', method: 'equal', yolo: 'wild', list: null, recipients: [{ input: GOOD.toLowerCase() }] })), { GOOD });
@@ -61,6 +61,5 @@ export async function draftAndLists() {
   await page.click('#results .ritem[data-list]');
   await page.waitForTimeout(1200);
   const bad = await creatorsNow();
-  check('a saved list holding a wrong-checksum 0x loads nothing for it', bad.length === 0, JSON.stringify(bad));
-  check('...and says why', /0x refused/.test((await text('#addErr')) || ''), await text('#addErr'));
+  check('a saved list with a bad 0x token still pays the pinned address', bad.length === 1 && bad[0].kind === 'evm' && bad[0].addr === GOOD, JSON.stringify(bad));
 }

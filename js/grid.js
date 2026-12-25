@@ -3,6 +3,7 @@ import { avatarSVG } from './avatar.js';
 import { escapeHTML } from './escape.js';
 import { creators, method, yoloLevel, METHODS, setMethod, setYoloLevel, rollYolo, full, computeSplit, displayOrder, gardenCols, isWhale, MAX, clearCreators } from './state.js';
 import { shareToken } from './token.js';   // used below by shareURL(); also re-exported at the bottom of this section
+import { driftLabel } from './pinned.js';
 
 const DICE = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>';
 function renderMethods() {
@@ -41,7 +42,10 @@ export function renderGrid() {
     const fill = on ? (split[origIdx] / maxPc * 100).toFixed(1) : 0;
     const pc = on ? split[origIdx] : 0;
     const crownHtml = on && method === 'yolo' && yoloLevel === 'jackpot' && c._isJackpotWinner ? CROWN : '';
-    const statusHtml = c._loading ? '<div class="nm-sub">resolving…</div>' : (c._err ? '<div class="nm-sub err">' + escapeHTML(c._err) + '</div>' : '');
+    const drift = driftLabel(c, a => a.slice(0, 6) + '…' + a.slice(-4));
+    const statusHtml = c._loading ? '<div class="nm-sub">resolving…</div>'
+      : (c._err ? '<div class="nm-sub err">' + escapeHTML(c._err) + '</div>'
+        : (drift ? '<div class="nm-sub warn">' + escapeHTML(drift) + '</div>' : ''));
     const avHtml = `<img class="av" src="${escapeHTML(c.avatar || avatarSVG(c.id))}" alt="">`;
     const xHtml = `<button class="x" title="remove" aria-label="remove ${escapeHTML(c.name)}">×</button>`;
     if (whale) {

@@ -3,14 +3,13 @@
    left off", distinct from named saved lists (recipients only, a later feature).
 
    Recipients are stored as re-addable tokens (the same identifier the share link
-   emits — slug > .tez > wallet) and replayed through addMany() on restore, so
-   names/avatars/campaign recipients all re-resolve live rather than being trusted
-   from storage. */
+   emits — slug > .tez > wallet) and replayed through restoreRecipients() on restore,
+   so payment uses the saved address and names are looked up for display only (SX-03). */
 
 import { $ } from './dom.js';
 import { creators, method, yoloLevel, setMethod, setYoloLevel } from './state.js';
 import { renderAll, shareToken } from './grid.js';
-import { addMany } from './search.js';
+import { restoreRecipients } from './search.js';
 import { store } from './store.js';
 import { loadedList, setLoadedList } from './lists.js';
 
@@ -46,6 +45,5 @@ export function restoreDraft() {
   if (d.pot != null) $('amount').value = d.pot;
   renderAll();
   $('amount').dispatchEvent(new Event('input'));           // re-light the matching preset chip
-  const tokens = d.recipients.map(r => r && r.input).filter(Boolean).join(',');
-  Promise.resolve(tokens ? addMany(tokens) : null).finally(() => { setLoadedList(d.list); suspended = false; scheduleSave(); });
+  Promise.resolve(restoreRecipients(d.recipients)).finally(() => { setLoadedList(d.list); suspended = false; scheduleSave(); });
 }

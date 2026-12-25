@@ -158,6 +158,9 @@ const MUTANTS = [
   ['js/chain.js', 'if (!ok) return { state: \'mismatch\' };', '', 'trust "applied" without matching the plan'],
   ['js/config.js', 'return onNet(type) && onNet(name);', 'return onNet(type) || onNet(name);', 'accept a wallet on the wrong network'],
   ['js/wallet.js', 'if (acc.address !== expectedFrom)', 'if (false)', 'sign with a different active account'],
+  ['js/pinned.js', 'c._pinnedAddr = c.addr;', '', 'load a saved recipient without pinning the address'],
+  ['js/api.js', 'c.addr = pinned;', '', 'let enrichment move a pinned recipient address'],
+  ['js/api.js', 'if (live && !addrsEqual(live, pinned, c.kind || \'tz\')) c._resolverDrift = live;', '', 'hide when a name/campaign drifts from the saved address'],
   // Kukai web on Tezos X (js/kukai-link.js): only the exact SDK host is rewritten
   ['js/kukai-link.js', "!(next === '' ||", '!(false ||', 'rewrite look-alike Kukai hosts'],
   // a second Tezos X network, Etherlink Shadownet (hidden toggle, 22 Dec 2026)

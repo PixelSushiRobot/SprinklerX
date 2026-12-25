@@ -17,6 +17,7 @@ import { escapeHTML } from './escape.js';
 import { wireSave } from './lists.js';
 import { shareURL, copyShareLink } from './grid.js';
 import * as wallet from './wallet.js';
+import { driftLabel } from './pinned.js';
 
 /* overlay flow */
 // share text carries the real head count; set once per sprinkle, read by every share button
@@ -338,10 +339,11 @@ async function openXOverlay(route) {
   $('confirmTable').innerHTML = rows.map((r, i) => {
     const c = creators.find(x => x.id === r.id);
     const addrLine = (r.name && r.name !== r.short) ? `<span class="rcpt-addr">${escapeHTML(r.short)}</span>` : '';
+    const driftLine = c && driftLabel(c, shortAddr) ? `<span class="rcpt-addr warn">${escapeHTML(driftLabel(c, shortAddr))}</span>` : '';
     const tag = r.kind === 'evm' ? ' <span class="rcpt-addr">EVM</span>' : '';
     const pct = Number((plan.recipients[i].mutez * 1000n) / maxM) / 10;
     const evmAttr = r.kind === 'evm' ? ` data-evm="${escapeHTML(String(r.addr).toLowerCase())}"` : '';
-    return `<tr${evmAttr}><td><img class="av" src="${escapeHTML((c && c.avatar) || avatarSVG(r.id))}" alt=""><div class="rcpt-who"><span class="rcpt-name">${escapeHTML(r.name)}${tag}</span>${addrLine}</div></td><td class="bar-cell"><div class="rbar"><i style="width:${pct.toFixed(1)}%"></i></div></td><td>${escapeHTML(r.amount)} XTZ</td></tr>`;
+    return `<tr${evmAttr}><td><img class="av" src="${escapeHTML((c && c.avatar) || avatarSVG(r.id))}" alt=""><div class="rcpt-who"><span class="rcpt-name">${escapeHTML(r.name)}${tag}</span>${addrLine}${driftLine}</div></td><td class="bar-cell"><div class="rbar"><i style="width:${pct.toFixed(1)}%"></i></div></td><td>${escapeHTML(r.amount)} XTZ</td></tr>`;
   }).join('');
   [...$('confirmTable').querySelectorAll('img.av')].forEach((img, k) => { const id = rows[k].id; img.onerror = () => { img.onerror = null; img.src = avatarSVG(id); }; });
   $('confirmTable').parentElement.scrollTop = 0;
@@ -394,7 +396,8 @@ function renderL1Plan() {
   $('confirmTable').innerHTML = creators.map((c, i) => {
     const short = shortAddr(c.addr);
     const addrLine = (c.name && c.name !== short) ? `<span class="rcpt-addr">${escapeHTML(short)}</span>` : '';
-    return `<tr><td><img class="av" src="${escapeHTML(c.avatar || avatarSVG(c.id))}" alt=""><div class="rcpt-who"><span class="rcpt-name">${escapeHTML(c.name)}</span>${addrLine}</div></td><td class="bar-cell"><div class="rbar"><i style="width:${(split[i] / maxPc * 100).toFixed(1)}%"></i></div></td><td>${escapeHTML(amountOf(i))}</td></tr>`;
+    const driftLine = driftLabel(c, shortAddr) ? `<span class="rcpt-addr warn">${escapeHTML(driftLabel(c, shortAddr))}</span>` : '';
+    return `<tr><td><img class="av" src="${escapeHTML(c.avatar || avatarSVG(c.id))}" alt=""><div class="rcpt-who"><span class="rcpt-name">${escapeHTML(c.name)}</span>${addrLine}${driftLine}</div></td><td class="bar-cell"><div class="rbar"><i style="width:${(split[i] / maxPc * 100).toFixed(1)}%"></i></div></td><td>${escapeHTML(amountOf(i))}</td></tr>`;
   }).join('');
   // JS avatar fallback (CSP blocks inline onerror); imgs render in garden order
   [...$('confirmTable').querySelectorAll('img.av')].forEach((img, k) => { const c = creators[k]; img.onerror = () => { img.onerror = null; img.src = avatarSVG(c.id); }; });
@@ -410,6 +413,8 @@ function confirmWarnings(pot, split) {
   const el = $('confirmWarn'), bits = [];
   const unnamed = creators.filter(c => c.addr && c.name === shortAddr(c.addr)).length;
   if (unnamed) bits.push(`[!] ${unnamed} ${unnamed === 1 ? 'recipient has' : 'recipients have'} no name — double-check ${unnamed === 1 ? 'that address' : 'those addresses'}.`);
+  const drifted = creators.filter(c => c._resolverDrift);
+  if (drifted.length) bits.push(`[!] ${drifted.length} ${drifted.length === 1 ? 'name/campaign now points elsewhere' : 'names/campaigns now point elsewhere'} — the saved address is still what gets paid (see the table).`);
   const least = pot * Math.min(...split) / 100;
   if (pot > 0 && least < 0.1) bits.push(`[!] smallest share is ${least.toFixed(2)} XTZ.`);
   el.textContent = bits.join(' ');

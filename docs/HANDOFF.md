@@ -584,3 +584,10 @@ SX-05, `?op=`.
     non-hash wallet response no longer shows success.
   - Tests: `config.test.mjs`, `chain.test.mjs`, `tezosx.test.mjs`, `evmsend.test.mjs`, `payer.test.mjs`; mutation
     cases added (147 in total, local run).
+- [ ] **SX-03, saved lists and drafts pay the stored address** (CI not yet run):
+  - `js/pinned.js`: rebuild creators from stored `{ input, address, name }`; payment uses `address`, tokens are for
+    display. `restoreRecipients()` in `search.js` replaces `addMany()` for list load and draft restore; `?to=` links
+    still live-resolve via `addMany()`.
+  - `js/api.js`: live lookup for `.tez` / campaign slug sets `_resolverDrift` when it differs from the pin; `addr` stays
+    pinned. Garden tiles, confirm table and warning rows show a marker.
+  - Tests: `pinned.test.mjs`, `ui-d.mjs` updated for pin-not-token behaviour.

@@ -1487,6 +1487,17 @@
       content: "[!] "
     }
 
+    .nm-sub.warn,
+    .rcpt-addr.warn {
+      color: var(--ink);
+      text-transform: none;
+      letter-spacing: 0
+    }
+
+    .nm-sub.warn::before {
+      content: "[!] "
+    }
+
     #successPane {
       text-align: center
     }
