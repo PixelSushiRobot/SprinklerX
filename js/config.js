@@ -6,8 +6,8 @@
 export const NETS = {
   // `ids` are the names a wallet may report for the account's network (lower case); the wallet
   // code uses them to refuse an account that is connected to a different network.
-  shadownet: { network: 'custom', networkName: 'Shadownet', ids: ['shadownet'], rpc: 'https://rpc.shadownet.teztnets.com', api: 'https://api.shadownet.tzkt.io/v1', explorer: 'https://shadownet.tzkt.io', testnet: true },
-  mainnet: { network: 'mainnet', networkName: 'Mainnet', ids: ['mainnet'], rpc: 'https://tezos-mainnet.octez.io', explorer: 'https://tzkt.io', testnet: false },
+  shadownet: { network: 'custom', networkName: 'Shadownet', ids: ['shadownet'], label: 'Tezos Shadownet', rpc: 'https://rpc.shadownet.teztnets.com', api: 'https://api.shadownet.tzkt.io/v1', explorer: 'https://shadownet.tzkt.io', testnet: true },
+  mainnet: { network: 'mainnet', networkName: 'Mainnet', ids: ['mainnet'], label: 'Tezos Mainnet', rpc: 'https://tezos-mainnet.octez.io', explorer: 'https://tzkt.io', testnet: false },
   /* Tezos X Previewnet (the Michelson side). Not a payout network you pick: a garden with a 0x
      recipient is routed here automatically (js/route.js). The wallet network is
      { type: 'custom', name: 'tezosx-previewnet' }: it worked in Temple and Kukai web, while the

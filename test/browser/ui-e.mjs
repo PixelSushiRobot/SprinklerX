@@ -32,6 +32,6 @@ export async function l1UnchangedAfter() {
   await fresh();
   await paste(TZ);
   await page.click('#sprinkleBtn'); await page.waitForTimeout(500);
-  check('an all-tz garden still says "Paying on: Tezos" afterwards', (await text('#payingVal')) === 'Tezos mainnet', await text('#payingVal'));
+  check('an all-tz garden still says "Paying on: Tezos Mainnet" afterwards', (await text('#payingVal')) === 'Tezos Mainnet', await text('#payingVal'));
   check('...with no Tezos X lines', !(await visible('#xNote')) && !(await visible('#balRow')));
 }

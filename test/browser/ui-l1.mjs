@@ -6,7 +6,7 @@ try {
   await paste(TZ); await paste(TZ2);
   await page.fill('#amount', '10'); await page.dispatchEvent('#amount', 'input');
   await page.click('#sprinkleBtn'); await page.waitForTimeout(600);
-  check('L1: the dialog says "Paying on: Tezos"', (await text('#payingVal')) === 'Tezos mainnet', await text('#payingVal'));
+  check('L1: the dialog says "Paying on: Tezos Mainnet"', (await text('#payingVal')) === 'Tezos Mainnet', await text('#payingVal'));
   check('L1: no Tezos X lines are shown', !(await visible('#xNote')) && !(await visible('#balRow')));
   await page.click('#connectBtn'); await page.waitForTimeout(800);
   const net = await page.evaluate(() => window.__stub.clients.at(-1).network);

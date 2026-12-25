@@ -59,9 +59,9 @@ test('the original post text for an all-tz send is unchanged', () => {
 
 test('an L1 post on a test network names it, and stays short', () => {
   const shareTextForTest = grab('shareTextForTest');
-  assert.equal(shareTextForTest(1, 'Shadownet'), '1 creator, one pot, on Shadownet. 🌱');
-  assert.equal(shareTextForTest(9, 'Shadownet'), '9 creators, one pot, on Shadownet. 🌱');
-  assert.ok([...shareTextForTest(100, 'Shadownet')].length < 100);
+  assert.equal(shareTextForTest(1, 'Tezos Shadownet'), '1 creator, one pot, on Tezos Shadownet. 🌱');
+  assert.equal(shareTextForTest(9, 'Tezos Shadownet'), '9 creators, one pot, on Tezos Shadownet. 🌱');
+  assert.ok([...shareTextForTest(100, 'Tezos Shadownet')].length < 100);
 });
 
 test('the card names the test network on every route, and nothing on mainnet (owner, 19 Dec 2026)', () => {
@@ -73,7 +73,7 @@ test('the card names the test network on every route, and nothing on mainnet (ow
 });
 
 test('the longest card lines with a network note fit the 1080px card', () => {
-  for (const note of ['ON TEZOS X PREVIEWNET', 'ON ETHERLINK SHADOWNET', 'ON SHADOWNET']) {
+  for (const note of ['ON TEZOS X PREVIEWNET', 'ON ETHERLINK SHADOWNET', 'ON TEZOS SHADOWNET']) {
     const line = 'WATERED WITH 999999999.999999 XTZ ' + note;
     assert.ok(line.length * 22 * 0.6 + 68 < 1080 - 66, line + ': ' + line.length + ' chars');
   }

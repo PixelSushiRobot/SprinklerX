@@ -41,7 +41,7 @@ function postText(platform) {
 }
 function renderNetLabel() {
   const n = payNet(), el = document.getElementById('netLabel');
-  if (el) el.textContent = n.testnet ? 'try it: real search · test payouts on ' + n.networkName : 'live on Tezos mainnet';
+  if (el) el.textContent = n.testnet ? 'try it: real search · test payouts on ' + n.label : 'live on ' + n.label;
   document.querySelectorAll('#netTog button').forEach(b => b.classList.toggle('on', b.dataset.net === getPayNetKey()));
 }
 // switch the payout network at runtime — rebuilds the wallet client and drops any session
@@ -82,7 +82,7 @@ function showPicker() {
   });
 }
 /* a connected Tezos wallet on the other network than this garden needs */
-const netName = key => (NETS[key] && NETS[key].tezosx ? NETS[key].label : NETS[key] && NETS[key].testnet ? NETS[key].networkName : 'Tezos mainnet');
+const netName = key => (NETS[key] && NETS[key].label) || '';
 function mismatchNote() {
   const s = getSession();
   if (!s || s.kind !== 'tezos') return '';
@@ -285,7 +285,7 @@ async function reconcilePending(pd) {
 function renderL1WalletState() {
   // name the network, so it is clear whether this is real tez (mainnet) or a test network. The
   // Tezos X line above already says "test network"; this one used to just say "Tezos".
-  $('payingVal').textContent = payNet().testnet ? payNet().networkName : 'Tezos mainnet';
+  $('payingVal').textContent = payNet().label;
   setXLines(); setBalanceRow(null);
   const ready = recipientsReady(), note = $('confirmNote');
   // the last address just resolved: now the exact plan can be built and the table shows it
@@ -294,7 +294,7 @@ function renderL1WalletState() {
   // KT1 = smart contract; a mainnet contract isn't originated on a testnet, so a
   // test payout to it fails simulation before signing. Catch it here with a clear msg.
   const badKT = payNet().testnet ? creators.find(c => c.addr && c.addr.startsWith('KT1')) : null;
-  const ktNote = 'Contract (KT1) addresses only exist on mainnet — switch to Mainnet to send here, or remove it to test on ' + payNet().networkName + '.';
+  const ktNote = 'Contract (KT1) addresses only exist on Tezos Mainnet — switch to Tezos Mainnet to send here, or remove it to test on ' + payNet().label + '.';
   if (walletAddr) {
     $('walletK').textContent = 'From';
     $('walletVal').textContent = fromLabel();
@@ -620,7 +620,7 @@ async function doSprinkle() {
   settleSend();
   setLastHash(hash);
   setShareOpHash(hash);
-  const testNet = payNet().testnet ? payNet().networkName : '';
+  const testNet = payNet().testnet ? payNet().label : '';
   shareText = testNet ? shareTextForTest(creators.length, testNet) : shareTextFor(creators.length);
   $('successLead').textContent = potText + ' XTZ, sprinkled across ' + countWord() + (creators.length === 1 ? ' creator' : ' creators') + (testNet ? ' on ' + testNet + '.' : '.');
   $('txLink').href = payNet().explorer + '/' + hash; $('txLink').style.display = '';

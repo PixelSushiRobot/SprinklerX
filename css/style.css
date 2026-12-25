@@ -1441,10 +1441,14 @@
     }
 
     @container (max-width: 310px) {
-      #netRow.xnet {
+      #netRow {
         align-items: stretch;
         flex-direction: column;
         gap: var(--sp-2)
+      }
+
+      #netRow .seg {
+        align-self: flex-end
       }
 
       #netRow .xnet-switcher {
@@ -1471,7 +1475,8 @@
       background: transparent;
       color: var(--dim);
       border: none;
-      cursor: pointer
+      cursor: pointer;
+      white-space: nowrap
     }
 
     .seg button+button {

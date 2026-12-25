@@ -27,6 +27,9 @@ test('defaults: L1 mainnet and Tezos X Etherlink Mainnet; testnets via `t`', () 
   assert.equal(NETS.shadownet.api, 'https://api.shadownet.tzkt.io/v1');
   assert.equal(NETS.mainnet.network, 'mainnet');
   assert.equal(NETS.mainnet.testnet, false);
+  assert.equal(NETS.mainnet.label, 'Tezos Mainnet');
+  assert.equal(NETS.shadownet.label, 'Tezos Shadownet');
+  assert.equal(NETS.shadownet.networkName, 'Shadownet');   // wallet name, not the display label
 });
 
 test('Previewnet uses the wallet network that worked in Temple and Kukai web', () => {

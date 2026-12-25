@@ -289,19 +289,19 @@ Search and resolution only have data on **mainnet** — objkt, hack.tez, Teztree
 and Tezos Domains are all mainnet catalogs. So search always runs against
 mainnet.
 
-Payouts **default to Mainnet** — real tez, real transfers. Gardens with a **`0x`
+Payouts **default to Tezos Mainnet** — real tez, real transfers. Gardens with a **`0x`
 recipient** (or an **EVM payer**) go through Tezos X on **Etherlink Mainnet** by
 default (`TEZOSX_DEFAULT_KEY` in `js/config.js`).
 
-The Shadownet test network is still built in for L1, but the network toggle is a
+Tezos Shadownet is still built in for L1, but the network toggle is a
 **hidden setting**: press **`t`** (anywhere outside a text field) to reveal the
-**Network** row in the confirm dialog — *Shadownet · test / Mainnet · real* for
-all-`tz` gardens, or the Tezos X dropdown (Previewnet, Etherlink Shadownet,
+**Network** row in the confirm dialog — *Tezos Shadownet / Tezos Mainnet* for
+all-`tz` gardens, or the Tezos X dropdown (Tezos X Previewnet, Etherlink Shadownet,
 Etherlink Mainnet) when the route is Tezos X. Switching rebuilds the wallet client and drops
 the current session, so you reconnect on the newly selected network; the success
 link and footer follow the choice automatically.
 
-To test on Shadownet, press `t`, switch to Shadownet, point your wallet at the
+To test on Tezos Shadownet, press `t`, switch to Tezos Shadownet, point your wallet at the
 custom RPC `https://rpc.shadownet.teztnets.com`, and fund it from
 `https://faucet.shadownet.teztnets.com`. The default payout network is the
 `payNetKey` value at the top of `js/config.js`.
