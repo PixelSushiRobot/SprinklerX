@@ -63,13 +63,9 @@ export const NETS = {
     enabled: true,
     contract: 'KT1BnEzWJZeuUqNUuNCLDPPGHgjkxQUtHzea'
   },
-  /* Etherlink Mainnet (the Michelson side): REAL tez. Prepared, not live (24 Dec 2026): `enabled: false` and no
-     `contract`, so it is not in TEZOSX_KEYS, setTezosxKey refuses it, and routeFor would block it anyway. To turn it on:
-     deploy SprinklerTz here (`npm run deploy -- etherlink` in contracts/, then `--verify`), set `contract`, then
-     `enabled: true`. An independent audit is recommended but not required to start this prep.
-     Endpoints: docs.etherlink.com, network information (Michelson, EVM), checked 24 Dec: chain id `NetXohUVN5QWR4f`,
-     protocol PsUshuai, and the gateway KT18oDJ… that sprinkler_tz.tz calls has the same %call_evm type as on Shadownet.
-     No faucet: tez comes over the bridge. The wallet network name is unconfirmed: check how Temple and Kukai report it. */
+  /* Etherlink Mainnet (the Michelson side): REAL tez. Live (25 Dec 2026): deployed, `--verify` matches pin.
+     Default route stays Previewnet until owner smoke-tests and may change `TEZOSX_KEY`. No faucet — bridge.
+     Wallet `ids`: confirm on first connect (docs/ETHERLINK_MAINNET.md). */
   etherlink: {
     network: 'custom', networkName: 'etherlink-mainnet', ids: ['etherlink-mainnet', 'etherlink'],
     label: 'Etherlink',
@@ -84,12 +80,13 @@ export const NETS = {
     bridge: 'https://bridge.etherlink.com/tezos',
     testnet: false,
     tezosx: true,
-    enabled: false
+    enabled: true,
+    contract: 'KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST'
   }
 };
 /* The network a garden with a 0x recipient is paid on. Previewnet unless the hidden "Tezos X" toggle picks another.
    `export let`: modules that import TEZOSX_KEY see the current value (an ES module live binding).
-   Only an enabled Tezos X network can be picked (24 Dec 2026: the prepared mainnet entry stays out until it is turned on). */
+   Any enabled Tezos X network can be picked in the hidden row (`t`). */
 export let TEZOSX_KEY = 'previewnet';
 export const TEZOSX_KEYS = Object.keys(NETS).filter(k => NETS[k].tezosx && NETS[k].enabled);
 export const setTezosxKey = key => { if (TEZOSX_KEYS.includes(key)) TEZOSX_KEY = key; };

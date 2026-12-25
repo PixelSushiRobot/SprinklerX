@@ -80,42 +80,43 @@ test('Etherlink Shadownet: deployed contract, its own chain, and the endpoints f
   assert.notEqual(n.evmChainId, NETS.previewnet.evmChainId);
 });
 
-test('the Tezos X network: Previewnet by default, switchable only to another Tezos X network', () => {
-  assert.deepEqual(TEZOSX_KEYS, ['previewnet', 'etherlink-shadownet']);
+test('the Tezos X network: Previewnet by default, switchable to any enabled Tezos X network', () => {
+  assert.deepEqual(TEZOSX_KEYS, ['previewnet', 'etherlink-shadownet', 'etherlink']);
   try {
     setTezosxKey('etherlink-shadownet');
     assert.equal(TEZOSX_KEY, 'etherlink-shadownet');   // a live binding: importers see the switch
     assert.equal(tezosxNet(), NETS['etherlink-shadownet']);
     assert.equal(routeLabel('tezosx'), 'Etherlink Shadownet');
+    setTezosxKey('etherlink');
+    assert.equal(tezosxNet(), NETS.etherlink);
+    assert.equal(routeLabel('tezosx'), 'Etherlink');
     for (const bad of ['mainnet', 'shadownet', 'nope', undefined]) {
       setTezosxKey(bad);
-      assert.equal(tezosxNet(), NETS['etherlink-shadownet'], String(bad));   // ignored: not a Tezos X network
+      assert.equal(tezosxNet(), NETS.etherlink, String(bad));   // ignored: not a Tezos X network
     }
   } finally { setTezosxKey('previewnet'); }
   assert.equal(tezosxNet(), NETS.previewnet);
   assert.equal(routeLabel('tezosx'), 'Tezos X Previewnet');
 });
 
-test('Etherlink Mainnet is prepared but switched off: it cannot be picked or paid on (24 Dec 2026)', () => {
+test('Etherlink Mainnet: deployed contract, endpoints, pickable when enabled (25 Dec 2026)', () => {
   const n = NETS.etherlink;
-  assert.equal(n.tezosx, true); assert.equal(n.testnet, false);
-  assert.equal(n.enabled, false);
-  assert.equal(n.contract, undefined);   // set after mainnet deploy + verify
-  assert.equal(deployments.networks.etherlink, undefined);
-  assert.ok(!TEZOSX_KEYS.includes('etherlink'));
-  try {
-    setTezosxKey('etherlink');
-    assert.equal(tezosxNet(), NETS.previewnet);   // refused: still Previewnet
-  } finally { setTezosxKey('previewnet'); }
-  // even if it were picked, a 0x garden is blocked, not sent
-  const r = routeFor([{ kind: 'evm', addr: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', name: 'a' }], n, 'tezos');
-  assert.equal(r.route, null);
-  // the endpoints from docs.etherlink.com (Michelson and EVM network information, read 24 Dec 2026)
+  assert.equal(n.contract, deployments.networks.etherlink.address);
+  assert.equal(n.tezosx, true); assert.equal(n.testnet, false); assert.equal(n.enabled, true);
+  assert.equal(n.label, 'Etherlink');
+  assert.equal(n.network, 'custom'); assert.deepEqual(n.ids, ['etherlink-mainnet', 'etherlink']);
   assert.equal(n.rpc, 'https://michelson.etherlink.mainnet.octez.io');
   assert.equal(n.api, 'https://api.etherlink.tzkt.io/v1');
   assert.equal(n.evmRpc, 'https://node.mainnet.etherlink.com');
   assert.equal(n.evmChainId, 42793);
   assert.equal(n.evmGateway, '0xff00000000000000000000000000000000000007');
-  assert.equal(n.faucet, undefined);   // real tez: no faucet
+  assert.equal(n.faucet, undefined);
   assert.match(n.bridge, /^https:\/\/bridge\.etherlink\.com\//);
+  assert.ok(TEZOSX_KEYS.includes('etherlink'));
+  try {
+    setTezosxKey('etherlink');
+    assert.equal(tezosxNet(), NETS.etherlink);
+  } finally { setTezosxKey('previewnet'); }
+  const r = routeFor([{ kind: 'evm', addr: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', name: 'a' }], n, 'tezos');
+  assert.equal(r.route, 'tezosx');
 });

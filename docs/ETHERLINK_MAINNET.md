@@ -2,7 +2,7 @@
 
 Real XTZ on the Michelson side. The app stays on Tezos X Previewnet until you deploy SprinklerTz on Etherlink Mainnet, wire `js/config.js`, and smoke-test wallets. An independent audit is **recommended**, not a gate.
 
-**Repo state:** `NETS.etherlink` is prepared with endpoints and `enabled: false`. `contracts/lib.mjs` includes an `etherlink` deploy target. Preflight checks the node without a key.
+**Repo state (25 Dec 2026):** SprinklerTz on Etherlink Mainnet at **`KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST`** (`--verify` OK). `NETS.etherlink.enabled` is true in `js/config.js`. Default `TEZOSX_KEY` is still Previewnet until smoke tests pass.
 
 ---
 

@@ -11,6 +11,11 @@
       "address": "KT1BnEzWJZeuUqNUuNCLDPPGHgjkxQUtHzea",
       "operation": "ooZhB2V9p8HKerP8Z5NN2wKQ4QhCfETsR61Y5gkqVCXz1VVebfC",
       "deployedAt": "2026-12-22T23:40:03.954Z"
+    },
+    "etherlink": {
+      "address": "KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST",
+      "operation": "ooHYPDgc4tiBMEGEY9M9LFWMNNdhdCPdAg2k1BTV5k2kbfiJ5fy",
+      "deployedAt": "2026-12-25T07:08:29.579Z"
     }
   }
 }
