@@ -537,7 +537,12 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
 - [ ] **Etherlink mainnet** (audit recommended, not a gate):
       - [x] Deploy + `--verify` (25 Dec 2026): `KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST`, op
         `ooHYPDgc4tiBMEGEY9M9LFWMNNdhdCPdAg2k1BTV5k2kbfiJ5fy`; `deployments.json` + `js/config.js` enabled.
-      - [ ] Smoke sends on live site: wallet `ids` check, then small sends per **`docs/ETHERLINK_MAINNET.md`** phase F.
+      - [x] **Temple smoke on Etherlink** (25 Dec 2026, live site):
+            [op `onwiZNsN5hW4LuCDXCD72kkgpq56kHqZfNCTqCDE3Bp69Eq6F7P`](https://etherlink.tzkt.io/onwiZNsN5hW4LuCDXCD72kkgpq56kHqZfNCTqCDE3Bp69Eq6F7P),
+            level 61246863, **applied**: 0.1 tez pot, one `0x` recipient (`0xE1d2eC2E…0BA`), `%split` on
+            `KT1AEod8…` then internal `%call_evm` to the gateway; baker fee 1169 mutez from `tz1ghSu5…c9xx`.
+            Wallet `ids` for Etherlink Michelson were accepted (no mismatch in the dialog).
+      - [ ] Optional: `tz`-only and mixed gardens on Etherlink; EVM wallet (chain 42793) through the gateway.
 - [x] Real all-`tz` send on Tezos L1 mainnet (owner, 24 Dec 2026, "same as before when we ported from Sprinkler"):
       op `oojPm3cAwEwpX5dfmmZCA5TK5miCMaaXpCbqUBNYfX8ZKx55564`, level 16384734, applied: 0.1 tez from
       `tz1ghSu5…c9xx` to `tz2EUKZs…j7hC`, fee 642 mutez. One recipient, so one transfer in the batch; a multi-recipient
