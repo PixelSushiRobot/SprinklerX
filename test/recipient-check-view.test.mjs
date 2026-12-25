@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recipientCheckView } from '../js/tezosx.js';
+import { recipientCheckView, evmRecipientCheckTag } from '../js/tezosx.js';
 
 const REFUSER = '0x2306c83638bECFf7F567d5b330602D0dDb5780af';
 const GOOD = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
@@ -55,4 +55,14 @@ test('refusing wins over unknown', () => {
 
 test('all clear: nothing to show', () => {
   assert.deepEqual(recipientCheckView(done(), plan([tz, good])), { block: false, loading: false, note: '', warn: '' });
+});
+
+test('SX-08: a check tagged for another network or plan is treated as still loading', () => {
+  const p = plan([tz, good]);
+  const tag = evmRecipientCheckTag(p, 'previewnet', 'https://evm.previewnet.example');
+  const stale = { ...done(), tag: 'etherlink-shadownet|https://other.example|' + `${GOOD.toLowerCase()}:1` };
+  const v = recipientCheckView(stale, p, tag);
+  assert.equal(v.block, true);
+  assert.equal(v.loading, true);
+  assert.match(v.note, /Checking/);
 });

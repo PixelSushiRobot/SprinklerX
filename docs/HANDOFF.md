@@ -599,6 +599,9 @@ SX-05, `?op=`.
   - After a successful sprinkle, `setShareOpHash` makes `shareURL()` emit `?op=<hash>` instead of `?to=`. Loading
     `?op=` calls `loadFromOp()` (addresses from chain, equal split, pot blank). Hand-written `?to=` links unchanged.
   - `js/oplink.js`, `recipientsFromSplitOperation` / `recipientsFromL1Operation` in `js/chain.js`. Tests: `oplink.test.mjs`.
-- [ ] **SX-06, revalidate recipients in the frozen plan** (CI not yet run):
+- [x] **SX-06, revalidate recipients in the frozen plan** (commit `9022533`, CI passed):
   - `js/plan.js` `validateRecipient()` at the end of `buildPlan()`: EIP-55 0x, tz/KT1 shape, no zero address, no
     duplicates after canonicalization. Tests in `plan.test.mjs`.
+- [ ] **SX-08, stale 0x pre-check on network/plan change** (CI not yet run):
+  - `evmRecipientCheckTag()` and dialog generation in `js/overlay.js`; `recipientCheckView` ignores mismatched tags.
+    Tests in `recipient-check-view.test.mjs`.

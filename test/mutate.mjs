@@ -85,6 +85,7 @@ const MUTANTS = [
   // what the dialog says about it (recipientCheckView in js/tezosx.js)
   ['js/tezosx.js', 'if (!check) return { block: true,', 'if (!check) return { block: false,', 'allow sending while the check is still running'],
   ['js/tezosx.js', "block: true, loading: false, warn: '',", "block: false, loading: false, warn: '',", 'allow sending to a refusing recipient'],
+  ['js/tezosx.js', 'if (check.tag && expectTag && check.tag !== expectTag)', 'if (false)', 'ignore a stale 0x pre-check from another network'],
   ['js/tezosx.js', "block: false, loading: false, note: '',\n      warn: `[!] Couldn't", "block: true, loading: false, note: '',\n      warn: `[!] Couldn't", 'block a garden because the node could not answer'],
   ['js/tezosx.js', 'x.addr.toLowerCase() === String(addr).toLowerCase()', 'x.addr === addr', 'lose the name of a refusing recipient when the case differs'],
   // the EVM wallet transaction (js/evmtx.js)

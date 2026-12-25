@@ -3,7 +3,7 @@ import { avatarSVG } from './avatar.js';
 import { NETS, TZKT, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY, TEZOSX_KEYS, setTezosxKey } from './config.js';
 import { creators, full, computeSplit, setLastHash, countWord } from './state.js';
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
-import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, shortNote, recipientCheckView, explainSendError, refusedBeforeSending, execute as executeX } from './tezosx.js';
+import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, shortNote, recipientCheckView, evmRecipientCheckTag, explainSendError, refusedBeforeSending, execute as executeX } from './tezosx.js';
 import { checkEvmRecipients } from './evmcheck.js';
 import { getSession, onSession, adoptTezos } from './session.js';
 import { renderPicker, sessionLabel, addFailedText, isRainbow, isMetaMask, rainbowTips } from './walletbar.js';
@@ -101,8 +101,10 @@ export function syncConfirmReady() { if ($('overlay').classList.contains('show')
    A garden with a 0x recipient is not paid by the L1 batch below: it goes to SprinklerTz on Tezos
    X in one transaction (js/route.js decides, js/tezosx.js does the work). Everything under
    `xState` belongs to that route; the L1 code paths further down are untouched. */
-let xState = null;   // { plan, key, balance, warn, rcpt } while the dialog is open on the Tezos X route, else null
+let xState = null;   // { plan, key, balance, warn, rcpt, rcptGen } while the dialog is open on the Tezos X route, else null
+let xRcptCheckGen = 0;
 const onX = () => !!xState;
+const xRcptTag = () => xState && evmRecipientCheckTag(xState.plan, TEZOSX_KEY, tezosxNet().evmRpc);
 function setXLines({ note = '' } = {}) {
   const n = $('xNote'); n.textContent = note; n.style.display = note ? '' : 'none';
 }
@@ -113,12 +115,12 @@ function setXWarn(rv) {
 }
 /* Ask the EVM node whether each 0x recipient can take its share (js/evmcheck.js). Runs once per
    plan, needs no wallet, and never throws: a failed lookup comes back as "unknown". */
-async function loadRcptCheck() {
-  if (!xState) return;
-  const key = xState.key, plan = xState.plan;
-  const res = await checkEvmRecipients(plan.recipients, { rpc: tezosxNet().evmRpc });
-  if (!xState || xState.key !== key) return;      // the dialog moved on while this was loading
-  xState.rcpt = res;
+async function loadRcptCheck(gen) {
+  if (!xState || xState.rcptGen !== gen) return;
+  const plan = xState.plan, net = tezosxNet(), tag = evmRecipientCheckTag(plan, TEZOSX_KEY, net.evmRpc);
+  const res = await checkEvmRecipients(plan.recipients, { rpc: net.evmRpc });
+  if (!xState || xState.rcptGen !== gen) return;   // network, plan or dialog generation moved on
+  xState.rcpt = { ...res, tag };
   markRefusingRows(res.refusing);
   renderWalletState();
 }
@@ -177,7 +179,7 @@ function renderXWalletState() {
   $('payingVal').textContent = net.label;
   const ready = recipientsReady();
   // a refusing 0x recipient is named whether or not a wallet is connected
-  const rv = recipientCheckView(xState.rcpt, plan), refused = rv.block && !rv.loading;
+  const rv = recipientCheckView(xState.rcpt, plan, xRcptTag()), refused = rv.block && !rv.loading;
   setXWarn(rv);
   if (!walletAddr) {
     showPicker();
@@ -331,7 +333,8 @@ async function openXOverlay(route) {
     return;
   }
   const plan = built.plan;
-  xState = { plan, key: planKey(plan), balance: undefined, warn: xWarnings(plan, creators), rcpt: undefined, chainOk: undefined };
+  const rcptGen = ++xRcptCheckGen;
+  xState = { plan, key: planKey(plan), balance: undefined, warn: xWarnings(plan, creators), rcpt: undefined, chainOk: undefined, rcptGen };
   $('rcptAmt').textContent = formatMutez(plan.potMutez) + ' XTZ';
   $('rcptAcross').textContent = plan.recipients.length + (plan.recipients.length === 1 ? ' recipient' : ' recipients') + ' · one transaction';
   $('confirmBtn').textContent = 'sprinkle ' + formatMutez(plan.potMutez) + ' XTZ';
@@ -350,7 +353,7 @@ async function openXOverlay(route) {
   $('confirmPane').style.display = ''; $('successPane').style.display = 'none';
   $('overlay').classList.add('show');
   renderWalletState();
-  loadRcptCheck();     // in parallel with the wallet lookup below; the send stays off until it is back
+  loadRcptCheck(rcptGen);     // in parallel with the wallet lookup below; the send stays off until it is back
   // a Tezos account the wallet already has is only reused if the wallet reports it on Tezos X
   if (!payer() && !(getSession() && getSession().kind === 'evm')) await adoptTezos(TEZOSX_KEY);
   if (!xState || xState.key !== planKey(plan)) return;
@@ -440,7 +443,7 @@ let xSending = false;
 async function doSprinkleX() {
   if (!xState || !walletAddr || xSending) return;
   if (pendingSend()) { renderWalletState(); return; }   // an earlier send may be in flight: never send again (SX-01)
-  if (recipientCheckView(xState.rcpt, xState.plan).block) return;   // still checking, or a 0x recipient refuses
+  if (recipientCheckView(xState.rcpt, xState.plan, xRcptTag()).block) return;   // still checking, stale, or a 0x refuses
   xSending = true;
   const net = tezosxNet(), btn = $('confirmBtn'), label = btn.textContent, err = $('sprinkleErr');
   const p = payer(), evm = !!p && p.kind === 'evm';

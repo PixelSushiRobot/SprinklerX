@@ -53,17 +53,27 @@ export function destinationNote(plan) {
   return `${where} Tez sent to a tz address arrives in that address's account on ${xName()}, not on Tezos L1.`;
 }
 
+/* Fingerprint for an in-flight or finished 0x pre-check (SX-08): Tezos X network, EVM RPC, and
+   each EVM recipient's address and share. Stale async results with a different tag are ignored. */
+export function evmRecipientCheckTag(plan, netKey, evmRpc) {
+  const evm = (plan && plan.recipients || []).filter(r => r && r.kind === 'evm');
+  const body = evm.map(r => `${String(r.addr).toLowerCase()}:${r.mutez}`).join('|');
+  return `${netKey || ''}|${evmRpc || ''}|${body}`;
+}
+
 /* What the dialog says about the 0x pre-check (js/evmcheck.js), as data the overlay draws.
-   `check` is undefined while it runs, else the object from checkEvmRecipients().
+   `check` is undefined while it runs, else the object from checkEvmRecipients() (plus optional `tag`).
      block: keep the send button off. True while checking, and when a recipient refuses.
      note:  the line under the button when blocked ('' otherwise).
      warn:  an advisory line for the warnings box ('' if none). Never blocks.
    A recipient the node could not answer for is only a warning: a flaky node must not stop a valid
    garden, and the wallet's own refusal (explainSendError) is still there behind it. */
-export function recipientCheckView(check, plan) {
+export function recipientCheckView(check, plan, expectTag = null) {
   const evm = plan.recipients.filter(r => r.kind === 'evm');
   if (!evm.length) return { block: false, loading: false, note: '', warn: '' };
-  if (!check) return { block: true, loading: true, note: 'Checking that each EVM creator can receive tez…', warn: '' };
+  const checking = { block: true, loading: true, note: 'Checking that each EVM creator can receive tez…', warn: '' };
+  if (!check) return checking;
+  if (check.tag && expectTag && check.tag !== expectTag) return checking;
   const label = addr => {
     const r = evm.find(x => x.addr.toLowerCase() === String(addr).toLowerCase());
     const s = shortAddr(addr);
