@@ -658,23 +658,27 @@ renderNetLabel();
    Network row stays out of the confirm dialog until you press "t" (a testing
    affordance for switching to Shadownet). Ignored while typing in a field. */
 let netShown = false;
-/* The Tezos X network, under the same hidden "t" (owner, 22 Dec 2026): Tezos X Previewnet by default, or Etherlink
-   Shadownet Testnet. The row (#txRow) is in index.html, after the payout Network row; its buttons carry the
-   js/config.js keys in data-tx. Picking one rebuilds an open dialog, so its route, plan, contract and balance are for
-   the new network; a wallet connected for the other one is shown as such (mismatchNote, or the EVM "switch
-   network" line). A button whose key is not a Tezos X network does nothing (setTezosxKey ignores it). */
-function renderTxTog() { document.querySelectorAll('#txTog button').forEach(b => b.classList.toggle('on', b.dataset.tx === TEZOSX_KEY)); }
+/* The Tezos X network, under the same hidden "t" (dev only, like L1 Shadownet/Mainnet): a dropdown (#txTog) lists
+   every enabled Tezos X entry in js/config.js. Picking one rebuilds an open dialog so route, plan, contract and
+   balance match the new network. */
+let txTogBound = false;
+function renderTxTog() {
+  const sel = document.querySelector('#txTog');
+  if (sel && TEZOSX_KEYS.includes(TEZOSX_KEY)) sel.value = TEZOSX_KEY;
+}
 function buildTxTog() {
-  const seg = document.querySelector('#txTog');
-  if (!seg) return;
-  seg.replaceChildren(...TEZOSX_KEYS.map(key => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.tx = key;
-    b.textContent = NETS[key].label || key;
-    b.onclick = () => setTezosxNet(key);
-    return b;
+  const sel = document.querySelector('#txTog');
+  if (!sel) return;
+  sel.replaceChildren(...TEZOSX_KEYS.map(key => {
+    const o = document.createElement('option');
+    o.value = key;
+    o.textContent = NETS[key].label || key;
+    return o;
   }));
+  if (!txTogBound) {
+    txTogBound = true;
+    sel.addEventListener('change', () => setTezosxNet(sel.value));
+  }
   renderTxTog();
 }
 function setTezosxNet(key) {

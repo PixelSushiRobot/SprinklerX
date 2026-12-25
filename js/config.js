@@ -39,7 +39,7 @@ export const NETS = {
     contract: 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK'
   },
   /* Etherlink Shadownet Testnet (the Michelson side), the testnet that tracks the Etherlink Mainnet kernel. A hidden
-     test option (owner, 22 Dec 2026): press "t" in the dialog, then pick it in the "Tezos X" row (index.html #txTog, data-tx = this key). Same SprinklerTz code
+     test option (owner, 22 Dec 2026): press "t" in the dialog, then pick in the Tezos X dropdown (#txTog). Same SprinklerTz code
      (deployed 22 Dec, `--verify` matches the pin, contracts/test.mjs 19/19). Endpoints from docs.etherlink.com,
      network information (Michelson and EVM). No Kukai web build is known for it, so Kukai is not redirected. */
   'etherlink-shadownet': {

@@ -1321,7 +1321,27 @@
       font-size: var(--fs-sm);
       font-weight: 600;
       text-align: right;
-      word-break: break-all
+      word-break: break-all;
+      flex: 1;
+      min-width: 0
+    }
+
+    /* Hidden dev row: Tezos X test/main networks — a select avoids cramped segment buttons (3+ networks). */
+    .rcpt-row select.net-sel {
+      display: block;
+      width: 100%;
+      max-width: 14rem;
+      margin-left: auto;
+      font: inherit;
+      font-size: var(--fs-2xs);
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: none;
+      color: var(--ink);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      padding: var(--sp-1) var(--sp-2);
+      cursor: pointer
     }
 
     .seg {

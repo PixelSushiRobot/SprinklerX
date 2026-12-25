@@ -542,7 +542,10 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
             level 61246863, **applied**: 0.1 tez pot, one `0x` recipient (`0xE1d2eC2E…0BA`), `%split` on
             `KT1AEod8…` then internal `%call_evm` to the gateway; baker fee 1169 mutez from `tz1ghSu5…c9xx`.
             Wallet `ids` for Etherlink Michelson were accepted (no mismatch in the dialog).
-      - [ ] Optional: `tz`-only and mixed gardens on Etherlink; EVM wallet (chain 42793) through the gateway.
+      - [x] **MetaMask smoke on Etherlink** (25 Dec 2026, EVM → `tz`): [tx
+            `0x0cfb887c…2bca2`](https://explorer.etherlink.com/tx/0x0cfb887ca8a147a156219e3f357359f29e9234553018d57f30a4d911add2bca2),
+            chain 42793, gateway `0xff…07` → `KT1AEod8…` `%split`, value 0.1 XTZ (the core EVM-wallet goal on mainnet).
+      - [ ] Optional: mixed `tz`+`0x` garden on Etherlink mainnet; more wallet brands.
 - [x] Real all-`tz` send on Tezos L1 mainnet (owner, 24 Dec 2026, "same as before when we ported from Sprinkler"):
       op `oojPm3cAwEwpX5dfmmZCA5TK5miCMaaXpCbqUBNYfX8ZKx55564`, level 16384734, applied: 0.1 tez from
       `tz1ghSu5…c9xx` to `tz2EUKZs…j7hC`, fee 642 mutez. One recipient, so one transfer in the batch; a multi-recipient
