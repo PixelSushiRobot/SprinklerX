@@ -8,7 +8,7 @@ import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { splitOperation, assertOperationMatchesPlan } from './micheline.js';
 import { chooseRoute } from './route.js';
 import { isOperationHash } from './chain.js';
-import { tezosxNet } from './config.js';
+import { tezosxNet, payNet } from './config.js';
 const xName = () => tezosxNet().label;   // the chosen Tezos X network's own name (js/config.js)
 
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
@@ -28,29 +28,32 @@ export function warnings(plan, creators) {
   const out = [];
   const byId = new Map(creators.map(c => [c.id, c]));
   const unnamed = plan.recipients.filter(r => r.name === shortAddr(r.addr));
-  if (unnamed.length) {
-    out.push(`[!] ${unnamed.length} ${unnamed.length === 1 ? 'recipient has' : 'recipients have'} no name — double-check ${unnamed.length === 1 ? 'that address' : 'those addresses'}.`);
-  }
   // an all-lowercase or all-uppercase 0x carries no checksum, so a typo in it cannot be detected
   const unchecked = plan.recipients.filter(r => r.kind === 'evm' && byId.get(r.id) && byId.get(r.id).checksummed === false);
-  if (unchecked.length) {
-    out.push(`[!] ${unchecked.length === 1 ? 'A 0x address is' : unchecked.length + ' 0x addresses are'} in a single letter case, so a typo could not be detected. Check ${unchecked.length === 1 ? 'it' : 'them'} character by character.`);
-  }
+  const both = unnamed.filter(r => unchecked.some(u => u.addr.toLowerCase() === r.addr.toLowerCase()));
+  const unnamedOnly = unnamed.filter(r => !both.includes(r));
+  const uncheckedOnly = unchecked.filter(r => !both.some(b => b.addr.toLowerCase() === r.addr.toLowerCase()));
+  if (both.length === 1) out.push(`[!] Check ${shortAddr(both[0].addr)}: no name, and no checksum to catch a typo.`);
+  else if (both.length > 1) out.push(`[!] ${both.length} creators have no name and no checksum. Check those addresses.`);
+  if (unnamedOnly.length === 1) out.push(`[!] Check ${shortAddr(unnamedOnly[0].addr)}: no name.`);
+  else if (unnamedOnly.length > 1) out.push(`[!] ${unnamedOnly.length} creators have no name. Check those addresses.`);
+  if (uncheckedOnly.length === 1) out.push(`[!] ${shortAddr(uncheckedOnly[0].addr)} has no checksum. A typo could go unnoticed.`);
+  else if (uncheckedOnly.length > 1) out.push(`[!] ${uncheckedOnly.length} 0x addresses have no checksum. A typo could go unnoticed.`);
   const least = plan.recipients.reduce((m, r) => (r.mutez < m ? r.mutez : m), plan.potMutez);
-  if (least < 100_000n) out.push(`[!] smallest share is ${formatMutez(least)} XTZ.`);
+  if (least < 100_000n) out.push(`[!] Smallest share is ${formatMutez(least)} XTZ.`);
   const drifted = creators.filter(c => c._resolverDrift);
   if (drifted.length) out.push(`[!] ${drifted.length} ${drifted.length === 1 ? 'name/campaign now points elsewhere' : 'names/campaigns now point elsewhere'} — payment uses each saved address (see the table).`);
   return out;
 }
 
-/* One neutral line saying where the money lands. It is the same for every Tezos X garden, because
-   the tz recipients are paid on Tezos X too, not on Tezos L1. */
+/* Where tz recipients land on the Tezos X route. All-0x gardens need no extra line: Paying on
+   already names the network. Test networks also say the tez does not go to the L1 payout network. */
 export function destinationNote(plan) {
-  const nEvm = plan.recipients.filter(r => r.kind === 'evm').length;
-  const where = nEvm === plan.recipients.length
-    ? `Everyone here is paid on ${xName()}.`
-    : `${nEvm} of the ${plan.recipients.length} creators have EVM addresses. Everyone is paid on ${xName()}.`;
-  return `${where} Tez sent to a tz address arrives in that address's account on ${xName()}, not on Tezos L1.`;
+  if (!plan.recipients.some(r => r.kind !== 'evm')) return '';
+  const x = xName();
+  return tezosxNet().testnet
+    ? `tz addresses here are paid on ${x}, not ${payNet().label}.`
+    : `tz addresses here are paid on ${x}.`;
 }
 
 /* Fingerprint for an in-flight or finished 0x pre-check (SX-08): Tezos X network, EVM RPC, and
@@ -84,14 +87,14 @@ export function recipientCheckView(check, plan, expectTag = null) {
     const one = refusing.length === 1;
     return {
       block: true, loading: false, warn: '',
-      note: `${one ? 'This 0x address' : 'These 0x addresses'} can't receive tez, so the whole send would fail and no one would be paid: ${refusing.map(label).join(', ')}. Remove ${one ? 'it' : 'them'} to continue.`,
+      note: `${one ? 'This 0x address' : 'These 0x addresses'} can't receive tez: ${refusing.map(label).join(', ')}. Remove ${one ? 'it' : 'them'} to continue.`,
     };
   }
   if (unknown.length) {
     const one = unknown.length === 1;
     return {
       block: false, loading: false, note: '',
-      warn: `[!] Couldn't check whether ${one ? '1 EVM creator' : unknown.length + ' EVM creators'} can receive tez. If ${one ? 'it' : 'one'} can't, your wallet will refuse the send and nothing will be paid.`,
+      warn: `[!] Couldn't check whether ${one ? '1 EVM creator' : unknown.length + ' EVM creators'} can receive tez.`,
     };
   }
   return { block: false, loading: false, note: '', warn: '' };
@@ -181,7 +184,7 @@ export function explainSendError(e) {
   // This runs while the user is already looking at a failure, so it must never throw itself: an error
   // object with a throwing getter, or one nobody foresaw, still gets the plain fallback message.
   try { return explainSendErrorUnsafe(e); }
-  catch (_) { return 'The wallet reported an error and returned no transaction, so nothing is known to have been sent. Try again, or see the browser console for details.'; }
+  catch (_) { return 'The wallet reported an error, so nothing is known to have been sent. Try again.'; }
 }
 function explainSendErrorUnsafe(e) {
   if (e && e.code === 'WRONG_NETWORK') return `That wallet account is on a different network. Switch it to ${xName()} in the wallet.`;
@@ -203,7 +206,7 @@ function explainSendErrorUnsafe(e) {
   if (/PARAMETERS_INVALID/i.test(t)) {
     return "Your wallet refused this and didn't say why. Your balance looked enough, so a likely cause is a recipient that can't receive tez, such as an EVM smart contract. No transaction was reported, so nothing is known to have been sent.";
   }
-  return 'The wallet reported an error and returned no transaction, so nothing is known to have been sent. Try again, or see the browser console for details.';
+  return 'The wallet reported an error, so nothing is known to have been sent. Try again.';
 }
 
 const isCancel = e => !!e && (e.errorType === 'ABORTED_ERROR' || /abort|reject|cancel|denied/i.test(String(e.message || '')));

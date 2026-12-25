@@ -110,7 +110,7 @@ try {
   check('dialog: "From" shows the wallet name', (await text('#walletVal')).includes('Testwallet'), await text('#walletVal'));
   check('dialog: the balance is read from the EVM node', (await text('#balVal')).startsWith('5 XTZ'), await text('#balVal'));
   check('dialog: send is enabled', !(await btnOff()), await text('#confirmNote'));
-  check('dialog: mainnet wording on the confirm note', (await text('#confirmNote')) === 'Your wallet signs. Your XTZ stays yours.', await text('#confirmNote'));
+  check('dialog: mainnet leaves the ready note empty', (await text('#confirmNote')) === '', await text('#confirmNote'));
   await page.click('#confirmBtn');
   await page.waitForSelector('#successPane', { state: 'visible', timeout: 10000 });
   const tx = (await evm()).sent;

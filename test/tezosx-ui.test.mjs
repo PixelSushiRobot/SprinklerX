@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPlan, checkBalance, feeReserveMutez, formatMutez } from '../js/plan.js';
 import { routeFor, confirmRows, warnings, destinationNote, balanceView, fundLink, shortNote, shortAddr } from '../js/tezosx.js';
-import { NETS, tezosxNet } from '../js/config.js';
+import { NETS, tezosxNet, setTezosxKey, TEZOSX_DEFAULT_KEY } from '../js/config.js';
 
 const NET = { ...NETS.previewnet };
 const EVM = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
@@ -32,16 +32,25 @@ test('warnings: unnamed recipients, an unchecksummed 0x, tiny shares, and none w
   const cs = garden(); cs[1].checksummed = false;
   const w = warnings(planOf(cs), cs);
   assert.ok(w.some(x => /no name/.test(x)));
-  assert.ok(w.some(x => /single letter case/.test(x)));
-  assert.ok(warnings(planOf(garden(), [99, 1]), garden()).some(x => /smallest share/.test(x)));
+  assert.ok(w.some(x => /checksum/.test(x)));
+  assert.equal(w.filter(x => /no name|checksum/.test(x)).length, 1);   // one address, one warning
+  assert.ok(warnings(planOf(garden(), [99, 1]), garden()).some(x => /Smallest share/.test(x)));
   const one = [garden()[0]];
   assert.deepEqual(warnings(planOf(one, [100]), one), []);
 });
 
-test('destinationNote says the tz recipients are paid on the chosen Tezos X network, not on L1', () => {
-  const note = destinationNote(planOf());
-  assert.match(note, new RegExp(tezosxNet().label));
-  assert.match(note, /not on Tezos L1/);
+test('destinationNote names the Tezos X network for tz recipients, and is silent when every recipient is 0x', () => {
+  const mixed = destinationNote(planOf());
+  assert.equal(mixed, 'tz addresses here are paid on Etherlink Mainnet.');
+  const evmOnly = [{ id: 'b', kind: 'evm', addr: EVM, name: 'vitalik.eth', _loading: false, _err: null }];
+  assert.equal(destinationNote(planOf(evmOnly, [100])), '');
+  try {
+    setTezosxKey('etherlink-shadownet');
+    assert.equal(destinationNote(planOf()), 'tz addresses here are paid on Etherlink Shadownet, not Tezos Mainnet.');
+  } finally {
+    setTezosxKey(TEZOSX_DEFAULT_KEY);
+  }
+  assert.equal(tezosxNet().label, 'Etherlink Mainnet');
 });
 
 test('balanceView shows just the balance, short or not; unknown offers a retry (owner, 23 Dec 2026)', () => {

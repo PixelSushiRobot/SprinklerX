@@ -6,7 +6,7 @@ import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, shortNote, recipientCheckView, evmRecipientCheckTag, explainSendError, refusedBeforeSending, execute as executeX } from './tezosx.js';
 import { checkEvmRecipients } from './evmcheck.js';
 import { getSession, onSession, adoptTezos } from './session.js';
-import { renderPicker, sessionLabel, addFailedText, isRainbow, isMetaMask, rainbowTips } from './walletbar.js';
+import { renderPicker, sessionLabel, addFailedText, isRainbow, rainbowTips } from './walletbar.js';
 import { executeEvm, getBalanceWei, evmBalanceCheck, waitForReceipt } from './evmsend.js';
 import { onChain, ensureChain } from './evmwallet.js';
 import { MAX_EVM_ROUTE_RECIPIENTS } from './evmtx.js';
@@ -184,7 +184,7 @@ function renderXWalletState() {
   if (!walletAddr) {
     showPicker();
     $('confirmBtn').disabled = true;
-    note.textContent = refused ? rv.note : mismatchNote() || 'Connect a Tezos wallet that supports Tezos X, or an EVM wallet, to send this.';
+    note.textContent = refused ? rv.note : mismatchNote() || 'Connect a wallet to continue.';
     setXLines({ note: destinationNote(plan) });
     setBalanceRow(null);
     return;
@@ -219,7 +219,7 @@ function renderXWalletState() {
   note.textContent = !ready ? (creators.some(c => c._err) ? 'Remove the flagged recipient to continue.' : 'Resolving addresses — one moment.')
     : rv.block ? rv.note
       : tooMany ? `An EVM wallet can pay up to ${MAX_EVM_ROUTE_RECIPIENTS} recipients at once for now. Remove some to continue.`
-        : check.ok ? (net.testnet ? 'Test network only. Your wallet has the final say.' : 'Your wallet signs. Your XTZ stays yours.')
+        : check.ok ? (net.testnet ? 'Test network only. Your wallet has the final say.' : '')
           : "Couldn't read your balance on Tezos X just now, so nothing can be sent yet.";
 }
 
@@ -301,13 +301,13 @@ function renderL1WalletState() {
     $('confirmBtn').disabled = !sendable || !!badKT;
     note.textContent = badKT ? ktNote
       : planErr ? planErr
-        : sendable ? (payNet().testnet ? 'Faucet XTZ only. Sprinkle freely.' : 'Your wallet signs. Your XTZ stays yours.')
+        : sendable ? (payNet().testnet ? 'Faucet XTZ only. Sprinkle freely.' : '')
           : creators.some(c => c._err) ? 'Remove the flagged recipient to continue.'
             : 'Resolving addresses — one moment.';
   } else {
     showPicker();
     $('confirmBtn').disabled = true;
-    note.textContent = badKT ? ktNote : planErr || mismatchNote() || 'Connect a Tezos wallet to sprinkle, or an EVM wallet to pay on ' + tezosxNet().label + '.';
+    note.textContent = badKT ? ktNote : planErr || mismatchNote() || 'Connect a wallet to continue.';
   }
 }
 
@@ -336,7 +336,7 @@ async function openXOverlay(route) {
   const rcptGen = ++xRcptCheckGen;
   xState = { plan, key: planKey(plan), balance: undefined, warn: xWarnings(plan, creators), rcpt: undefined, chainOk: undefined, rcptGen };
   $('rcptAmt').textContent = formatMutez(plan.potMutez) + ' XTZ';
-  $('rcptAcross').textContent = plan.recipients.length + (plan.recipients.length === 1 ? ' recipient' : ' recipients') + ' · one transaction';
+  $('rcptAcross').textContent = plan.recipients.length + (plan.recipients.length === 1 ? ' creator' : ' creators') + ' · one transaction';
   $('confirmBtn').textContent = 'sprinkle ' + formatMutez(plan.potMutez) + ' XTZ';
   const rows = confirmRows(plan), maxM = plan.recipients.reduce((m, r) => (r.mutez > m ? r.mutez : m), 1n);
   $('confirmTable').innerHTML = rows.map((r, i) => {
@@ -415,11 +415,11 @@ function renderL1Plan() {
 function confirmWarnings(pot, split) {
   const el = $('confirmWarn'), bits = [];
   const unnamed = creators.filter(c => c.addr && c.name === shortAddr(c.addr)).length;
-  if (unnamed) bits.push(`[!] ${unnamed} ${unnamed === 1 ? 'recipient has' : 'recipients have'} no name — double-check ${unnamed === 1 ? 'that address' : 'those addresses'}.`);
+  if (unnamed) bits.push(`[!] ${unnamed} ${unnamed === 1 ? 'creator has' : 'creators have'} no name. Check ${unnamed === 1 ? 'that address' : 'those addresses'}.`);
   const drifted = creators.filter(c => c._resolverDrift);
   if (drifted.length) bits.push(`[!] ${drifted.length} ${drifted.length === 1 ? 'name/campaign now points elsewhere' : 'names/campaigns now point elsewhere'} — the saved address is still what gets paid (see the table).`);
   const least = pot * Math.min(...split) / 100;
-  if (pot > 0 && least < 0.1) bits.push(`[!] smallest share is ${least.toFixed(2)} XTZ.`);
+  if (pot > 0 && least < 0.1) bits.push(`[!] Smallest share is ${least.toFixed(2)} XTZ.`);
   el.textContent = bits.join(' ');
   el.style.display = bits.length ? '' : 'none';
 }
@@ -497,12 +497,12 @@ async function doSprinkleX() {
   }
   // Rainbow outside testnet mode says "you need some Tezos X Previewnet" and offers only a close, which reaches us as a
   // cancel (owner, 22 Dec 2026). So a cancel from Rainbow also gets the two settings to check.
-  if (r.status === 'cancelled') { restore(); err.textContent = 'you cancelled the transaction' + (evm && isRainbow(payer()) ? '. ' + rainbowTips() : ''); return; }
-  if (r.status === 'account') { restore(); err.textContent = "Your wallet hasn't allowed this site to use " + shortAddr(walletAddr) + ' on ' + tezosxNet().label + ', so nothing was sent. In the wallet, disconnect this site, then connect again here and retry.' + (isMetaMask(payer()) ? ' (MetaMask 13.55 has a bug that causes this after adding a network.)' : ''); return; }
+  if (r.status === 'cancelled') { restore(); err.textContent = 'you cancelled the transaction' + (evm && isRainbow(payer()) && tezosxNet().testnet ? '. ' + rainbowTips() : ''); return; }
+  if (r.status === 'account') { restore(); err.textContent = "Your wallet hasn't allowed this site to use " + shortAddr(walletAddr) + ' on ' + tezosxNet().label + ', so nothing was sent. In the wallet, disconnect this site, then connect again here and retry.'; return; }
   if (r.status === 'error') {
     console.error('[sprinkler x] tezos x send failed:', r.error);
     restore();
-    err.textContent = evm ? 'The wallet could not send this, so nothing was sent' + (r.error && r.error.message ? ': ' + r.error.message : '.') + (isRainbow(payer()) ? ' ' + rainbowTips() : '') : explainSendError(r.error);
+    err.textContent = evm ? 'The wallet could not send this, so nothing was sent' + (r.error && r.error.message ? ': ' + r.error.message : '.') + (isRainbow(payer()) && tezosxNet().testnet ? ' ' + rainbowTips() : '') : explainSendError(r.error);
     return;
   }
   if (r.status === 'unknown') {

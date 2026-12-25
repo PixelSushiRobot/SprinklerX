@@ -67,7 +67,7 @@ test('SX-05: a TTCrowd campaign cannot be paid through Tezos X (L1-only payout)'
   const mixed = chooseRoute([camp(), evm()], on);
   assert.equal(mixed.route, null);
   assert.match(mixed.blocked, /TTCrowd/);
-  assert.match(mixed.blocked, /Tezos L1/);
+  assert.match(mixed.blocked, /Tezos Mainnet/);
   const fromEvm = chooseRoute([camp(), tz()], on, 'evm');
   assert.equal(fromEvm.route, null);
   assert.match(fromEvm.blocked, /EVM wallet/);

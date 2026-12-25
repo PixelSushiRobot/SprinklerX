@@ -111,7 +111,7 @@ lines marked **proved**; see `proofs/README.md` ("What users are promised vs wha
 - Which network name Tezos wallets report for Etherlink Mainnet is not yet confirmed.
 - The page trusts its own config. A page served with a different contract address would send to it (the same trust
   class as the CDN pin).
-- `tz` recipients on the Tezos X route are paid on Etherlink, not on Tezos L1. The dialog says so.
+- `tz` recipients on the Tezos X route are paid on Etherlink, not on Tezos L1. Mixed gardens say so in the confirm dialog.
 - `js/kukai-link.js` patches `window.open` to send Kukai to the right network build. It is scoped and tested, but
   unusual.
 
