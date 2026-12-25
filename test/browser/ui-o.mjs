@@ -16,19 +16,21 @@ try {
   await page.click('#sprinkleBtn'); await page.waitForTimeout(800);
   check('pressing t reveals the Tezos X row', await visible('#txRow'));
   check('...and not the L1 payout Network row, which this garden does not use', !(await visible('#netRow')));
-  check('...with Previewnet selected', await page.$eval('#txTog button[data-tx="previewnet"]', b => b.classList.contains('on')));
+  check('...with Previewnet on the trigger', await page.$eval('#txTogLabel', el => el.textContent === 'Tezos X Previewnet'));
 
   setEvm();
-  await page.click('#txTog button[data-tx="etherlink-shadownet"]'); await page.waitForTimeout(1000);
+  await page.click('#txTogTrigger'); await page.waitForTimeout(200);
+  await page.click('#txTogMenu .xnet-option[data-tx="etherlink-shadownet"]'); await page.waitForTimeout(1000);
   check('choosing Etherlink Shadownet changes "Paying on"', (await text('#payingVal')) === 'Etherlink Shadownet', await text('#payingVal'));
-  check('...and Shadownet is selected', await page.$eval('#txTog button[data-tx="etherlink-shadownet"]', b => b.classList.contains('on')));
+  check('...and updates the trigger label', await page.$eval('#txTogLabel', el => el.textContent === 'Etherlink Shadownet'));
   check('...the destination note names it', /on Etherlink Shadownet, not on Tezos L1/.test((await text('#xNote')) || ''), await text('#xNote'));
   // the dialog's own text, without the toggle row (its "Previewnet" button is meant to be there)
   const paneText = await page.evaluate(() => { const c = document.querySelector('#confirmPane').cloneNode(true); c.querySelector('#txRow').remove(); return c.textContent.replace(/\s+/g, ' '); });
   check('...no "Previewnet" is left in the dialog', !/Previewnet/.test(paneText), paneText.slice(0, 300));
   check('...and the 0x pre-check asked again for the new network', evmAskedList().length > 0, JSON.stringify(evmAskedList()));
 
-  await page.click('#txTog button[data-tx="previewnet"]'); await page.waitForTimeout(800);
+  await page.click('#txTogTrigger'); await page.waitForTimeout(200);
+  await page.click('#txTogMenu .xnet-option[data-tx="previewnet"]'); await page.waitForTimeout(800);
   check('switching back says Tezos X Previewnet again', (await text('#payingVal')) === 'Tezos X Previewnet', await text('#payingVal'));
   check('the payout Network row is unaffected', (await page.locator('#netTog button.on').count()) === 1);
 

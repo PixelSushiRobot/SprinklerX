@@ -1294,7 +1294,8 @@
 
     .rcpt {
       border: 1px solid var(--divider);
-      margin-bottom: var(--sp-4)
+      margin-bottom: var(--sp-4);
+      container-type: inline-size
     }
 
     .rcpt-row {
@@ -1326,31 +1327,133 @@
       min-width: 0
     }
 
-    #txRow {
-      align-items: flex-start
+    /* Tezos X dev picker (docs/prototypes/SprinklerX-Network-Prototype.html): inverted trigger + list menu. */
+    .xnet-switcher {
+      position: relative;
+      width: 207px;
+      max-width: 100%;
+      margin-left: auto;
+      flex-shrink: 0
     }
 
-    #txRow .k {
-      padding-top: calc(var(--sp-1) + 1px)
-    }
-
-    /* Tezos X dev picker: same .seg / .on look as L1 Network, stacked when there are 3+ networks. */
-    .seg.seg-stack {
-      flex-direction: column;
-      align-items: stretch;
+    .xnet-trigger {
       width: 100%;
-      max-width: 14rem;
-      margin-left: auto
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      padding: 0 var(--sp-2);
+      border: 1px solid var(--line);
+      background: var(--accent);
+      color: var(--on-accent);
+      font: inherit;
+      font-size: var(--fs-2xs);
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      text-align: left;
+      cursor: pointer
     }
 
-    .seg.seg-stack button {
+    .xnet-chevron {
+      width: 6px;
+      height: 6px;
+      flex: none;
+      border-right: 1.5px solid currentColor;
+      border-bottom: 1.5px solid currentColor;
+      transform: translateY(-2px) rotate(45deg);
+      margin-right: 2px
+    }
+
+    .xnet-trigger[aria-expanded=true] .xnet-chevron {
+      transform: translateY(2px) rotate(225deg)
+    }
+
+    .xnet-menu {
+      position: absolute;
+      top: calc(100% - 1px);
+      right: 0;
       width: 100%;
-      text-align: center
+      z-index: 15;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      background: var(--panel);
+      border: 1px solid var(--line)
     }
 
-    .seg.seg-stack button+button {
-      border-left: none;
-      border-top: 1px solid var(--line)
+    .xnet-menu[hidden] {
+      display: none
+    }
+
+    .xnet-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      min-height: 34px;
+      padding: var(--sp-2);
+      font-size: var(--fs-2xs);
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+      cursor: pointer
+    }
+
+    .xnet-option+.xnet-option {
+      border-top: 1px solid var(--divider)
+    }
+
+    .xnet-option[aria-selected=true] {
+      color: var(--ink);
+      background: var(--chip)
+    }
+
+    .xnet-option:hover,
+    .xnet-option:focus {
+      color: var(--ink);
+      background: var(--chip);
+      outline: none
+    }
+
+    .xnet-option:focus-visible {
+      outline: 1px solid var(--muted);
+      outline-offset: -1px
+    }
+
+    .xnet-check {
+      width: 8px;
+      height: 5px;
+      flex: none;
+      margin-right: 2px;
+      border-left: 1.5px solid currentColor;
+      border-bottom: 1.5px solid currentColor;
+      transform: translateY(-2px) rotate(-45deg);
+      visibility: hidden
+    }
+
+    .xnet-option[aria-selected=true] .xnet-check {
+      visibility: visible
+    }
+
+    @container (max-width: 310px) {
+      #txRow {
+        align-items: stretch;
+        flex-direction: column;
+        gap: var(--sp-2)
+      }
+
+      #txRow .xnet-switcher {
+        width: 100%
+      }
+
+      #txRow .xnet-trigger {
+        height: 30px
+      }
     }
 
     .seg {

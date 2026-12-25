@@ -160,7 +160,7 @@
           <h3>Ready to sprinkle?</h3>
           <div class="rcpt">
             <div class="rcpt-row" id="netRow" style="display:none"><span class="k">Network</span><span class="v"><span class="seg" id="netTog"><button type="button" data-net="shadownet">Shadownet</button><button type="button" data-net="mainnet">Mainnet</button></span></span></div>
-            <div class="rcpt-row" id="txRow" style="display:none"><span class="k">Tezos X</span><span class="v"><span class="seg seg-stack" id="txTog" role="group" aria-label="Tezos X network (dev)"></span></span></div>
+            <div class="rcpt-row" id="txRow" style="display:none"><span class="k" id="txRowLabel">Tezos X</span><span class="v"><div class="xnet-switcher" id="txSwitcher"><button type="button" class="xnet-trigger" id="txTogTrigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="txTogMenu" aria-labelledby="txRowLabel txTogLabel"><span id="txTogLabel"></span><span class="xnet-chevron" aria-hidden="true"></span></button><ul class="xnet-menu" id="txTogMenu" role="listbox" aria-labelledby="txRowLabel" hidden></ul></div></span></div>
             <div class="rcpt-row" id="payingRow"><span class="k">Paying on</span><span class="v" id="payingVal">Tezos</span></div>
             <div class="rcpt-row" id="walletRow"><span class="k" id="walletK">Wallet</span><span class="v" id="walletVal"></span></div>
             <div class="rcpt-row" id="balRow" style="display:none"><span class="k">Balance</span><span class="v" id="balVal"></span></div>

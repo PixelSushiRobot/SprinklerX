@@ -632,7 +632,7 @@ async function doSprinkle() {
   $('shareFc').href = 'https://farcaster.xyz/~/compose?text=' + encodeURIComponent(postText('fc'));
   $('shareBs').href = 'https://bsky.app/intent/compose?text=' + encodeURIComponent(postText('bs'));
 }
-function closeOverlay() { $('overlay').classList.remove('show'); reconciledAt = 0; xState = null; l1 = null; curRoute = null; const b = $('sprinkleBtn'); if (b) b.focus(); }
+function closeOverlay() { closeTxMenu(); $('overlay').classList.remove('show'); reconciledAt = 0; xState = null; l1 = null; curRoute = null; const b = $('sprinkleBtn'); if (b) b.focus(); }
 /* focus trap helpers — only visible, enabled controls inside the dialog count
    (the hidden pane's buttons have no offsetParent, so they're excluded) */
 function focusables() { return [...$('overlay').querySelectorAll('button,a[href],input,[tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null && !el.disabled); }
@@ -658,24 +658,103 @@ renderNetLabel();
    Network row stays out of the confirm dialog until you press "t" (a testing
    affordance for switching to Shadownet). Ignored while typing in a field. */
 let netShown = false;
-/* The Tezos X network, under the same hidden "t" (dev only, like L1 Shadownet/Mainnet): stacked .seg buttons
-   (#txTog) reuse the same .on inverted state; one column so three networks fit without crowding a row. */
+/* Tezos X network, hidden "t" (dev only): dropdown per docs/prototypes/SprinklerX-Network-Prototype.html */
+let txMenuOpen = false;
+let txTogEvents = false;
+
+function closeTxMenu(restore = false) {
+  const m = $('txTogMenu'), t = $('txTogTrigger');
+  if (!m || m.hidden) return;
+  m.hidden = true;
+  txMenuOpen = false;
+  if (t) {
+    t.setAttribute('aria-expanded', 'false');
+    if (restore) t.focus();
+  }
+}
+
+function openTxMenu(focusIndex) {
+  const m = $('txTogMenu'), t = $('txTogTrigger');
+  if (!m || !t) return;
+  const opts = [...m.querySelectorAll('.xnet-option')];
+  m.hidden = false;
+  txMenuOpen = true;
+  t.setAttribute('aria-expanded', 'true');
+  const i = focusIndex ?? Math.max(0, opts.findIndex(o => o.dataset.tx === TEZOSX_KEY));
+  if (opts[i]) opts[i].focus();
+}
+
 function renderTxTog() {
-  document.querySelectorAll('#txTog button').forEach(b => b.classList.toggle('on', b.dataset.tx === TEZOSX_KEY));
+  const lab = $('txTogLabel'), m = $('txTogMenu');
+  const net = NETS[TEZOSX_KEY];
+  if (lab && net) lab.textContent = net.label || TEZOSX_KEY;
+  if (m) {
+    for (const o of m.querySelectorAll('.xnet-option')) {
+      o.setAttribute('aria-selected', String(o.dataset.tx === TEZOSX_KEY));
+    }
+  }
 }
+
+function chooseTxNet(key) {
+  closeTxMenu(true);
+  if (key !== TEZOSX_KEY && !xSending && TEZOSX_KEYS.includes(key)) setTezosxNet(key);
+}
+
+function wireTxTogOptions() {
+  const m = $('txTogMenu');
+  if (!m) return;
+  const opts = [...m.querySelectorAll('.xnet-option')];
+  opts.forEach((option, index) => {
+    option.onclick = () => chooseTxNet(option.dataset.tx);
+    option.onkeydown = e => {
+      switch (e.key) {
+        case 'ArrowDown': e.preventDefault(); opts[(index + 1) % opts.length].focus(); break;
+        case 'ArrowUp': e.preventDefault(); opts[(index + opts.length - 1) % opts.length].focus(); break;
+        case 'Home': e.preventDefault(); opts[0].focus(); break;
+        case 'End': e.preventDefault(); opts[opts.length - 1].focus(); break;
+        case 'Enter': case ' ': e.preventDefault(); chooseTxNet(option.dataset.tx); break;
+        case 'Escape': e.preventDefault(); closeTxMenu(true); break;
+        case 'Tab': closeTxMenu(false); break;
+        default: break;
+      }
+    };
+  });
+}
+
 function buildTxTog() {
-  const seg = document.querySelector('#txTog');
-  if (!seg) return;
-  seg.replaceChildren(...TEZOSX_KEYS.map(key => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.tx = key;
-    b.textContent = NETS[key].label || key;
-    b.onclick = () => setTezosxNet(key);
-    return b;
+  const m = $('txTogMenu');
+  if (!m) return;
+  m.replaceChildren(...TEZOSX_KEYS.map(key => {
+    const li = document.createElement('li');
+    li.className = 'xnet-option';
+    li.role = 'option';
+    li.tabIndex = -1;
+    li.dataset.tx = key;
+    const name = document.createElement('span');
+    name.textContent = NETS[key].label || key;
+    const check = document.createElement('span');
+    check.className = 'xnet-check';
+    check.setAttribute('aria-hidden', 'true');
+    li.append(name, check);
+    return li;
   }));
+  wireTxTogOptions();
   renderTxTog();
+  if (txTogEvents) return;
+  txTogEvents = true;
+  const t = $('txTogTrigger'), sw = $('txSwitcher');
+  if (!t || !sw) return;
+  t.onclick = e => { e.stopPropagation(); txMenuOpen ? closeTxMenu() : openTxMenu(); };
+  t.onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      openTxMenu(e.key === 'ArrowUp' ? Math.max(0, TEZOSX_KEYS.indexOf(TEZOSX_KEY) - 1) : TEZOSX_KEYS.indexOf(TEZOSX_KEY));
+    }
+  };
+  document.addEventListener('pointerdown', e => { if (txMenuOpen && sw && !sw.contains(e.target)) closeTxMenu(); });
+  document.addEventListener('focusin', e => { if (txMenuOpen && sw && !sw.contains(e.target)) closeTxMenu(); });
 }
+
 function setTezosxNet(key) {
   if (key === TEZOSX_KEY || xSending || !TEZOSX_KEYS.includes(key)) return;
   setTezosxKey(key); renderTxTog();

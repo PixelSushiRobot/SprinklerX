@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprinkler X | Network switcher prototype</title>
+<style>
+:root {
+  color-scheme: light;
+  --page:#f3f3f1; --panel:#fff; --text:#171719; --muted:#777779;
+  --inactive:#969698; --line:#dedede; --control-line:#cecece;
+  --active:#171719; --active-text:#fff; --hover:#efefed; --focus:#777;
+  font-family:"IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --page:#151516; --panel:#1c1c1e; --text:#ededed; --muted:#a4a4a6;
+  --inactive:#a0a0a2; --line:#39393b; --control-line:#4b4b4d;
+  --active:#ededed; --active-text:#161618; --hover:#303032; --focus:#b5b5b5;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--page);color:var(--text);font-size:12px;line-height:1.6}
+button,input {font:inherit}
+button {cursor:pointer; border-radius:0}
+button:focus-visible,input:focus-visible {outline:2px solid var(--focus);outline-offset:3px}
+main {max-width:1000px;margin:auto;padding:32px 24px 64px}
+header {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+h1 {font-size:27px;line-height:1.1;letter-spacing:-.05em;margin:0 0 7px;font-weight:750}
+.subtitle {margin:0;color:var(--muted);font-size:12px}
+.theme {display:inline-flex;border:1px solid var(--control-line);flex-shrink:0}
+.theme button {background:var(--panel);border:0;color:var(--muted);padding:7px 10px;font-size:10px;letter-spacing:1px}
+.theme button+button {border-left:1px solid var(--control-line)}
+.theme button[aria-pressed=true] {background:var(--active);color:var(--active-text)}
+.controls {display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:24px 0 27px}
+.controls label {font-size:10px;letter-spacing:1.1px;color:var(--muted)}
+.controls input {width:min(240px, 60vw);accent-color:var(--text)}
+.controls output {font-size:11px;min-width:54px}
+.studies {display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.study {width:var(--preview-width,350px);max-width:100%;min-width:0}
+h2 {font-size:10px;margin:0 0 10px;letter-spacing:1.4px;font-weight:600;color:var(--muted)}
+.panel {border:1px solid var(--line);background:var(--panel);container-type:inline-size}
+.network-row {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border-bottom:1px solid var(--line);min-height:50px}
+.row-label {font-size:10px;font-weight:400;letter-spacing:1.45px;color:var(--muted);white-space:nowrap}
+.segmented {display:inline-flex;border:1px solid var(--control-line);white-space:nowrap;flex-shrink:0}
+.segmented button {padding:5px 8px;height:24px;border:0;color:var(--inactive);background:var(--panel);font-size:10px;font-weight:600;letter-spacing:.9px}
+.segmented button+button{border-left:1px solid var(--control-line)}
+.segmented button[aria-pressed=true] {background:var(--active);color:var(--active-text)}
+.switcher {position:relative;width:207px;max-width:100%;flex-shrink:0}
+.trigger {width:100%;height:26px;display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--active);color:var(--active-text);border:1px solid var(--control-line);padding:0 8px;font-size:10px;font-weight:600;letter-spacing:.65px;white-space:nowrap;text-align:left}
+.chevron {width:6px;height:6px;flex:0 0 6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);margin-right:2px}
+.trigger[aria-expanded=true] .chevron {transform:translateY(2px) rotate(225deg)}
+.menu {position:absolute;top:calc(100% - 1px);right:0;width:100%;background:var(--panel);border:1px solid var(--control-line);z-index:10;list-style:none;margin:0;padding:0}
+.menu[hidden] {display:none}
+.option {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;min-height:34px;cursor:pointer;letter-spacing:.65px;font-size:10px;white-space:nowrap;color:var(--muted)}
+.option+.option{border-top:1px solid var(--line)}
+.option[aria-selected=true] {color:var(--text);font-weight:600;background:var(--hover)}
+.option:hover,.option:focus {color:var(--text);background:var(--hover);outline:none}
+.option:focus-visible {outline:1px solid var(--focus);outline-offset:-2px}
+.check {width:8px;height:5px;border-left:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(-45deg);visibility:hidden;margin-right:2px;flex-shrink:0}
+.option[aria-selected=true] .check{visibility:visible}
+.next-row {min-height:36px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.next-row .indicator {font-size:10px;color:var(--muted);text-align:right;white-space:normal}
+.note {color:var(--muted);margin:12px 0 0;font-size:11px;min-height:2em}
+.study.proposed .note {margin-bottom:85px}
+@container (max-width: 310px) {
+  .network-row {align-items:stretch;flex-direction:column;gap:8px}
+  .switcher {width:100%}
+  .segmented {align-self:flex-end}
+  .trigger{height:30px}
+}
+@media(max-width:480px){main{padding:24px 14px 48px}h1{font-size:23px}.studies{gap:20px}.theme button{padding:7px 8px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>SPRINKLER X</h1><p class="subtitle">Network switcher prototype</p></div>
+  <div class="theme" role="group" aria-label="Color theme">
+    <button type="button" data-mode="light" aria-pressed="true">LIGHT</button><button type="button" data-mode="dark" aria-pressed="false">DARK</button>
+  </div>
+</header>
+<div class="controls">
+  <label for="width">PREVIEW WIDTH</label><input id="width" type="range" min="260" max="480" value="350" step="5"><output id="widthValue" for="width">350px</output>
+</div>
+<div class="studies" id="studies">
+  <section class="study">
+    <h2>EXISTING TOGGLE</h2>
+    <div class="panel">
+      <div class="network-row">
+        <span class="row-label">NETWORK</span>
+        <div role="group" aria-label="Original network toggle" class="segmented">
+          <button type="button" data-segment="SHADOWNET" aria-pressed="false">SHADOWNET</button>
+          <button type="button" data-segment="MAINNET" aria-pressed="true">MAINNET</button>
+        </div>
+      </div>
+      <div class="next-row"><span class="row-label">SELECTED</span><span class="indicator" id="originalStatus">MAINNET</span></div>
+    </div>
+    <p class="note">Reference: the original two-state control.</p>
+  </section>
+  <section class="study proposed">
+    <h2>PROPOSED DROPDOWN</h2>
+    <div class="panel">
+      <div class="network-row">
+        <span class="row-label" id="networkLabel">TEZOS X</span>
+        <div class="switcher" id="switcher">
+          <button class="trigger" type="button" id="trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="networkOptions" aria-labelledby="networkLabel selectedNetwork">
+            <span id="selectedNetwork">ETHERLINK SHADOWNET</span><span class="chevron" aria-hidden="true"></span>
+          </button>
+          <ul class="menu" id="networkOptions" role="listbox" aria-labelledby="networkLabel" hidden>
+            <li class="option" role="option" data-network="TEZOS X PREVIEWNET" aria-selected="false" tabindex="-1"><span>TEZOS X PREVIEWNET</span><span class="check" aria-hidden="true"></span></li>
+            <li class="option" role="option" data-network="ETHERLINK SHADOWNET" aria-selected="true" tabindex="-1"><span>ETHERLINK SHADOWNET</span><span class="check" aria-hidden="true"></span></li>
+            <li class="option" role="option" data-network="ETHERLINK MAINNET" aria-selected="false" tabindex="-1"><span>ETHERLINK MAINNET</span><span class="check" aria-hidden="true"></span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="next-row"><span class="row-label">SELECTED</span><span class="indicator" id="newStatus" aria-live="polite">ETHERLINK SHADOWNET</span></div>
+    </div>
+    <p class="note">Full network names, fixed control width and the existing inverted active state.</p>
+  </section>
+</div>
+</main>
+<script>
+const qs = s => document.querySelector(s);
+const qsa = s => [...document.querySelectorAll(s)];
+const trigger=qs('#trigger'), menu=qs('#networkOptions'), options=qsa('.option');
+const sw=qs('#switcher'), width=qs('#width');
+let selected=1;
+function isOpen(){return !menu.hidden}
+function close(restore=false){menu.hidden=true;trigger.setAttribute('aria-expanded','false');if(restore)trigger.focus()}
+function open(index=selected){menu.hidden=false;trigger.setAttribute('aria-expanded','true');options[index].focus()}
+function choose(index){selected=index;const label=options[index].dataset.network;options.forEach((o,i)=>o.setAttribute('aria-selected',String(i===index)));qs('#selectedNetwork').textContent=label;qs('#newStatus').textContent=label;close(true)}
+trigger.addEventListener('click',()=>isOpen()?close():open());
+trigger.addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();open(e.key==='ArrowUp'?Math.max(0,selected-1):selected)}});
+options.forEach((option,index)=>{option.addEventListener('click',()=>choose(index));option.addEventListener('keydown',e=>{
+  switch(e.key){
+    case 'ArrowDown':e.preventDefault();options[(index+1)%options.length].focus();break;
+    case 'ArrowUp':e.preventDefault();options[(index+options.length-1)%options.length].focus();break;
+    case 'Home':e.preventDefault();options[0].focus();break;
+    case 'End':e.preventDefault();options[options.length-1].focus();break;
+    case 'Enter':case ' ':e.preventDefault();choose(index);break;
+    case 'Escape':e.preventDefault();close(true);break;
+    case 'Tab':close(true);break;
+  }
+})});
+document.addEventListener('pointerdown',e=>{if(isOpen()&&!sw.contains(e.target))close()});
+document.addEventListener('focusin',e=>{if(isOpen()&&!sw.contains(e.target))close()});
+qsa('[data-mode]').forEach(btn=>btn.addEventListener('click',()=>{document.documentElement.dataset.theme=btn.dataset.mode;qsa('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))}));
+qsa('[data-segment]').forEach(btn=>btn.addEventListener('click',()=>{qsa('[data-segment]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));qs('#originalStatus').textContent=btn.dataset.segment}));
+function resize(){qs('#studies').style.setProperty('--preview-width',width.value+'px');qs('#widthValue').value=width.value+'px'}
+width.addEventListener('input',resize);resize();
+</script>
+</body>
+</html>
