@@ -31,6 +31,11 @@ code {
   PUSH nat 100; SWAP; COMPARE; GT;          # (n>100) l
   IF { PUSH string "TOO_MANY"; FAILWITH } {};
   # --- pay everyone, summing as we go
+  # Each loop step does CONS, so the returned operation list is the reverse of the
+  # input list order. The node runs internal operations in that list order (last
+  # input entry first). Amounts still match the input entries (see proofs/Conservation.v:
+  # List.rev ops). The client shows recipients in input/garden order; nothing in the
+  # app depends on payout execution order for plain accounts.
   NIL operation;                            # ops l
   PUSH mutez 0;                             # acc ops l
   DIG 2;                                    # l acc ops

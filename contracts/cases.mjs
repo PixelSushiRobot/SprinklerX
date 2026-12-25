@@ -26,7 +26,10 @@ export async function runCases(h) {
   // is per network (lib.mjs `refusingEvm`): an address from another chain is an empty account here, and accepts tez.
   const REFUSES = 'a 0x recipient that refuses tez (contract without receive)';
   if (net.refusingEvm) {
-    await expectRejected(REFUSES, [tz(100), { evm: net.refusingEvm, amt: 100 }], 200n, /gateway_error|Cross-runtime call failed/);
+    const refuse = /gateway_error|Cross-runtime call failed/;
+    // SX-07: input order changes which internal op runs first, but the batch is atomic
+    await expectRejected(REFUSES + ' (tz then 0x)', [tz(100), { evm: net.refusingEvm, amt: 100 }], 200n, refuse);
+    await expectRejected(REFUSES + ' (0x then tz)', [{ evm: net.refusingEvm, amt: 100 }, tz(100)], 200n, refuse);
   } else skip(REFUSES, `no refusing contract set for ${net.name} in lib.mjs`);
   await expectRejected('malformed 0x: 39 hex chars', [{ evm: '0x' + 'ab'.repeat(19) + 'a', amt: 100 }], 100n, /Invalid EVM address/);
   await expectRejected('malformed 0x: 41 hex chars', [{ evm: '0x' + 'ab'.repeat(20) + 'a', amt: 100 }], 100n, /Invalid EVM address/);

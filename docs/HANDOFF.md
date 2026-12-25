@@ -602,6 +602,9 @@ SX-05, `?op=`.
 - [x] **SX-06, revalidate recipients in the frozen plan** (commit `9022533`, CI passed):
   - `js/plan.js` `validateRecipient()` at the end of `buildPlan()`: EIP-55 0x, tz/KT1 shape, no zero address, no
     duplicates after canonicalization. Tests in `plan.test.mjs`.
-- [ ] **SX-08, stale 0x pre-check on network/plan change** (CI not yet run):
+- [x] **SX-08, stale 0x pre-check on network/plan change** (commit `371c945`, CI not yet run):
   - `evmRecipientCheckTag()` and dialog generation in `js/overlay.js`; `recipientCheckView` ignores mismatched tags.
     Tests in `recipient-check-view.test.mjs`.
+- [ ] **SX-07, document SprinklerTz internal operation order** (CI not yet run):
+  - Comments in `sprinkler_tz.tz` and `js/micheline.js`; `proofs/README.md`. Contract reject cases for refusing
+    `0x` first vs second in the list (`contracts/cases.mjs`).

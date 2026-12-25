@@ -7,6 +7,10 @@
 
    Parameter of %split:  list (pair (or (address %tz) (string %evm)) mutez)
 
+   List order is the garden order the user reviews. SprinklerTz emits internal
+   transfers in reverse list order (CONS in sprinkler_tz.tz); conservation ties each
+   amount to its list entry, not to execution order (proofs/Conservation.v).
+
      tz  recipient  ->  Pair (Left "tz1…")  <mutez>
      0x  recipient  ->  Pair (Right "0x…")  <mutez>
 
