@@ -46,6 +46,7 @@ export const NETWORKS = {
     name: 'Etherlink Mainnet',
     rpc: 'https://michelson.etherlink.mainnet.octez.io',
     evmRpc: 'https://node.mainnet.etherlink.com',
+    evmChainId: 42793,
     chainId: 'NetXohUVN5QWR4f',
     explorer: 'https://etherlink.tzkt.io',
     bridge: 'https://bridge.etherlink.com/tezos',

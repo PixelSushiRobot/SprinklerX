@@ -7,6 +7,7 @@
   "scripts": {
     "hash": "node hash.mjs",
     "deploy": "node deploy.mjs",
+    "preflight": "node preflight.mjs",
     "test": "node test.mjs",
     "shape": "node shape.mjs",
     "e2e": "node e2e.mjs"

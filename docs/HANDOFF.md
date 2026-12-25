@@ -534,11 +534,8 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
       browser passed. Tests run #84 (by hand, same commit, 24 Dec): unit, browser and mutate all passed, 129 mutants
       caught. `e64b32e` is the commit frozen for the audit (docs/AUDIT_BRIEF.md).
 - [x] **`docs/AUDIT_BRIEF.md`**: scope, invariants, known gaps and how to run everything, for the auditor.
-- [ ] **Etherlink mainnet** (when ready; audit recommended, not a gate):
-      `SPRINKLERX_TZ_KEY=… npm run deploy -- etherlink` in `contracts/` (network entry added 25 Dec), `--verify`,
-      `deployments.json`, set `contract` and `enabled: true` in `js/config.js` (the Tezos X toggle picks up enabled
-      networks automatically). Confirm wallet network `ids` (`etherlink-mainnet` / `etherlink`), one small real send
-      per wallet kind. Decide then whether mainnet becomes the default Tezos X network.
+- [ ] **Etherlink mainnet** (when ready; audit recommended, not a gate): follow **`docs/ETHERLINK_MAINNET.md`**
+      (preflight → bridge XTZ → deploy → enable config → wallet `ids` check → smoke sends).
 - [x] Real all-`tz` send on Tezos L1 mainnet (owner, 24 Dec 2026, "same as before when we ported from Sprinkler"):
       op `oojPm3cAwEwpX5dfmmZCA5TK5miCMaaXpCbqUBNYfX8ZKx55564`, level 16384734, applied: 0.1 tez from
       `tz1ghSu5…c9xx` to `tz2EUKZs…j7hC`, fee 642 mutez. One recipient, so one transfer in the batch; a multi-recipient
