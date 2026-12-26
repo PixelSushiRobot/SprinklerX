@@ -11,7 +11,7 @@ test('the contract address in config.js is the deployed one in contracts/deploym
   assert.equal(NETS.previewnet.contract, deployments.networks.previewnet.address);
 });
 
-test('defaults: L1 mainnet and Tezos X Etherlink Mainnet; testnets via `t`', () => {
+test('defaults: L1 mainnet and Tezos X Mainnet; testnets via `t`', () => {
   assert.equal(TEZOSX_DEFAULT_KEY, 'etherlink');
   assert.equal(TEZOSX_KEY, 'etherlink');
   assert.equal(tezosxNet(), NETS.etherlink);
@@ -94,21 +94,22 @@ test('the Tezos X network: Etherlink by default, switchable to any enabled Tezos
     assert.equal(routeLabel('tezosx'), 'Etherlink Shadownet');
     setTezosxKey('etherlink');
     assert.equal(tezosxNet(), NETS.etherlink);
-    assert.equal(routeLabel('tezosx'), 'Etherlink Mainnet');
+    assert.equal(routeLabel('tezosx'), 'Tezos X Mainnet');
     for (const bad of ['mainnet', 'shadownet', 'nope', undefined]) {
       setTezosxKey(bad);
       assert.equal(tezosxNet(), NETS.etherlink, String(bad));   // ignored: not a Tezos X network
     }
   } finally { setTezosxKey('etherlink'); }
   assert.equal(tezosxNet(), NETS.etherlink);
-  assert.equal(routeLabel('tezosx'), 'Etherlink Mainnet');
+  assert.equal(routeLabel('tezosx'), 'Tezos X Mainnet');
 });
 
-test('Etherlink Mainnet: deployed contract, endpoints, pickable when enabled (25 Dec 2026)', () => {
+test('Tezos X Mainnet: deployed contract, endpoints, pickable when enabled (25 Dec 2026)', () => {
   const n = NETS.etherlink;
   assert.equal(n.contract, deployments.networks.etherlink.address);
   assert.equal(n.tezosx, true); assert.equal(n.testnet, false); assert.equal(n.enabled, true);
-  assert.equal(n.label, 'Etherlink Mainnet');
+  assert.equal(n.label, 'Tezos X Mainnet');
+  assert.equal(n.evmChainName, 'Etherlink Mainnet');   // the name wallets still publish for chain 42793
   assert.equal(n.network, 'custom'); assert.deepEqual(n.ids, ['etherlink-mainnet', 'etherlink']);
   assert.equal(n.rpc, 'https://michelson.etherlink.mainnet.octez.io');
   assert.equal(n.api, 'https://api.etherlink.tzkt.io/v1');

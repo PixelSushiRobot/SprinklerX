@@ -1,4 +1,4 @@
-/* Hidden Tezos X network dropdown: default Etherlink Mainnet; `t` picks testnets for dev. */
+/* Hidden Tezos X network dropdown: default Tezos X Mainnet; `t` picks testnets for dev. */
 import { server, browser, results, pageErrors, check, text, visible, fresh, paste, page, GOOD, TZ, setEvm, evmAskedList, pickTezosX } from './ui-check.mjs';
 
 try {
@@ -6,7 +6,7 @@ try {
   await paste(TZ); await paste(GOOD);
   await page.fill('#amount', '1'); await page.dispatchEvent('#amount', 'input');
   await page.click('#sprinkleBtn'); await page.waitForTimeout(800);
-  check('default: a 0x garden is paid on Etherlink Mainnet', (await text('#payingVal')) === 'Etherlink Mainnet', await text('#payingVal'));
+  check('default: a 0x garden is paid on Tezos X Mainnet', (await text('#payingVal')) === 'Tezos X Mainnet', await text('#payingVal'));
   check('default: the Network row is hidden', !(await visible('#netRow')));
 
   await page.click('#ovClose');
@@ -16,7 +16,7 @@ try {
   check('pressing t reveals the Network row', await visible('#netRow'));
   check('...with the Tezos X dropdown, not the L1 toggle', await visible('#txSwitcher') && !(await visible('#netTog')));
   check('...the hidden row is labeled Network', (await text('#netRowLabel')) === 'Network', await text('#netRowLabel'));
-  check('...with Etherlink Mainnet on the trigger', await page.$eval('#txTogLabel', el => el.textContent === 'Etherlink Mainnet'));
+  check('...with Tezos X Mainnet on the trigger', await page.$eval('#txTogLabel', el => el.textContent === 'Tezos X Mainnet'));
 
   setEvm();
   await pickTezosX('etherlink-shadownet');

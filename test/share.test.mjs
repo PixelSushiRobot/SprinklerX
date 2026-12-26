@@ -16,7 +16,7 @@ const grab = name => {
 const shareTextForX = grab('shareTextForX');
 const shareTextFor = grab('shareTextFor');
 
-test('a Tezos X post on Etherlink Mainnet names no network (default, 25 Dec 2026)', () => {
+test('a Tezos X post on Tezos X Mainnet names no network (default, 25 Dec 2026)', () => {
   for (const [n, evm] of [[1, false], [1, true], [2, true], [12, true], [80, true]]) {
     const t = shareTextForX(n, evm);
     assert.doesNotMatch(t, /Previewnet|Etherlink|test|net/i);

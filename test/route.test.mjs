@@ -50,7 +50,7 @@ test('a KT1 in an all-tz garden is not this module\'s concern (the L1 route hand
 });
 
 test('routeLabel never names a wallet brand', () => {
-  assert.equal(routeLabel('tezosx'), 'Etherlink Mainnet');
+  assert.equal(routeLabel('tezosx'), 'Tezos X Mainnet');
   assert.equal(routeLabel('l1'), 'Tezos');
   assert.equal(routeLabel(null), '');
   for (const r of ['tezosx', 'l1']) assert.doesNotMatch(routeLabel(r), /metamask|temple|kukai|umami/i);

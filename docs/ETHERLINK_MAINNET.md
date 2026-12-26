@@ -80,7 +80,7 @@ Temple ships Etherlink as a default network (v2.0.18+). **You must confirm** wha
 
 1. Host the enabled build (or run locally: `npx serve .` from repo root).
 2. Add a **single `tz` test recipient** and a tiny pot (e.g. 0.001 XTZ). Use a garden **without** `0x` if you want to stay on L1 first; for Tezos X, add one `0x` or connect an EVM wallet so the route is Tezos X.
-3. For Tezos X, the dialog should already say **Etherlink Mainnet**; use **`t`** only if you need a test network.
+3. For Tezos X, the dialog should already say **Tezos X Mainnet**; use **`t`** only if you need a test network. The EVM wallet still lists the chain as Etherlink Mainnet.
 4. Connect **Temple** (or Kukai) on Etherlink Michelson.
 5. If the dialog shows a **network mismatch**, open the browser console and inspect the connected account’s `network` object (type/name). If the wallet uses a string not in `ids`, add it to `etherlink.ids` in `js/config.js` (lowercase) and redeploy.
 

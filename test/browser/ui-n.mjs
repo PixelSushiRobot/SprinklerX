@@ -106,7 +106,7 @@ try {
   // 3. an EVM wallet pays an all-tz garden through Tezos X, in one transaction to the gateway
   await paste(TZ); await paste(TZ2); await setPot('1');
   await page.click('#sprinkleBtn'); await page.waitForTimeout(1200);
-  check('dialog: an EVM wallet pays on Tezos X, even for an all-tz garden', (await text('#payingVal')) === 'Etherlink Mainnet', await text('#payingVal'));
+  check('dialog: an EVM wallet pays on Tezos X, even for an all-tz garden', (await text('#payingVal')) === 'Tezos X Mainnet', await text('#payingVal'));
   check('dialog: "From" shows the wallet name', (await text('#walletVal')).includes('Testwallet'), await text('#walletVal'));
   check('dialog: the balance is read from the EVM node', (await text('#balVal')).startsWith('5 XTZ'), await text('#balVal'));
   check('dialog: send is enabled', !(await btnOff()), await text('#confirmNote'));
@@ -130,7 +130,7 @@ try {
   await setEvm({ chain: '0x1', sent: [] });
   await paste(TZ); await paste(GOOD); await setPot('1');
   await page.click('#sprinkleBtn'); await page.waitForTimeout(1500);
-  check('wrong chain: the dialog says so, and send is off', /isn't on Etherlink Mainnet/.test(await text('#confirmNote')) && (await btnOff()), await text('#confirmNote'));
+  check('wrong chain: the dialog says so, and send is off', /isn't on Tezos X Mainnet/.test(await text('#confirmNote')) && (await btnOff()), await text('#confirmNote'));
   await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
   check('wrong chain: "switch network" moves the wallet to Etherlink', (await evm()).chain === '0xa729');
   check('wrong chain: then send is allowed', !(await btnOff()), await text('#confirmNote'));
@@ -149,7 +149,7 @@ try {
   await page.click('#sprinkleBtn'); await page.waitForTimeout(1500);
   await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
   const addErr = await text('#sprinkleErr');
-  check('add refused: the dialog gives the network details to add by hand', /couldn't add Etherlink Mainnet/.test(addErr) && addErr.includes('https://node.mainnet.etherlink.com') && addErr.includes('42793'), addErr);
+  check('add refused: the dialog gives the network details to add by hand', /couldn't add Tezos X Mainnet/.test(addErr) && addErr.includes('Network: Etherlink Mainnet') && addErr.includes('https://node.mainnet.etherlink.com') && addErr.includes('42793'), addErr);
   await setEvm({ knows: true, rainbow: false, addFails: false });
   await page.click('#switchChainBtn'); await page.waitForTimeout(1200);
   check('add refused: once the network is there, switching works and send is allowed', (await evm()).chain === '0xa729' && !(await btnOff()), await text('#confirmNote'));

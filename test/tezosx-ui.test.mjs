@@ -41,7 +41,7 @@ test('warnings: unnamed recipients, an unchecksummed 0x, tiny shares, and none w
 
 test('destinationNote names the Tezos X network for tz recipients, and is silent when every recipient is 0x', () => {
   const mixed = destinationNote(planOf());
-  assert.equal(mixed, 'tz addresses here are paid on Etherlink Mainnet.');
+  assert.equal(mixed, 'tz addresses here are paid on Tezos X Mainnet.');
   const evmOnly = [{ id: 'b', kind: 'evm', addr: EVM, name: 'vitalik.eth', _loading: false, _err: null }];
   assert.equal(destinationNote(planOf(evmOnly, [100])), '');
   try {
@@ -50,7 +50,7 @@ test('destinationNote names the Tezos X network for tz recipients, and is silent
   } finally {
     setTezosxKey(TEZOSX_DEFAULT_KEY);
   }
-  assert.equal(tezosxNet().label, 'Etherlink Mainnet');
+  assert.equal(tezosxNet().label, 'Tezos X Mainnet');
 });
 
 test('balanceView shows just the balance, short or not; unknown offers a retry (owner, 23 Dec 2026)', () => {

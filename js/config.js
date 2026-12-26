@@ -68,7 +68,7 @@ export const NETS = {
      Wallet `ids`: confirm on first connect (docs/ETHERLINK_MAINNET.md). */
   etherlink: {
     network: 'custom', networkName: 'etherlink-mainnet', ids: ['etherlink-mainnet', 'etherlink'],
-    label: 'Etherlink Mainnet',
+    label: 'Tezos X Mainnet',   // dialog and dropdown, parallel to Tezos Mainnet. Wallets still add the chain as Etherlink Mainnet.
     rpc: 'https://michelson.etherlink.mainnet.octez.io',
     api: 'https://api.etherlink.tzkt.io/v1',
     explorer: 'https://etherlink.tzkt.io',
@@ -84,7 +84,7 @@ export const NETS = {
     contract: 'KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST'
   }
 };
-/* Default Tezos X network for gardens with a 0x recipient (or an EVM payer). **Etherlink Mainnet** (real XTZ).
+/* Default Tezos X network for gardens with a 0x recipient (or an EVM payer). **Tezos X Mainnet** (real XTZ).
    Press **`t`** in the confirm dialog to pick Previewnet or Etherlink Shadownet for test tez. */
 export const TEZOSX_DEFAULT_KEY = 'etherlink';
 /* `export let`: importers see live updates when setTezosxKey runs. */
