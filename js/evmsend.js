@@ -140,12 +140,14 @@ const REFUSES = "One of the EVM creators can't receive tez, so the whole send wo
      { status: 'unknown-hash', plan }    the wallet returned something that is not a tx hash: it may have sent
      { status: 'applied'|'failed'|'timeout', hash, plan, outcome }
    Throws only when the built transaction does not match the plan (a bug: never signed).
-   `buildTx` is a parameter only so a test can hand in a faulty builder. */
-export async function executeEvm({ creators, percents, potText, shownKey, net, from, provider, deps = {}, buildTx = buildEvmSplitTx }) {
+   `buildTx` is a parameter only so a test can hand in a faulty builder.
+   `makePlan` is the same kind of seam: the garden cap is 80, so a real buildPlan()
+   never returns 81 recipients, and the route check below would otherwise be unreachable. */
+export async function executeEvm({ creators, percents, potText, shownKey, net, from, provider, deps = {}, buildTx = buildEvmSplitTx, makePlan = buildPlan }) {
   if (!net || !net.enabled || !net.evmRpc || !net.evmGateway || !/^KT1[1-9A-HJ-NP-Za-km-z]{33}$/.test(net.contract || '')) {
     return { status: 'refused', reason: NOT_SET_UP };
   }
-  const built = buildPlan(creators, percents, potText);
+  const built = makePlan(creators, percents, potText);
   if (built.error) return { status: 'refused', reason: built.error.message };
   const plan = built.plan;
   if (planKey(plan) !== shownKey) return { status: 'changed', plan };

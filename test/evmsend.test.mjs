@@ -117,6 +117,24 @@ test('80 recipients is allowed on this route, and 81 is refused', async () => {
   assert.equal(over.w.sent.length, 0);
 });
 
+test('81 recipients never reach the EVM builder', async () => {
+  // The garden cap refuses 81 first, so this hands executeEvm a plan that already has 81.
+  const recipients = Array.from({ length: 81 }, (_, i) => ({
+    id: 'x' + i, kind: 'evm', addr: '0x' + (i + 1).toString(16).padStart(40, '0'), name: '', mutez: 1n,
+  }));
+  const plan = { potMutez: 81n, recipients };
+  let built = 0;
+  const { r, w } = await run({
+    makePlan: () => ({ plan }),
+    shownKey: planKey(plan),
+    buildTx: async () => { built++; throw new Error('builder should not run'); },
+  });
+  assert.equal(r.status, 'refused');
+  assert.match(r.reason, /up to 80/);
+  assert.equal(built, 0);
+  assert.equal(w.sent.length, 0);
+});
+
 test('a builder that changes the plan throws, and nothing is signed', async () => {
   const w = wallet();
   const faulty = async (plan, net) => { const tx = await buildEvmSplitTx(plan, net); return { ...tx, value: hex(BigInt(tx.value) + 1n) }; };

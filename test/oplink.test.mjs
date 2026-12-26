@@ -39,3 +39,18 @@ test('recipientsFromOpHash reads a Tezos X split from TzKT-shaped JSON', async (
   const got = await recipientsFromOpHash(OPHASH, { fetchFn });
   assert.deepEqual(got, [{ kind: 'tz', addr: TZ }, { kind: 'evm', addr: EVM }]);
 });
+
+test('recipientsFromOpHash reads recipients from an L1 operation link', async () => {
+  const other = 'tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb';
+  const items = [
+    { type: 'transaction', status: 'applied', target: { address: TZ } },
+    { type: 'transaction', status: 'applied', target: { address: other } },
+  ];
+  const fetchFn = async url => {
+    // Tezos X TzKT hosts miss; Layer 1 TzKT returns the batch.
+    if (String(url).startsWith('https://api.tzkt.io/')) return { ok: true, json: async () => items };
+    return { ok: false };
+  };
+  const got = await recipientsFromOpHash(OPHASH, { fetchFn });
+  assert.deepEqual(got, [{ kind: 'tz', addr: TZ }, { kind: 'tz', addr: other }]);
+});

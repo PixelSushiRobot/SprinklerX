@@ -83,7 +83,7 @@ const MUTANTS = [
   ['js/evmcheck.js', "filter(r => r && r.kind === 'evm')", 'filter(r => r)', 'ask the EVM node about tz recipients too'],
   ['js/evmcheck.js', 'const WEI_PER_MUTEZ = 10n ** 12n;', 'const WEI_PER_MUTEZ = 10n ** 18n;', 'check with a wei amount 10^6 too large'],
   // what the dialog says about it (recipientCheckView in js/tezosx.js)
-  ['js/tezosx.js', 'if (!check) return { block: true,', 'if (!check) return { block: false,', 'allow sending while the check is still running'],
+  ['js/tezosx.js', 'if (!check) return checking;', 'if (!check) return { ...checking, block: false };', 'allow sending while the check is still running'],
   ['js/tezosx.js', "block: true, loading: false, warn: '',", "block: false, loading: false, warn: '',", 'allow sending to a refusing recipient'],
   ['js/tezosx.js', 'if (check.tag && expectTag && check.tag !== expectTag)', 'if (false)', 'ignore a stale 0x pre-check from another network'],
   ['js/tezosx.js', "block: false, loading: false, note: '',\n      warn: `[!] Couldn't", "block: true, loading: false, note: '',\n      warn: `[!] Couldn't", 'block a garden because the node could not answer'],
