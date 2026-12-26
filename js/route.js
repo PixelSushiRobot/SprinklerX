@@ -5,15 +5,58 @@
      EVM wallet, anything  ->  'tezosx' an EVM wallet cannot pay on Tezos L1, so it always goes
                                         through the Tezos X gateway, even for an all-tz garden
 
-   Refused in this one place (SX-05): KT1 with 0x or EVM payer; TTCrowd campaign (_slug) when the
-   garden would go through Tezos X. Campaigns only take XTZ on Tezos L1.
+   A TTCrowd campaign starts on its Tezos L1 wallet. When the garden is paid on Tezos X
+   (a 0x recipient, or an EVM wallet), a campaign that published an Etherlink XTZ wallet
+   switches to that 0x. Campaigns with no Etherlink wallet stay on L1 and are refused
+   on the Tezos X route (SX-05).
 
-   Pure: takes the garden, the config and the kind of wallet paying ('tezos' when unknown), and
-   returns a decision and, when it cannot proceed, a plain-language reason. It does not look at
-   balances or wallets; those checks come after a route is chosen. */
+   chooseRoute is pure: it takes the garden, the config and the kind of wallet paying
+   ('tezos' when unknown), and returns a decision and, when it cannot proceed, a
+   plain-language reason. It does not look at balances or wallets; those checks come
+   after a route is chosen. syncCampaignFaces updates each campaign's address and kind
+   first, so the grid's Tezos/EVM label and the payment use the same wallet. */
 
 /* creators: the garden. tezosx: { enabled, contract } from config. payer: 'tezos' | 'evm'. */
 import { tezosxNet } from './config.js';
+import { checkEvmAddress } from './evm-address.js';
+
+const EVM_ADDR = /^0x[0-9a-fA-F]{40}$/;
+
+/* The Etherlink XTZ wallet TTCrowd will count, or null. Native XTZ only: USDC and the
+   L1 wallets are ignored. A lowercase 0x from the API is stored in EIP-55 form. */
+export function etherlinkXtzAddress(summary) {
+  if (!summary || typeof summary !== 'object') return null;
+  const targets = Array.isArray(summary.donation_targets) ? summary.donation_targets : [];
+  const hit = targets.find(t => t && t.chain === 'etherlink_l2' && t.asset === 'XTZ' && (!t.standard || t.standard === 'native') && EVM_ADDR.test(String(t.recipient || '')));
+  const raw = hit ? hit.recipient : ((summary.recipient_wallets || []).find(w => w && w.chain === 'etherlink_l2' && EVM_ADDR.test(String(w.address || ''))) || {}).address;
+  if (!raw) return null;
+  const checked = checkEvmAddress(String(raw));
+  return checked.ok ? checked.address : null;
+}
+
+/* Tezos X when an EVM wallet is paying, or when the garden has a 0x that is not itself a
+   switched campaign. A campaign's own switch to 0x must not keep the garden on Tezos X
+   after the other 0x is removed. */
+export function gardenPaysOnTezosX(creators, payer = 'tezos') {
+  return payer === 'evm' || creators.some(c => c.kind === 'evm' && !c._slug);
+}
+
+/* Show and pay each campaign on the wallet this garden will use. */
+export function syncCampaignFaces(creators, payer = 'tezos') {
+  const onX = gardenPaysOnTezosX(creators, payer);
+  for (const c of creators) {
+    if (!c._slug || !c._l1Addr) continue;
+    if (onX && c._xAddr) {
+      c.kind = 'evm';
+      c.addr = c._xAddr;
+      c.checksummed = true;   // the address came from TTCrowd, not from a paste
+    } else {
+      c.kind = 'tz';
+      c.addr = c._l1Addr;
+    }
+  }
+}
+
 export function chooseRoute(creators, tezosx, payer = 'tezos') {
   const fromEvm = payer === 'evm';
   const hasEvm = creators.some(c => c.kind === 'evm');
@@ -36,10 +79,15 @@ export function chooseRoute(creators, tezosx, payer = 'tezos') {
         : `${kt.name} is a Tezos L1 contract (KT1) and cannot be paid in this garden. Remove it, or pay it in an all-Tezos garden.`,
     };
   }
-  const camp = creators.find(c => c._slug);
+  const waiting = creators.find(c => c._slug && c._xPending);
+  if (waiting) {
+    const name = waiting.name || waiting._slug;
+    return { route: null, blocked: `Checking which wallet ${name} accepts.` };
+  }
+  const camp = creators.find(c => c._slug && c.kind !== 'evm');
   if (camp) {
     const name = camp.name || camp._slug;
-    const nEvm = creators.filter(c => c.kind === 'evm').length;
+    const nEvm = creators.filter(c => c.kind === 'evm' && !c._slug).length;
     const drop = nEvm === 1 ? 'Remove the 0x address' : 'Remove the 0x addresses';
     return {
       route: null,

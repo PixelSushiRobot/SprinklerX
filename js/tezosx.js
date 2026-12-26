@@ -6,7 +6,7 @@
    wallet is asked to sign are the same plan. */
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
 import { splitOperation, assertOperationMatchesPlan } from './micheline.js';
-import { chooseRoute } from './route.js';
+import { chooseRoute, syncCampaignFaces } from './route.js';
 import { isOperationHash } from './chain.js';
 import { tezosxNet, payNet } from './config.js';
 const xName = () => tezosxNet().label;   // the chosen Tezos X network's own name (js/config.js)
@@ -14,9 +14,12 @@ const xName = () => tezosxNet().label;   // the chosen Tezos X network's own nam
 export const shortAddr = a => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 
 /* the route for this garden on this Tezos X network config */
-export const routeFor = (creators, net, payer = 'tezos') => chooseRoute(creators, {
-  enabled: !!(net && net.enabled), contract: net && net.contract, label: net && net.label,
-}, payer);
+export const routeFor = (creators, net, payer = 'tezos') => {
+  syncCampaignFaces(creators, payer);
+  return chooseRoute(creators, {
+    enabled: !!(net && net.enabled), contract: net && net.contract, label: net && net.label,
+  }, payer);
+};
 
 /* rows for the confirm table: plain data, the overlay escapes it when it draws */
 export const confirmRows = plan => plan.recipients.map(r => ({

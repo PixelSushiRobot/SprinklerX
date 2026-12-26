@@ -5,6 +5,7 @@ import { syncConfirmReady } from './overlay.js';
 import { isValidTezosAddress } from './base58check.js';
 import { lookupEvmProfile } from './evmprofile.js';
 import { addrsEqual } from './pinned.js';
+import { etherlinkXtzAddress } from './route.js';
 
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const ipfsURL = u => !u ? null : (u.startsWith('ipfs://') ? 'https://ipfs.io/ipfs/' + u.slice(7) : u);
@@ -77,6 +78,21 @@ async function liveResolverAddress(c) {
 async function enrichOne(c) {
   // removed while it waited for a slot — nothing to resolve
   if (!creators.includes(c)) return;
+  // A campaign keeps its Tezos L1 wallet as the saved address. The Etherlink 0x is
+  // looked up here, then the grid switches to it only when this garden pays on Tezos X.
+  if (c._slug) {
+    c._l1Addr = c._pinnedAddr || c._l1Addr || c.addr;
+    try {
+      const info = await ttcrowdResolve(c._slug);
+      if (info && info.address && c._pinnedAddr && !addrsEqual(info.address, c._pinnedAddr, 'tz')) c._resolverDrift = info.address;
+      if (info && info.address && !c._pinnedAddr) c._l1Addr = c._l1Addr || info.address;
+      c._xAddr = (info && info.xAddress) || null;
+      if (info && info.avatar && !c.avatar) c.avatar = info.avatar;
+    } catch (e) { c._xAddr = null; }
+    c._xPending = false;
+    c.kind = 'tz';
+    c.addr = c._l1Addr;
+  }
   if (c._pinnedAddr) {
     const pinned = c._pinnedAddr;
     const live = await liveResolverAddress(c);
@@ -264,7 +280,7 @@ export async function ttcrowdResolve(slug) {
   const closed = !!(j.is_closed || j.not_taking);
   const st = j.steward || {};
   const avatar = (j.theme && j.theme.logo_url) || st.avatar_url || (j.theme && j.theme.banner_url) || j.banner_url || null;
-  return { address, closed, avatar };
+  return { address, xAddress: etherlinkXtzAddress(j), closed, avatar };
 }
 /* campaign stewards (the people running it) — only in /summary, not the list.
    Returns display names for every steward; a campaign with more than one is uncommon. */

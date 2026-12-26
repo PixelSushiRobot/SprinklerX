@@ -158,7 +158,7 @@ const MUTANTS = [
   ['js/tezosx.js', "e.code === 'ACCOUNT_CHANGED'", 'false', 'send after the wallet account changed'],
   ['js/chain.js', 'if (!ok) return { state: \'mismatch\' };', '', 'trust "applied" without matching the plan'],
   ['js/config.js', 'return onNet(type) && onNet(name);', 'return onNet(type) || onNet(name);', 'accept a wallet on the wrong network'],
-  ['js/route.js', 'const camp = creators.find(c => c._slug);', '', 'send a TTCrowd campaign through Tezos X'],
+  ['js/route.js', "const camp = creators.find(c => c._slug && c.kind !== 'evm');", '', 'send a TTCrowd campaign through Tezos X'],
   ['js/grid.js', 'if (shareOpHash) {', 'if (false) {', 'share a sprinkle as ?op= instead of ?to='],
   ['js/oplink.js', 'return recipientsFromL1Operation(items);', 'return null;', 'read recipients from an L1 operation link'],
   ['js/plan.js', 'const v = validateRecipient(kind, c.addr);', 'const v = { ok: true, addr: c.addr };', 'reject bad 0x addresses in the final plan'],

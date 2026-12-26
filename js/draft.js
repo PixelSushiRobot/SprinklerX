@@ -8,7 +8,7 @@
 
 import { $ } from './dom.js';
 import { creators, method, yoloLevel, setMethod, setYoloLevel } from './state.js';
-import { renderAll, shareToken } from './grid.js';
+import { renderAll, shareToken, savedAddress } from './grid.js';
 import { restoreRecipients } from './search.js';
 import { store } from './store.js';
 import { loadedList, setLoadedList } from './lists.js';
@@ -22,7 +22,7 @@ function serialize() {
     pot: $('amount').value,
     method,
     yolo: yoloLevel,
-    recipients: creators.map(c => ({ input: shareToken(c), address: c.addr, name: c.name })),
+    recipients: creators.map(c => ({ input: shareToken(c), address: savedAddress(c), name: c.name })),
     list: loadedList()?.id || null,   // the saved list this garden came from, if any
   };
 }

@@ -47,7 +47,7 @@ export function creatorFromPinned(entry) {
   c.addr = pinned;
   c._pinnedAddr = pinned;
   c._loading = false;
-  if (slugInput(input)) { c._slug = input; c._named = true; c.id = input.toLowerCase(); }
+  if (slugInput(input)) { c._slug = input; c._named = true; c.id = input.toLowerCase(); c._l1Addr = pinned; c._xPending = true; }
   else if (input && /\.tez$/i.test(input)) { c._input = input; c._isAddr = false; c.id = input.toLowerCase(); }
   if (entry.name) { c.name = entry.name; c._named = true; }
   if (entry.avatar) c.avatar = entry.avatar;

@@ -286,7 +286,7 @@ function tryAddCampaign(m) {
   if (!c) return 'invalid';
   if (creators.some(x => x.id === c.id)) return 'dup';
   c.name = m.name || m.slug; c._named = true;
-  if (m.slug) c._slug = m.slug;   // let the share link emit the slug, not the raw wallet
+  if (m.slug) { c._slug = m.slug; c._l1Addr = c.addr; c._xPending = true; }   // share the slug; look up the Etherlink wallet before a Tezos X payout
   if (m.logo) c.avatar = m.logo;
   creators.push(c); enrichCreator(c);
   return 'added';

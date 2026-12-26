@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseRoute, routeLabel } from '../js/route.js';
+import { chooseRoute, routeLabel, syncCampaignFaces, etherlinkXtzAddress, gardenPaysOnTezosX } from '../js/route.js';
+import { buildPlan } from '../js/plan.js';
 
 const KT_SPRINKLER = 'KT1PBUVW5Q1gSYHrGSoniYaAGy1BLoULZcyK';
 const on = { enabled: true, contract: KT_SPRINKLER, label: 'Tezos X Previewnet' };
@@ -63,7 +64,7 @@ test('an EVM wallet always pays through Tezos X, even for an all-tz garden', () 
   assert.deepEqual(chooseRoute([tz(), tz()], on), { route: 'l1' });   // unknown payer: as before
 });
 
-test('SX-05: a TTCrowd campaign cannot be paid through Tezos X (L1-only payout)', () => {
+test('SX-05: a TTCrowd campaign with only a Tezos L1 wallet cannot be paid through Tezos X', () => {
   const mixed = chooseRoute([camp(), evm()], on);
   assert.equal(mixed.route, null);
   assert.match(mixed.blocked, /My Campaign/);
@@ -75,6 +76,62 @@ test('SX-05: a TTCrowd campaign cannot be paid through Tezos X (L1-only payout)'
   assert.match(fromEvm.blocked, /Tezos L1/);
   assert.deepEqual(chooseRoute([camp()], on, 'tezos'), { route: 'l1' });
   assert.deepEqual(chooseRoute([camp(), tz()], on, 'tezos'), { route: 'l1' });
+});
+
+const XTZ_0X = '0x2fabcc0c96a0a12dd64e1a16d2dbafbed8866c46';
+const xCamp = () => ({ ...camp(), _l1Addr: camp().addr, _xAddr: XTZ_0X });
+
+test('a campaign stays on its Tezos L1 wallet until the garden pays on Tezos X', () => {
+  const garden = [xCamp(), tz()];
+  syncCampaignFaces(garden, 'tezos');
+  assert.equal(garden[0].kind, 'tz');
+  assert.equal(garden[0].addr, garden[0]._l1Addr);
+  assert.equal(gardenPaysOnTezosX(garden, 'tezos'), false);
+  assert.deepEqual(chooseRoute(garden, on, 'tezos'), { route: 'l1' });
+});
+
+test('adding a 0x switches a campaign with an Etherlink wallet to that 0x, and the plan pays it', () => {
+  const garden = [xCamp(), evm()];
+  syncCampaignFaces(garden, 'tezos');
+  assert.equal(garden[0].kind, 'evm');
+  assert.equal(garden[0].addr.toLowerCase(), XTZ_0X);
+  assert.deepEqual(chooseRoute(garden, on, 'tezos'), { route: 'tezosx', contract: KT_SPRINKLER });
+  const { plan } = buildPlan(garden.map(c => ({ ...c, _loading: false })), [50, 50], '1');
+  assert.equal(plan.recipients[0].kind, 'evm');
+  assert.equal(plan.recipients[0].addr.toLowerCase(), XTZ_0X);
+  garden.pop();
+  syncCampaignFaces(garden, 'tezos');
+  assert.equal(garden[0].kind, 'tz');
+  assert.equal(garden[0].addr, garden[0]._l1Addr);
+});
+
+test('an EVM wallet switches a campaign with an Etherlink wallet, and still cannot pay an L1-only campaign', () => {
+  const payable = [xCamp()];
+  syncCampaignFaces(payable, 'evm');
+  assert.equal(payable[0].kind, 'evm');
+  assert.deepEqual(chooseRoute(payable, on, 'evm'), { route: 'tezosx', contract: KT_SPRINKLER });
+  const l1Only = [camp()];
+  syncCampaignFaces(l1Only, 'evm');
+  assert.equal(chooseRoute(l1Only, on, 'evm').route, null);
+});
+
+test('a campaign still looking up its Etherlink wallet is not paid on Tezos X yet', () => {
+  const garden = [{ ...xCamp(), _xAddr: null, _xPending: true }, evm()];
+  const r = chooseRoute(garden, on, 'tezos');
+  assert.equal(r.route, null);
+  assert.match(r.blocked, /Checking which wallet My Campaign accepts/);
+});
+
+test('etherlinkXtzAddress reads the native Etherlink XTZ target and ignores USDC', () => {
+  assert.equal(etherlinkXtzAddress({
+    donation_targets: [
+      { chain: 'tezos_l1', asset: 'XTZ', standard: 'native', recipient: camp().addr },
+      { chain: 'etherlink_l2', asset: 'USDC', standard: 'erc20', recipient: XTZ_0X },
+      { chain: 'etherlink_l2', asset: 'XTZ', standard: 'native', recipient: XTZ_0X },
+    ],
+  }).toLowerCase(), XTZ_0X);
+  assert.equal(etherlinkXtzAddress({ donation_targets: [{ chain: 'tezos_l1', asset: 'XTZ', recipient: camp().addr }] }), null);
+  assert.equal(etherlinkXtzAddress([]), null);
 });
 
 test('an EVM wallet with Tezos X off, or a KT1 in the garden, is blocked with its own wording', () => {

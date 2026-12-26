@@ -7,3 +7,6 @@ export function shareToken(c) {
   if (c._input && /\.tez$/i.test(c._input)) return c._input;
   return c.addr;   // a 0x creator ends up here too: its addr is the EIP-55 form, re-checked when re-parsed
 }
+/* Saved lists and drafts keep the campaign's Tezos L1 wallet. The grid may be showing the
+   Etherlink 0x while a 0x recipient is in the garden; that face is chosen again on load. */
+export const savedAddress = c => (c && c._slug && c._l1Addr) ? c._l1Addr : (c && c.addr);

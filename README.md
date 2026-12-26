@@ -246,9 +246,11 @@ tie. Then the remainder is distributed by the method's weights:
   percent raised, and its steward(s) — resolved to an objkt name where one
   exists — with a link out to the campaign page. "Fill all" seeds the grid from
   the active list. Adding a campaign uses its onchain recipient wallet; a
-  campaign closed to donations is flagged and skipped. Campaigns only take XTZ
-  on Tezos L1, so a garden that also has a `0x` cannot be sprinkled until the
-  `0x` is removed.
+  campaign closed to donations is flagged and skipped. A campaign starts on its
+  Tezos L1 wallet. If the garden also has a `0x`, a campaign that published an
+  Etherlink XTZ wallet switches to that `0x` and the tile shows EVM. A campaign
+  with only a Tezos L1 wallet cannot be sprinkled in that garden until the `0x`
+  is removed.
 - **Names** — type a partial name to search three live directories at once:
   objkt aliases, hack.tez builders, and Teztree handles. Results are deduped by
   wallet and tagged by source; hack.tez rows also show builder status and

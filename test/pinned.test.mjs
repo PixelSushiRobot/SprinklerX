@@ -15,6 +15,15 @@ test('SX-03: creatorFromPinned pays the stored address, not a re-parsed bad toke
   assert.equal(c.name, 'vitalik');
 });
 
+test('a saved campaign keeps its Tezos L1 pin and looks up the Etherlink wallet again', () => {
+  const c = creatorFromPinned({ input: 'ttc', address: TZ, name: 'TTCrowd Campaign' });
+  assert.ok(c);
+  assert.equal(c._slug, 'ttc');
+  assert.equal(c._l1Addr, TZ);
+  assert.equal(c._pinnedAddr, TZ);
+  assert.equal(c._xPending, true);
+});
+
 test('SX-03: a pinned tz1 whose token looks like a slug is not treated as TTCrowd', () => {
   const c = creatorFromPinned({ input: TZ, address: TZ, name: 'burn' });
   assert.ok(c);

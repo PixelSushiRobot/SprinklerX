@@ -7,6 +7,7 @@ import { isShareOpHash } from './oplink.js';
 import { driftLabel } from './pinned.js';
 import { tezosxNet } from './config.js';
 import { routeFor } from './tezosx.js';
+import { syncCampaignFaces } from './route.js';
 import { getSession, onSession } from './session.js';
 
 const DICE = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>';
@@ -38,6 +39,8 @@ export function renderGrid() {
   g.classList.toggle('list', whale); wrap.classList.toggle('list', whale);
   const pot = Math.max(0, +$('amount').value || 0);
   const on = full(), split = on ? computeSplit() : [];
+  const payer = getSession() && getSession().kind === 'evm' ? 'evm' : 'tezos';
+  syncCampaignFaces(creators, payer);
   const maxPc = on ? Math.max(...split, 0.0001) : 1;
   const order = displayOrder();
   order.forEach((origIdx, pos) => {
@@ -74,7 +77,6 @@ export function renderGrid() {
   for (let k = 0; k < open; k++) { const s = document.createElement('div'); s.className = 'eslot'; s.textContent = '+'; g.appendChild(s); }
   wrap.scrollTop = keep;
   $('count').textContent = n + ' / ' + MAX;
-  const payer = getSession() && getSession().kind === 'evm' ? 'evm' : 'tezos';
   const blocked = on ? routeFor(creators, tezosxNet(), payer) : { route: 'l1' };
   const reason = blocked.route === null ? blocked.blocked : '';
   $('sprinkleBtn').disabled = !on || !!reason;
@@ -114,7 +116,7 @@ const SHARE_LABEL = 'copy link';
 let shareOpHash = '';
 export function setShareOpHash(h) { shareOpHash = isShareOpHash(h) ? h : ''; }
 export function clearShareOpHash() { shareOpHash = ''; }
-export { shareToken } from './token.js';   // moved to token.js so it can be tested without the DOM
+export { shareToken, savedAddress } from './token.js';   // moved to token.js so it can be tested without the DOM
 export function shareURL() {
   if (shareOpHash) {
     return location.origin + location.pathname + '?op=' + encodeURIComponent(shareOpHash);

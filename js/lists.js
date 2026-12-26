@@ -9,7 +9,7 @@
 
 import { $ } from './dom.js';
 import { creators } from './state.js';
-import { shareToken } from './grid.js';
+import { shareToken, savedAddress } from './grid.js';
 import { store } from './store.js';
 
 const V = 1;
@@ -36,7 +36,7 @@ export function saveCurrentAs(name) {
   if (!name || !creators.length) return false;
   const lists = store.lists.all();
   // avatar is cached only to draw the list's avatar stack — loading re-resolves it
-  const recipients = creators.map(c => ({ input: shareToken(c), address: c.addr, name: c.name, avatar: c.avatar || null }));
+  const recipients = creators.map(c => ({ input: shareToken(c), address: savedAddress(c), name: c.name, avatar: c.avatar || null }));
   const now = Date.now();
   let l = lists.find(x => x.name.toLowerCase() === name.toLowerCase());
   if (l) { l.recipients = recipients; l.updated = now; }
