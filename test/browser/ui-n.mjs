@@ -107,6 +107,7 @@ try {
   await paste(TZ); await paste(TZ2); await setPot('1');
   await page.click('#sprinkleBtn'); await page.waitForTimeout(1200);
   check('dialog: an EVM wallet pays on Tezos X, even for an all-tz garden', (await text('#payingVal')) === 'Tezos X Mainnet', await text('#payingVal'));
+  check('footer: an EVM wallet garden says live on Tezos X Mainnet', (await text('#netLabel')) === 'live on Tezos X Mainnet', await text('#netLabel'));
   check('dialog: "From" shows the wallet name', (await text('#walletVal')).includes('Testwallet'), await text('#walletVal'));
   check('dialog: the balance is read from the EVM node', (await text('#balVal')).startsWith('5 XTZ'), await text('#balVal'));
   check('dialog: send is enabled', !(await btnOff()), await text('#confirmNote'));
@@ -119,6 +120,7 @@ try {
   check('send: the pot in wei', BigInt(tx[0].value) === 10n ** 18n, tx[0].value);
   check('send: callMichelson call data, with gas set', /^0x[0-9a-f]{8}/.test(tx[0].data) && BigInt(tx[0].gas) === 3_000_000n, tx[0].gas);
   check('success: the link goes to the Etherlink explorer', (await page.getAttribute('#txLink', 'href')) === 'https://explorer.etherlink.com/tx/0x' + 'ab'.repeat(32), await page.getAttribute('#txLink', 'href'));
+  check('success: an EVM send says view on Blockscout', (await text('#txLink')) === 'view on Blockscout ↗', await text('#txLink'));
   await page.click('#ovClose');
 
   // 4. a reload keeps the remembered wallet connected, without a prompt

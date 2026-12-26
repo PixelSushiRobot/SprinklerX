@@ -21,9 +21,10 @@ try {
   setEvm();
   await pickTezosX('etherlink-shadownet');
   await page.waitForTimeout(600);
-  check('choosing Etherlink Shadownet changes "Paying on"', (await text('#payingVal')) === 'Etherlink Shadownet', await text('#payingVal'));
-  check('...and updates the trigger label', await page.$eval('#txTogLabel', el => el.textContent === 'Etherlink Shadownet'));
-  check('...the destination note names it', (await text('#xNote')) === 'tz addresses here are paid on Etherlink Shadownet, not Tezos Mainnet.', await text('#xNote'));
+  check('choosing Tezos X Shadownet changes "Paying on"', (await text('#payingVal')) === 'Tezos X Shadownet', await text('#payingVal'));
+  check('...and updates the trigger label', await page.$eval('#txTogLabel', el => el.textContent === 'Tezos X Shadownet'));
+  check('...the destination note names it', (await text('#xNote')) === 'tz addresses here are paid on Tezos X Shadownet, not Tezos Mainnet.', await text('#xNote'));
+  check('...and the footer follows', (await text('#netLabel')) === 'try it: real search · test payouts on Tezos X Shadownet', await text('#netLabel'));
   check('...and the 0x pre-check asked again for the new network', evmAskedList().length > 0, JSON.stringify(evmAskedList()));
 
   setEvm();

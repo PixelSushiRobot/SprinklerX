@@ -39,8 +39,16 @@ function postText(platform) {
   if (platform === 'fc') return new TextEncoder().encode(full).length <= 320 ? full : home;
   return full;
 }
+/* The footer names the network this garden would be paid on: Tezos X when the garden has a 0x
+   or an EVM wallet is connected, otherwise the Layer 1 payout network. */
+function footerNet() {
+  const payer = payerKind();
+  const decision = routeFor(creators, tezosxNet(), payer);
+  const onX = decision.route === 'tezosx' || (decision.route === null && (payer === 'evm' || creators.some(c => c.kind === 'evm')));
+  return onX ? tezosxNet() : payNet();
+}
 function renderNetLabel() {
-  const n = payNet(), el = document.getElementById('netLabel');
+  const n = footerNet(), el = document.getElementById('netLabel');
   if (el) el.textContent = n.testnet ? 'try it: real search · test payouts on ' + n.label : 'live on ' + n.label;
   document.querySelectorAll('#netTog button').forEach(b => b.classList.toggle('on', b.dataset.net === getPayNetKey()));
 }
@@ -532,7 +540,7 @@ async function doSprinkleX() {
     // the network applied nothing: say so plainly, with the reason it gave
     btn.textContent = label; btn.disabled = true;
     err.textContent = `The transaction failed on Tezos X, so no one was paid.${r.outcome.reason ? ' (' + r.outcome.reason + ')' : ''}`;
-    $('txLink').href = txHref(r.hash);
+    $('txLink').href = txHref(r.hash); $('txLink').textContent = txText;
     return;
   }
   if (r.status === 'timeout') {
@@ -551,7 +559,7 @@ async function doSprinkleX() {
   setShareOpHash(r.hash);
   shareText = shareTextForX(n, plan.recipients.some(x => x.kind === 'evm'));
   $('successLead').textContent = formatMutez(plan.potMutez) + ' XTZ, sprinkled across ' + countWord(n) + (n === 1 ? ' creator' : ' creators') + (tezosxNet().testnet ? ' on ' + tezosxNet().label : '') + '.';
-  $('txLink').href = txHref(r.hash); $('txLink').style.display = '';   // r.hash is a checked operation or transaction hash here
+  $('txLink').href = txHref(r.hash); $('txLink').textContent = txText; $('txLink').style.display = '';   // r.hash is a checked operation or transaction hash here
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();
@@ -634,7 +642,7 @@ async function doSprinkle() {
   const testNet = payNet().testnet ? payNet().label : '';
   shareText = testNet ? shareTextForTest(creators.length, testNet) : shareTextFor(creators.length);
   $('successLead').textContent = potText + ' XTZ, sprinkled across ' + countWord() + (creators.length === 1 ? ' creator' : ' creators') + (testNet ? ' on ' + testNet + '.' : '.');
-  $('txLink').href = payNet().explorer + '/' + hash; $('txLink').style.display = '';
+  $('txLink').href = payNet().explorer + '/' + hash; $('txLink').textContent = 'view on tzkt ↗'; $('txLink').style.display = '';
   $('confirmPane').style.display = 'none'; $('successPane').style.display = '';
   saveAfter.reset();
   setCardHint();
@@ -656,6 +664,7 @@ $('copyListAfter').addEventListener('click', () => copyShareLink($('copyListAfte
 /* The connected wallet changed (header, dialog, or the wallet itself). A different route means a
    different dialog, so it is rebuilt; otherwise the wallet row, balance and button are redrawn. */
 onSession(() => {
+  renderNetLabel();
   if (!$('overlay').classList.contains('show') || $('confirmPane').style.display === 'none' || xSending) return;
   const r = routeFor(creators, tezosxNet(), payerKind()).route;
   if (r === null) { closeOverlay(); return; }
@@ -666,6 +675,7 @@ onSession(() => {
 $('ovClose').onclick = closeOverlay;
 document.querySelectorAll('#netTog button').forEach(b => b.onclick = () => setPayNet(b.dataset.net));
 renderNetLabel();
+window.addEventListener('sprinklerx:change', renderNetLabel);
 /* the payout network toggle is a hidden setting — Mainnet is the default and the
    Network row stays out of the confirm dialog until you press "t" (a testing
    affordance for switching to Shadownet). Ignored while typing in a field. */
@@ -769,7 +779,7 @@ function buildTxTog() {
 
 function setTezosxNet(key) {
   if (key === TEZOSX_KEY || xSending || !TEZOSX_KEYS.includes(key)) return;
-  setTezosxKey(key); renderTxTog();
+  setTezosxKey(key); renderTxTog(); renderNetLabel();
   console.info('[sprinkler x] Tezos X network:', key);
   if ($('overlay').classList.contains('show') && $('confirmPane').style.display !== 'none') openOverlay();
   else renderWalletState();

@@ -36,10 +36,10 @@ test('a Tezos X post is short enough for every platform with room for the ?to= l
   assert.ok(new TextEncoder().encode(longest).length < 140);
 });
 
-test('a post sent on Etherlink Shadownet names it, and stays as short (22 Dec 2026)', () => {
+test('a post sent on Tezos X Shadownet names it, and stays as short (22 Dec 2026)', () => {
   try {
     setTezosxKey('etherlink-shadownet');
-    assert.equal(shareTextForX(2, true), '2 creators, Tezos and EVM, one pot, on Etherlink Shadownet. 🌱');
+    assert.equal(shareTextForX(2, true), '2 creators, Tezos and EVM, one pot, on Tezos X Shadownet. 🌱');
     const longest = shareTextForX(80, true);
     assert.ok([...longest].length < 100, 'text is ' + [...longest].length + ' characters');
   } finally { setTezosxKey('etherlink'); }

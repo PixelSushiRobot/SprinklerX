@@ -2,7 +2,7 @@
 
 Real XTZ on the Michelson side. Gardens with a `0x` recipient (or an EVM payer) default to **Etherlink Mainnet** after deploy and config are in place. An independent audit is **recommended**, not a gate.
 
-**Repo state (25 Dec 2026):** SprinklerTz on Etherlink Mainnet at **`KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST`** (`--verify` OK). `NETS.etherlink.enabled` is true. **`TEZOSX_DEFAULT_KEY` is `etherlink`** (production). Press **`t`** in the confirm dialog to pick Previewnet or Etherlink Shadownet for test tez. Smokes: Temple (`0x`), MetaMask (`tz`), Rabby (mixed).
+**Repo state (25 Dec 2026):** SprinklerTz on Etherlink Mainnet at **`KT1AEod8NZNXunVHFniau1V6kWXZsgeDMdST`** (`--verify` OK). `NETS.etherlink.enabled` is true. **`TEZOSX_DEFAULT_KEY` is `etherlink`** (production). Press **`t`** in the confirm dialog to pick Previewnet or Tezos X Shadownet for test tez. Smokes: Temple (`0x`), MetaMask (`tz`), Rabby (mixed).
 
 ---
 

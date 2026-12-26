@@ -303,8 +303,9 @@ under the name it publishes today, Etherlink Mainnet.
 Tezos Shadownet is still built in for L1, but the network toggle is a
 **hidden setting**: press **`t`** (anywhere outside a text field) to reveal the
 **Network** row in the confirm dialog — *Tezos Shadownet / Tezos Mainnet* for
-all-`tz` gardens, or the Tezos X dropdown (Tezos X Previewnet, Etherlink Shadownet,
-Tezos X Mainnet) when the route is Tezos X. Switching rebuilds the wallet client and drops
+all-`tz` gardens, or the Tezos X dropdown (Tezos X Previewnet, Tezos X Shadownet,
+Tezos X Mainnet) when the route is Tezos X. The wallet still adds Shadownet under
+the name it publishes today, Etherlink Shadownet Testnet. Switching rebuilds the wallet client and drops
 the current session, so you reconnect on the newly selected network; the success
 link and footer follow the choice automatically.
 

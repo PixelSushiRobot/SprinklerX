@@ -14,6 +14,7 @@ export async function dialogAndSend() {
   await page.click('#sprinkleBtn');
   await page.waitForTimeout(800);
   check('a garden with a 0x says "Paying on: Tezos X Mainnet"', (await text('#payingVal')) === 'Tezos X Mainnet', await text('#payingVal'));
+  check('the footer follows the garden onto Tezos X Mainnet', (await text('#netLabel')) === 'live on Tezos X Mainnet', await text('#netLabel'));
   check('the table has both creators and an EVM tag', (await page.locator('#confirmTable tr').count()) === 2 && (await page.locator('#confirmTable .rcpt-addr').allTextContents()).includes('EVM'));
   const amounts = await page.$$eval('#confirmTable tr td:last-child', tds => tds.map(t => t.textContent.trim()));
   check('the amounts are exact tez', amounts.length === 2 && amounts.every(a => /^\d+(\.\d+)? XTZ$/.test(a)), amounts.join(' + '));
@@ -40,6 +41,7 @@ export async function dialogAndSend() {
   check('the shares in the signed operation sum to the pot', total === 1000000n, String(total));
   check('the success screen does not name a test network', !/Previewnet|Shadownet|test/i.test((await text('#successLead')) || ''), await text('#successLead'));
   check('the transaction link goes to the Etherlink explorer', /etherlink\.tzkt\.io/.test(await page.getAttribute('#txLink', 'href')), await page.getAttribute('#txLink', 'href'));
+  check('a Tezos wallet send still says view on tzkt', (await text('#txLink')) === 'view on tzkt ↗', await text('#txLink'));
 }
 
 export async function links() {

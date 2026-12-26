@@ -453,7 +453,7 @@ lengths (not used here), Safari desktop-wallet links in the same tab, and wallet
   the connected wallet's name too when it is known. The network follows from who pays and who is
   paid; users should not pick it (the old hidden `t` toggle for Shadownet still exists and is left alone).
 - Be honest about what was verified and how: separate "seen on chain", "tested with a stub" and "reported".
-- Tezos X defaults to **Tezos X Mainnet** (`TEZOSX_DEFAULT_KEY = 'etherlink'`); **Previewnet** and **Etherlink Shadownet** stay reachable via **`t`** → dropdown. The wallet still adds chain 42793 as Etherlink Mainnet.
+- Tezos X defaults to **Tezos X Mainnet** (`TEZOSX_DEFAULT_KEY = 'etherlink'`); **Previewnet** and **Tezos X Shadownet** stay reachable via **`t`** → dropdown. The wallet still adds chain 42793 as Etherlink Mainnet, and Shadownet as Etherlink Shadownet Testnet.
   Real tez on Etherlink when that network is selected; L1 mainnet unchanged for all-`tz` gardens.
 - Step by step: do one thing, show the result, stop. Ask before expanding scope.
 

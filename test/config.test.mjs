@@ -72,7 +72,8 @@ test('Etherlink Shadownet: deployed contract, its own chain, and the endpoints f
   const n = NETS['etherlink-shadownet'];
   assert.equal(n.contract, deployments.networks['etherlink-shadownet'].address);
   assert.equal(n.tezosx, true); assert.equal(n.testnet, true); assert.equal(n.enabled, true);
-  assert.equal(n.label, 'Etherlink Shadownet');
+  assert.equal(n.label, 'Tezos X Shadownet');
+  assert.equal(n.evmChainName, 'Etherlink Shadownet Testnet');   // the name wallets still publish for chain 127823
   assert.equal(n.network, 'custom'); assert.deepEqual(n.ids, ['etherlink-shadownet']);
   assert.equal(n.rpc, 'https://michelson.etherlink.shadownet.octez.io');
   assert.equal(n.api, 'https://api.shadownet.etherlink.tzkt.io/v1');
@@ -91,7 +92,7 @@ test('the Tezos X network: Etherlink by default, switchable to any enabled Tezos
     setTezosxKey('etherlink-shadownet');
     assert.equal(TEZOSX_KEY, 'etherlink-shadownet');   // a live binding: importers see the switch
     assert.equal(tezosxNet(), NETS['etherlink-shadownet']);
-    assert.equal(routeLabel('tezosx'), 'Etherlink Shadownet');
+    assert.equal(routeLabel('tezosx'), 'Tezos X Shadownet');
     setTezosxKey('etherlink');
     assert.equal(tezosxNet(), NETS.etherlink);
     assert.equal(routeLabel('tezosx'), 'Tezos X Mainnet');

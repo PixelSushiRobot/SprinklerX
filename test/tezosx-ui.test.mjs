@@ -46,7 +46,7 @@ test('destinationNote names the Tezos X network for tz recipients, and is silent
   assert.equal(destinationNote(planOf(evmOnly, [100])), '');
   try {
     setTezosxKey('etherlink-shadownet');
-    assert.equal(destinationNote(planOf()), 'tz addresses here are paid on Etherlink Shadownet, not Tezos Mainnet.');
+    assert.equal(destinationNote(planOf()), 'tz addresses here are paid on Tezos X Shadownet, not Tezos Mainnet.');
   } finally {
     setTezosxKey(TEZOSX_DEFAULT_KEY);
   }

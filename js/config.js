@@ -44,7 +44,7 @@ export const NETS = {
      network information (Michelson and EVM). No Kukai web build is known for it, so Kukai is not redirected. */
   'etherlink-shadownet': {
     network: 'custom', networkName: 'etherlink-shadownet', ids: ['etherlink-shadownet'],
-    label: 'Etherlink Shadownet',
+    label: 'Tezos X Shadownet',   // dialog and dropdown, parallel to Tezos X Mainnet. Wallets still add the chain as Etherlink Shadownet Testnet.
     rpc: 'https://michelson.etherlink.shadownet.octez.io',
     api: 'https://api.shadownet.etherlink.tzkt.io/v1',
     explorer: 'https://shadownet.etherlink.tzkt.io',
@@ -85,7 +85,7 @@ export const NETS = {
   }
 };
 /* Default Tezos X network for gardens with a 0x recipient (or an EVM payer). **Tezos X Mainnet** (real XTZ).
-   Press **`t`** in the confirm dialog to pick Previewnet or Etherlink Shadownet for test tez. */
+   Press **`t`** in the confirm dialog to pick Previewnet or Tezos X Shadownet for test tez. */
 export const TEZOSX_DEFAULT_KEY = 'etherlink';
 /* `export let`: importers see live updates when setTezosxKey runs. */
 export let TEZOSX_KEY = TEZOSX_DEFAULT_KEY;
