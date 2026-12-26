@@ -1,0 +1,12 @@
+---
+description: Use the built-in browser or Chromium for Sprinkler X checks
+alwaysApply: true
+---
+
+# Browser checks
+
+For Sprinkler X page checks and testing, use the Grok Build built-in browser when its tools are connected in the session.
+
+If those tools are not connected, use headless Chromium through this project's Playwright setup in `test/` (`npm run browser`, or `playwright-core` with the Chromium in Playwright's cache).
+
+Do not open Aside, Ardia, or Dia for this project.
