@@ -97,12 +97,24 @@ test('a network without the route is refused', async () => {
   }
 });
 
-test('more than 80 recipients is refused on this route', async () => {
-  const many = Array.from({ length: 81 }, (_, i) => ({ id: 'x' + i, kind: 'evm', addr: '0x' + (i + 1).toString(16).padStart(40, '0'), name: '', _loading: false, _err: null }));
-  const pct = many.map(() => 100 / 81);
-  const { r, w } = await run({ creators: many, percents: pct, potText: '10', shownKey: planKey(buildPlan(many, pct, '10').plan) });
-  assert.equal(r.status, 'refused'); assert.match(r.reason, /up to 80/);
-  assert.equal(w.sent.length, 0);
+test('80 recipients is allowed on this route, and 81 is refused', async () => {
+  const gardenOf = n => Array.from({ length: n }, (_, i) => ({ id: 'x' + i, kind: 'evm', addr: '0x' + (i + 1).toString(16).padStart(40, '0'), name: '', _loading: false, _err: null }));
+  const eighty = gardenOf(80);
+  const pct = eighty.map(() => 100 / 80);
+  const plan = buildPlan(eighty, pct, '1').plan;
+  const built = await buildEvmSplitTx(plan, NET);
+  const n = node({
+    eth_getTransactionByHash: { result: { hash: HASH, from: FROM, to: NET.evmGateway, value: built.value, input: built.data } },
+  });
+  const { r, w } = await run({ n, creators: eighty, percents: pct, potText: '1', shownKey: planKey(plan) });
+  assert.equal(r.status, 'applied');
+  assert.equal(w.sent.length, 1);
+  assert.equal(unpackSplitParameter(decodeCall(w.sent[0].data).paramHex).length, 80);
+
+  const many = gardenOf(81);
+  const over = await run({ creators: many, percents: many.map(() => 100 / 81), potText: '1', shownKey: 'unused' });
+  assert.equal(over.r.status, 'refused'); assert.match(over.r.reason, /at most 80/);
+  assert.equal(over.w.sent.length, 0);
 });
 
 test('a builder that changes the plan throws, and nothing is signed', async () => {

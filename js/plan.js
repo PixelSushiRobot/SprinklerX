@@ -17,7 +17,7 @@
 import { checkEvmAddress } from './evm-address.js';
 
 export const MUTEZ_PER_TEZ = 1_000_000n;
-export const MAX_RECIPIENTS = 100;   // SprinklerTz rejects more (TOO_MANY)
+export const MAX_RECIPIENTS = 80;   // product cap; SprinklerTz itself rejects more than 100 (TOO_MANY)
 const TZ_ADDR = /^(tz1|tz2|tz3|KT1)[1-9A-HJ-NP-Za-km-z]{33}$/;
 
 /* SX-06: last gate before a plan is frozen — canonical 0x/tz forms, no zero address, no dupes. */

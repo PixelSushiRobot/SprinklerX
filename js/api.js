@@ -40,7 +40,7 @@ function flushProfiles() {
   });
 }
 
-/* a whale-sized paste resolves up to 100 creators at once — each one is a few TzKT
+/* a whale-sized paste resolves up to 80 creators at once — each one is a few TzKT
    calls, so cap how many resolve in parallel (the public APIs rate-limit bursts), and
    coalesce the re-render each one triggers into one per frame */
 const ENRICH_PARALLEL = 6;

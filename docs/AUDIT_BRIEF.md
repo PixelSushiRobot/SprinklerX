@@ -9,7 +9,7 @@ commit, including later docs-only edits, are out of scope unless agreed.
 
 ## What it is
 
-Sprinkler X (https://sprinklerx.psr.fyi) splits one tez donation across 1 to 100 recipients in a single transaction.
+Sprinkler X (https://sprinklerx.psr.fyi) splits one tez donation across 1 to 80 recipients in a single transaction. The contract still accepts up to 100.
 It is a static site (plain ES modules, no build step, no backend). Recipients can be Tezos (`tz…`) or EVM (`0x…`)
 addresses. On Etherlink, which has a Michelson (Tezos) side and an EVM side that can call each other atomically, one
 signature pays everyone, or no one.
@@ -38,8 +38,9 @@ There are three payment routes:
      already emitted? Seen on test networks. Is it guaranteed?
    - **The gateway accepts bad `0x` input.** It takes a missing `0x`, any letter case, a wrong EIP-55 checksum and
      the zero address. The contract does not check these; the app is the only defence (`js/evm-address.js`).
-   - **The EVM route's 80-recipient cap.** At 85 brand-new `tz` recipients the gas estimate runs out of gas, though 84
-     worked. Measured, not explained.
+   - **The garden cap is 80 on every route.** On Previewnet, 30 Nov 2026, gas estimation for 85 brand-new `tz`
+     recipients ran out of gas, though 84 worked. On Etherlink Mainnet, 25 Dec 2026, 84 brand-new `tz` recipients
+     failed and 83 succeeded. Measured, not explained.
 3. **The app code that decides what gets signed.** This is the larger risk: the contract only checks that amounts
    sum to the pot, so a wrong split or a wrong address in the app is signed faithfully.
    - **`js/plan.js`** (113 lines): split math in BigInt mutez, rounding, the fee reserve and the balance check.

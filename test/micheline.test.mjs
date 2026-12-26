@@ -128,7 +128,8 @@ test('a 100-recipient plan packs against the contract type and fits the operatio
   const cs = Array.from({ length: 100 }, (_, i) => ({
     id: 'i' + i, kind: i % 2 ? 'evm' : 'tz', addr: i % 2 ? evmAddr(i) : tzs[i / 2], name: 'n', _loading: false, _err: null,
   }));
-  const { plan: p } = buildPlan(cs, Array(100).fill(1), '100');
+  // The contract still accepts 100. The app's plan cap is lower, so this packs the list directly.
+  const p = { potMutez: 100_000_000n, recipients: cs.map((c, i) => ({ id: c.id, kind: c.kind, addr: c.addr, name: c.name, mutez: 1_000_000n })) };
   assert.equal(p.recipients.length, 100);
   const bytes = packDataBytes(splitParameter(p), TYPE).bytes;
   assert.ok(bytes.length / 2 < 32768, 'under the 32 KB operation limit: ' + bytes.length / 2);

@@ -2,7 +2,7 @@
 
 **Live:** https://sprinklerx.psr.fyi/
 
-Pour one pot of tez across a garden of creators — anywhere from one to 100 — in a
+Pour one pot of tez across a garden of creators — anywhere from one to 80 — in a
 single batched transaction. Pick your people, choose how to split, connect a
 wallet, sign once — everyone gets watered, and you get a shareable garden card.
 
@@ -81,7 +81,7 @@ Everything here is a test-network prototype, not audited. SprinklerTz's Michelso
   paid in one all-or-nothing call (`js/evmtx.js`, `js/evmsend.js`).
   - It checks the EVM balance, estimates gas from the node and sets it explicitly, and waits for the
     receipt, with no second send on a timeout.
-  - The route is capped at 80 recipients (see Known limits).
+  - The route is capped at 80 recipients, the same garden limit as the other routes.
   - Before the wallet opens, every `0x` recipient is checked against the EVM node (`js/evmcheck.js`), and
     a `0x` that can't receive tez is named in the dialog and blocks sending. A failed or slow check
     counts as unknown and never blocks.
@@ -143,9 +143,10 @@ Everything here is a test-network prototype, not audited. SprinklerTz's Michelso
 - Anything on Etherlink mainnet.
 
 **Known limits**
-- EVM wallet to `tz` recipients stopped working at 85 brand-new recipients (gas estimation
-  fails; the cause is not known). The EVM route is capped at 80 for every garden; the limit for
-  `0x` recipients has not been measured.
+- EVM wallet to `tz` recipients stopped working at 85 brand-new recipients on Previewnet
+  (gas estimation failed; the cause is not known; measured 30 Nov 2026). On Etherlink Mainnet,
+  25 Dec 2026, 84 brand-new `tz` recipients failed the same estimate and 83 succeeded. The
+  product cap is 80 for every garden. The limit for `0x` recipients has not been measured.
 - Previewnet changes without notice, and these results are for Previewnet only. Etherlink Shadownet and Mainnet
   have the same gateway since August 2026 (checked 22 Dec), but nothing has been sent there yet.
 
@@ -209,7 +210,7 @@ review of this codebase (now fully remediated).
 ## What it does
 
 1. **Pick your people.** Search by name or paste addresses — anywhere from one to
-   100, ready to sprinkle at any count. Up to twelve the garden is a grid that picks
+   80, ready to sprinkle at any count. Up to twelve the garden is a grid that picks
    its columns from the count (a short last row centres itself on the card); past
    twelve it becomes a scrolling list, with a numbers card instead of a grid.
 2. **Pick a pot.** Any amount of tez, with 9 / 90 / 900 presets.
@@ -274,7 +275,7 @@ https://sprinklerx.psr.fyi/?to=alice.tez,8scribo,tz1…
 
 Each token is tried as a wallet, then a `.tez` name, then a campaign slug
 (resolved against the campaign list, with a `/summary` fallback). The garden
-fits however many come through; extras past 100, duplicates, closed
+fits however many come through; extras past 80, duplicates, closed
 campaigns and invalid entries are dropped and counted in the status line. Only
 recipients are settable — no names, avatars, pot, split, network, or wallet
 action come from the URL, so a link can't label an address or move money.

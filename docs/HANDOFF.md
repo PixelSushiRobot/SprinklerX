@@ -44,8 +44,8 @@ links, saved lists, the garden card). It is a plain static site: no bundler, no 
   identity and platform must match, the row shows the resolved `0x`, and that address is pinned. Prefix search was
   deliberately rejected as unreliable and dangerous (look-alike names).
 - **Kukai mobile, Umami, a `0x` smart-contract wallet that accepts tez**: untested.
-- **The 85-recipient limit on the EVM to Tezos route is unexplained.** At 85 or more brand-new `tz` recipients
-  the gas estimate fails with out-of-gas, though 84 worked (43M gas). Use 80 as the ceiling until understood.
+- **The 85-recipient gas failure on the EVM to Tezos route is unexplained.** At 85 or more brand-new `tz` recipients
+  the gas estimate failed with out-of-gas on Previewnet (30 Nov 2026), though 84 worked (43M gas). On Etherlink Mainnet (25 Dec 2026) 84 brand-new `tz` recipients failed and 83 succeeded. The product cap is 80 on every route.
 - **The fixed refusal message has not been seen in a real wallet.** It names the failing `0x` for Temple's
   error and says "didn't say why" for Kukai's. It is tested against Temple's real pasted error only. It is now
   the fallback: the `0x` pre-check (`js/evmcheck.js`) should stop the garden first.
@@ -145,8 +145,8 @@ for this app, so the app stays on 5.0.5 with `js/kukai-link.js`; trap 2).
    mechanised proof of the arithmetic plus the existing tests, labelled honestly. Needed before step 5. In progress (20 Dec): `proofs/` and `.github/workflows/proof.yml`, Mi-Cho-Coq dev pinned at `89f955e1`; step 1 (Mi-Cho-Coq parses and type-checks the deployed file) **passed 21 Dec** (proof run 5, about 3 min); step 2
    (conservation) **passed 22 Dec** (run 17); step 3 (refusals) **passed 22 Dec** (run 19). Done, see `proofs/README.md`.
 4. **A Solidity splitter**, only if gas matters: today an EVM wallet paying `0x` recipients routes through
-   Michelson and costs millions of gas even for 2 recipients. It might also lift the 80 cap for all-`0x`
-   gardens (the cap was measured with `tz` recipients only). A new contract to write, deploy and test.
+   Michelson and costs millions of gas even for 2 recipients. The garden cap is 80 on every route.
+   A new contract to write, deploy and test.
 5. **Etherlink mainnet**, after 3 (done), the Shadownet step below, and a solid test/e2e bar (an independent
    audit is recommended when available, but not treated as the only blocker).
    **Next (picked 22 Dec 2026): Etherlink Shadownet Testnet**, the testnet that tracks the mainnet kernel. Read-only

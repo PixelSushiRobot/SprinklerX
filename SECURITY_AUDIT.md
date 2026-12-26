@@ -320,7 +320,7 @@ documented residual-trust note.
   already-validated garden and copies it via `navigator.clipboard.writeText` (with a
   hidden-`<textarea>` `execCommand` fallback). No external call, no untrusted input,
   output is our own URL.
-- **Any head count** (`js/state.js`). A batch is now anywhere from 1 to 100
+- **Any head count** (`js/state.js`). A batch is now anywhere from 1 to 80
   recipients, still as **one** operation the wallet forges
   and signs — no splitting into multiple operations. A bigger batch raises the
   stakes of a single swapped address in a pasted or loaded list, so the confirm

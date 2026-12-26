@@ -265,7 +265,7 @@ export async function restoreRecipients(entries) {
 
 function addFound(addr, name, logo) {
   errNote('');
-  if (atCap()) { errShow("that's 100 — garden's full"); return; }
+  if (atCap()) { errShow(`that's ${MAX} — garden's full`); return; }
   const c = makeCreator(addr); if (!c) return;
   if (name) { c.name = name; c._named = true; }
   if (logo) c.avatar = /^https:\/\//.test(logo) ? logo : ipfsURL(logo);
@@ -298,7 +298,7 @@ async function addCampaign(slug, name, logo, addr, closed) {
   const m = { slug, name, logo: logo || null, address: addr || null, closed: !!closed };
   if (!m.address) { let info = null; try { info = await ttcrowdResolve(slug); } catch (e) { } if (info) { m.address = info.address; m.closed = m.closed || info.closed; m.logo = m.logo || info.avatar; } }
   const st = tryAddCampaign(m);
-  const msg = { over: "that's 100 — garden's full", noaddr: "couldn't load that campaign", closed: "that campaign isn't taking donations right now", invalid: 'that campaign wallet looks invalid', dup: 'already in your garden' };
+  const msg = { over: `that's ${MAX} — garden's full`, noaddr: "couldn't load that campaign", closed: "that campaign isn't taking donations right now", invalid: 'that campaign wallet looks invalid', dup: 'already in your garden' };
   if (st !== 'added') { errShow(msg[st] || ''); return; }
   renderAll();
 }
@@ -317,7 +317,7 @@ async function fillCampaigns() {
   else if (atCap()) bits.push("garden's full");
   errNote(bits.join(' · '));
 }
-function addCreator(v) { errNote(''); if (atCap()) { errShow("that's 100 — garden's full"); return; } const c = makeCreator(v); if (!c) { errShow(looksLikeEvm(v) ? 'that 0x address was refused: ' + evmRefusal(v) : "not a tz address, a 0x address, a .tez name, or an exact EVM name"); return; } if (creators.some(x => x.id === c.id)) { errShow('already in your garden'); return; } creators.push(c); renderAll(); enrichCreator(c); }
+function addCreator(v) { errNote(''); if (atCap()) { errShow(`that's ${MAX} — garden's full`); return; } const c = makeCreator(v); if (!c) { errShow(looksLikeEvm(v) ? 'that 0x address was refused: ' + evmRefusal(v) : "not a tz address, a 0x address, a .tez name, or an exact EVM name"); return; } if (creators.some(x => x.id === c.id)) { errShow('already in your garden'); return; } creators.push(c); renderAll(); enrichCreator(c); }
 async function addResolvedName(name) {
   const hit = await lookupEvmName(name);
   if (!hit) return false;

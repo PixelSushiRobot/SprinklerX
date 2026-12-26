@@ -3,7 +3,7 @@ import { check, text, visible, fresh, paste, page, GOOD, TZ } from './ui-check.m
 export async function pasting() {
   await fresh();
   await paste(GOOD.toLowerCase());
-  check('a lowercase 0x is added to the garden', (await text('#count')) === '1 / 100', await text('#count'));
+  check('a lowercase 0x is added to the garden', (await text('#count')) === '1 / 80', await text('#count'));
   check('the tile shows the short 0x', (await text('#grid .tile .nm')) === '0xd8dA…6045', await text('#grid .tile .nm'));
 
   // a refused single address is explained in the dropdown (Enter has nothing to pick, as for any
@@ -16,7 +16,7 @@ export async function pasting() {
     await fresh();
     await paste(input);
     const dd = (await text('#results')) || '';
-    check(`${label} is NOT added`, (await text('#count')) === '0 / 100');
+    check(`${label} is NOT added`, (await text('#count')) === '0 / 80');
     check(`...and the dropdown says why`, why.test(dd) && !(await visible('#results .ritem[data-manual]')), dd);
   }
 
@@ -30,11 +30,11 @@ export async function pasting() {
   await fresh();
   await addMany(`${GOOD}, ${TZ}, ${GOOD.replace('d8dA', 'D8dA')}`);
   const isErr = await page.evaluate(() => document.getElementById('addErr').classList.contains('is-error'));
-  check('a pasted list adds the good ones and reports the refused 0x as an error', (await text('#count')) === '2 / 100' && /1 0x refused/.test((await text('#addErr')) || '') && isErr, await text('#addErr'));
+  check('a pasted list adds the good ones and reports the refused 0x as an error', (await text('#count')) === '2 / 80' && /1 0x refused/.test((await text('#addErr')) || '') && isErr, await text('#addErr'));
 
   await fresh();
   await addMany(`${GOOD}, ${GOOD.toLowerCase()}, 0x${GOOD.slice(2).toUpperCase()}`);
-  check('the same 0x in three cases is one creator and two duplicates', (await text('#count')) === '1 / 100' && /2 already in/.test((await text('#addErr')) || ''), await text('#addErr'));
+  check('the same 0x in three cases is one creator and two duplicates', (await text('#count')) === '1 / 80' && /2 already in/.test((await text('#addErr')) || ''), await text('#addErr'));
 }
 
 export async function oldRoute() {

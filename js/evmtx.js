@@ -16,7 +16,7 @@
 import { keccak256 } from './keccak.js';
 import { base58Decode } from './base58check.js';
 
-export const MAX_EVM_ROUTE_RECIPIENTS = 80;   // 85 brand-new tz recipients broke gas estimation (README)
+export const MAX_EVM_ROUTE_RECIPIENTS = 80;   // same ceiling as the garden
 export const WEI_PER_MUTEZ = 10n ** 12n;
 export const CALL_SIGNATURE = 'callMichelson(string,string,bytes)';
 export const ENTRYPOINT = 'split';

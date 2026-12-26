@@ -72,12 +72,13 @@ test('buildPlan: refuses with a code instead of building a half-valid plan', () 
 test('buildPlan: a pot too small to give everyone 1 mutez is refused (the contract rejects zero amounts)', () => {
   assert.equal(buildPlan(mk(3), [34, 33, 33], '0.000002').error.code, 'pot-too-small');
   assert.ok(buildPlan(mk(3), [34, 33, 33], '0.000003').plan);
-  assert.equal(MAX_RECIPIENTS, 100);
+  assert.equal(MAX_RECIPIENTS, 80);
+  assert.equal(buildPlan(mk(81), Array(81).fill(100 / 81), '10').error.code, 'too-many');
 });
 
-test('integration: real creators and computeSplit() for every method, 1 to 100 recipients', () => {
+test('integration: real creators and computeSplit() for every method, 1 to 80 recipients', () => {
   for (const method of ['equal', 'boss', 'tree', 'ants']) {
-    for (const n of [1, 2, 3, 9, 12, 13, 50, 100]) {
+    for (const n of [1, 2, 3, 9, 12, 13, 50, 80]) {
       clearCreators(); setMethod(method);
       for (let i = 0; i < n; i++) {
         const c = makeCreator(tzAddr(i));

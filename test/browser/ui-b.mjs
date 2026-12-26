@@ -49,12 +49,12 @@ export async function links() {
   check('before a sprinkle the share link still uses ?to= with the 0x', link.includes('?to=') && link.includes(encodeURIComponent(GOOD)), link);
   await fresh('?op=ooZbr31yfEfXrejpDUMbsy9qQGXqX82G7Hrhu2FQSGYx1x9Y7Yy');
   await page.waitForTimeout(1200);
-  check('?op= loads both recipients from the mocked operation', (await text('#count')) === '2 / 100', await text('#count'));
+  check('?op= loads both recipients from the mocked operation', (await text('#count')) === '2 / 80', await text('#count'));
   check('?op= selects equal split and leaves the pot blank', (await page.$eval('#amount', el => el.value)) === '' && (await page.evaluate(async () => (await import('/js/state.js')).method)) === 'equal', await text('#amount'));
   await fresh('?to=' + encodeURIComponent(TZ + ',' + GOOD));
   await page.waitForTimeout(800);
-  check('?to= with a 0x loads it back into the garden', (await text('#count')) === '2 / 100', await text('#count'));
+  check('?to= with a 0x loads it back into the garden', (await text('#count')) === '2 / 80', await text('#count'));
   await fresh('?to=' + encodeURIComponent(TZ + ',' + GOOD.replace('d8dA', 'D8dA')));
   await page.waitForTimeout(800);
-  check('?to= with a wrong-checksum 0x drops it and says so', (await text('#count')) === '1 / 100' && /0x refused/.test((await text('#addErr')) || ''), await text('#addErr'));
+  check('?to= with a wrong-checksum 0x drops it and says so', (await text('#count')) === '1 / 80' && /0x refused/.test((await text('#addErr')) || ''), await text('#addErr'));
 }

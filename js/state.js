@@ -63,7 +63,7 @@ export function clearCreators() { creators.length = 0; }
 /* any head count from 1 to MAX can sprinkle. Up to GRID_MAX the garden is a grid whose
    column count follows the count (fewest rows without tiles getting too narrow; ties go
    to the fuller last row); past that it's a scrolling list ("whale", internally only). */
-export const MAX = 100;
+export const MAX = 80;
 export const GRID_MAX = 12;
 const COLS = [2, 2, 2, 3, 2, 3, 3, 4, 4, 3, 4, 4, 4];   // index = count; 0 is the empty 2×2
 const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];

@@ -104,8 +104,12 @@ test('the transaction goes to the gateway with the pot in wei', async () => {
   await assertEvmTxMatchesPlan(tx, plan, NET);
 });
 
-test('more than 80 recipients, or none, is refused on this route', async () => {
-  const many = planOf(Array.from({ length: MAX_EVM_ROUTE_RECIPIENTS + 1 }, () => ({ kind: 'evm', addr: freshEvm(), mutez: 1n })));
+test('80 recipients build on this route, and 81 or none is refused', async () => {
+  const eighty = planOf(Array.from({ length: 80 }, () => ({ kind: 'evm', addr: freshEvm(), mutez: 1n })));
+  const tx = await buildEvmSplitTx(eighty, NET);
+  await assertEvmTxMatchesPlan(tx, eighty, NET);
+  assert.equal(MAX_EVM_ROUTE_RECIPIENTS, 80);
+  const many = planOf(Array.from({ length: 81 }, () => ({ kind: 'evm', addr: freshEvm(), mutez: 1n })));
   await assert.rejects(() => buildEvmSplitTx(many, NET), /1 to 80/);
   await assert.rejects(() => buildEvmSplitTx(planOf([]), NET), /1 to 80/);
   await assert.rejects(() => buildEvmSplitTx(planOf([{ kind: 'evm', addr: freshEvm(), mutez: 1n }]), NETS.mainnet), /no EVM route/);

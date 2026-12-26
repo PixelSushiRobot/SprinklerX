@@ -42,9 +42,8 @@ The size cap was exercised in step 2: 100 recipients passed and 101 was rejected
   estimate fails with `OutOfGas(Basic)` and `total_gas_spent: 30000000`, even though 84
   recipients used 43 M. So the limit is not a simple 30 M cap, and I don't know what it
   is. The Michelson-side estimate above was made on the Tezos-wallet path, so it says
-  nothing about the gateway path. Until this is understood, treat 80 as the safe
-  ceiling for EVM → Tezos with new accounts, and test 100 with existing accounts by
-  actually sending, not just estimating.
+  nothing about the gateway path. The product cap is 80, the same garden limit on every
+  route. Test larger gardens of existing accounts by actually sending, not just estimating.
 
 ## Operational findings
 
@@ -372,7 +371,7 @@ unknown, never as a refusal.
   Kukai web works with the link rewrite, see above.
 - A newer Octez Connect than 5.0.6: check whether Kukai web opens its Previewnet build on the app's
   `custom` network without the rewrite (5.0.6 did not, see above).
-- The EVM route's recipient limit for `0x` recipients (80 is the cap, measured with `tz` only). Mixed
+- The EVM route's recipient limit for `0x` recipients (the product cap is 80; the old gas measurement used `tz` only). Mixed
   gardens from an EVM wallet now work in the app (Rainbow, 14 Dec, confirmed by `contracts/e2e.mjs`).
 - A `0x` smart-contract wallet that does accept tez, and a `0x` recipient whose receive
   logic uses a lot of gas.

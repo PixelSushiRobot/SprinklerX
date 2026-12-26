@@ -117,7 +117,7 @@ Parked for the MVP (see docs/MVP.md): Phase 3 (proofs), Phase 5 (EVM identity), 
 ## Decisions
 
 1. **How Tezos pays `0x` recipients:** (a), SprinklerTz pays each `0x` directly with one `%call_evm` per recipient. One contract, one proof. Revisit (b) only if spike 1.1 shows a big cost gap.
-2. **Recipient cap per route:** cap the EVM → `tz` route at 80 until the 85-recipient limit is understood, and show the reason in the UI. Keep 100 on the other routes.
+2. **Recipient cap:** the product cap is 80 on every route. The 85-recipient gas failure on Previewnet remains unexplained.
 
 ## Risks
 

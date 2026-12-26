@@ -42,7 +42,7 @@ export async function draftAndLists() {
   check('the saved list stores the 0x token', lists && lists[0].recipients.some(r => r.input === GOOD), JSON.stringify(lists && lists[0].recipients.map(r => r.input)));
   await page.click('#clearBtn'); await page.click('#clearBtn');
   await page.waitForTimeout(300);
-  check('clearing empties the garden', (await text('#count')) === '0 / 100');
+  check('clearing empties the garden', (await text('#count')) === '0 / 80');
   await page.focus('#search');
   await page.waitForTimeout(600);
   await page.click('#results .ritem[data-list]');

@@ -17,7 +17,7 @@ const shareTextForX = grab('shareTextForX');
 const shareTextFor = grab('shareTextFor');
 
 test('a Tezos X post on Etherlink Mainnet names no network (default, 25 Dec 2026)', () => {
-  for (const [n, evm] of [[1, false], [1, true], [2, true], [12, true], [100, true]]) {
+  for (const [n, evm] of [[1, false], [1, true], [2, true], [12, true], [80, true]]) {
     const t = shareTextForX(n, evm);
     assert.doesNotMatch(t, /Previewnet|Etherlink|test|net/i);
     assert.match(t, /one pot\. 🌱$/);
@@ -30,8 +30,8 @@ test('a Tezos X post on Etherlink Mainnet names no network (default, 25 Dec 2026
 
 test('a Tezos X post is short enough for every platform with room for the ?to= link', () => {
   // postText() keeps the full link only if text + "\n" + link fits: Bluesky 300 chars, Farcaster 320 bytes.
-  // 100 recipients is the longest this text gets; an X link counts as 23 characters.
-  const longest = shareTextForX(100, true);
+  // 80 recipients is the longest this text gets; an X link counts as 23 characters.
+  const longest = shareTextForX(80, true);
   assert.ok([...longest].length < 100, 'text is ' + [...longest].length + ' characters');
   assert.ok(new TextEncoder().encode(longest).length < 140);
 });
@@ -40,7 +40,7 @@ test('a post sent on Etherlink Shadownet names it, and stays as short (22 Dec 20
   try {
     setTezosxKey('etherlink-shadownet');
     assert.equal(shareTextForX(2, true), '2 creators, Tezos and EVM, one pot, on Etherlink Shadownet. 🌱');
-    const longest = shareTextForX(100, true);
+    const longest = shareTextForX(80, true);
     assert.ok([...longest].length < 100, 'text is ' + [...longest].length + ' characters');
   } finally { setTezosxKey('etherlink'); }
 });
@@ -61,7 +61,7 @@ test('an L1 post on a test network names it, and stays short', () => {
   const shareTextForTest = grab('shareTextForTest');
   assert.equal(shareTextForTest(1, 'Tezos Shadownet'), '1 creator, one pot, on Tezos Shadownet. 🌱');
   assert.equal(shareTextForTest(9, 'Tezos Shadownet'), '9 creators, one pot, on Tezos Shadownet. 🌱');
-  assert.ok([...shareTextForTest(100, 'Tezos Shadownet')].length < 100);
+  assert.ok([...shareTextForTest(80, 'Tezos Shadownet')].length < 100);
 });
 
 test('the card names the test network on every route, and nothing on mainnet (owner, 19 Dec 2026)', () => {
