@@ -5,7 +5,7 @@ import { openAndConnect } from './ui-b.mjs';
 
 const REFUSER = '0x2306c83638bECFf7F567d5b330602D0dDb5780af';
 const btnOff = () => page.evaluate(() => document.getElementById('confirmBtn').disabled);
-const setPot = async () => { await page.fill('#amount', '1'); await page.dispatchEvent('#amount', 'input'); };   // the stub wallet holds 5 XTZ; the default pot is 90
+const setPot = async () => { await page.fill('#amount', '1'); await page.dispatchEvent('#amount', 'input'); };   // the stub wallet holds 5 XTZ; the default pot is 100
 const sent = () => page.evaluate(() => (window.__stub && window.__stub.sent.length) || 0);
 
 try {

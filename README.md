@@ -9,7 +9,7 @@ A garden holds 1 to 80 people. Sprinkler X never holds the funds. Your wallet si
 ## How it works
 
 1. **Pick your people.** Search a name, paste a wallet, or drop in a whole list.
-2. **Pick a pot.** Use 9, 90, or 900 XTZ, or type your own amount.
+2. **Pick a pot.** Use 10, 100, or 1000 XTZ, or type your own amount.
 3. **Choose how to sprinkle.** Five split methods are listed below.
 4. **Sprinkle.** Review the shares, connect a wallet, and sign once.
 5. **Share.** Download or share the garden card, copy the garden link, or post to X, Farcaster, or Bluesky.
