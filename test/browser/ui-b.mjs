@@ -18,7 +18,7 @@ export async function dialogAndSend() {
   check('the table has both creators and an EVM tag', (await page.locator('#confirmTable tr').count()) === 2 && (await page.locator('#confirmTable .rcpt-addr').allTextContents()).includes('EVM'));
   const amounts = await page.$$eval('#confirmTable tr td:last-child', tds => tds.map(t => t.textContent.trim()));
   check('the amounts are exact tez', amounts.length === 2 && amounts.every(a => /^\d+(\.\d+)? XTZ$/.test(a)), amounts.join(' + '));
-  check('the destination note is shown', (await text('#xNote')) === 'tz addresses here are paid on Tezos X Mainnet.', await text('#xNote'));
+  check('the destination note is shown', (await text('#xNote')) === 'The Tezos creator will receive this XTZ in their account on Tezos X Mainnet.', await text('#xNote'));
   check('send is disabled until a wallet is connected', await page.$eval('#confirmBtn', b => b.disabled));
   // wording rule (owner, 11 Dec 2026): brands only in a list of wallets to pick from, never in the dialog's own text
   const outsidePicker = await page.$eval('#overlay', o => { const c = o.cloneNode(true); c.querySelectorAll('.wpick').forEach(p => p.remove()); return c.textContent; });

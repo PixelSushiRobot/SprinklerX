@@ -63,6 +63,13 @@ const MUTANTS = [
   ['js/tezosx.js', 'if (!isOperationHash(hash)) return', 'if (false) return', 'link and poll a hash that is not an operation hash'],
   ['js/chain.js', '[1-9A-HJ-NP-Za-km-z]{50}$/', '.{50}$/', 'accept any 50 characters as an operation hash'],
   ['js/chain.js', '/^o[1-9A-HJ-NP-Za-km-z]{50}$/', '/^o[1-9A-HJ-NP-Za-km-z]{50}/', 'accept trailing characters after a hash'],
+  ['js/tezosx.js', 'if (addrLine) out.push(addrLine);', '', 'drop the unnamed-creator warning'],
+  ['js/tezosx.js', 'const named = unchecked.length - both;', 'const named = unchecked.length;', 'count unnamed unchecksummed creators twice'],
+  ['js/tezosx.js', '} else if (both === n) {', '} else if (false) {', 'lose the wording for a garden of only unchecksummed EVM addresses'],
+  ['js/tezosx.js', 'if (both) line +=', 'if (false) line +=', 'hide unchecksummed EVM addresses in a mixed garden'],
+  ['js/tezosx.js', 'if (named) line +=', 'if (false) line +=', 'hide named unchecksummed EVM addresses'],
+  ['js/tezosx.js', "if (!nTz) return '';", '', 'show the destination note for an all-0x garden'],
+  ['js/tezosx.js', "const notL1 = tezosxNet().testnet ? `, not ${payNet().label}` : '';", "const notL1 = '';", 'drop the test-network contrast from the destination note'],
   ['js/tezosx.js', "if (check.unknown) return { text: 'unavailable', retry: true };", "if (check.unknown) return { text: '0 XTZ', retry: true };", 'show 0 when the balance could not be read'],
   ['js/tezosx.js', 'return check.ok ? { text } : { text, short: true };', "return check.ok ? { text } : { text: text + ' · needs about ' + formatMutez(check.need) + ' XTZ', short: true };", 'put "needs about" back on the Balance row (owner, 23 Dec 2026: just the balance)'],
   // names and avatars for 0x addresses

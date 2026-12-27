@@ -26,6 +26,28 @@ export const confirmRows = plan => plan.recipients.map(r => ({
   id: r.id, kind: r.kind, name: r.name, addr: r.addr, short: shortAddr(r.addr), amount: formatMutez(r.mutez),
 }));
 
+/* One advisory line for creators with no name and for 0x addresses with no checksum, or ''.
+   `unnamed` and `unchecked` are recipients ({ addr }). Both routes use it (js/overlay.js confirmWarnings). */
+export function addressWarning(unnamed, unchecked = []) {
+  const n = unnamed.length;
+  const bare = new Set(unchecked.map(r => r.addr.toLowerCase()));
+  const both = unnamed.filter(r => bare.has(r.addr.toLowerCase())).length;
+  const named = unchecked.length - both;
+  const evmAddresses = (k, adj = '') => `${k} ${adj}EVM ${k === 1 ? 'address' : 'addresses'}`;
+  if (!n) return named ? `[!] ${evmAddresses(named)} can't be checked for typos. Check ${named === 1 ? 'it' : 'them'} before sending.` : '';
+  let line;
+  if (n === 1) {
+    line = `[!] Check ${shortAddr(unnamed[0].addr)}: no name was found${both ? ", and a typo can't be detected" : ''}.`;
+  } else if (both === n) {
+    line = `[!] No name was found for ${n} creators, and typos in their EVM addresses can't be detected. Check each address.`;
+  } else {
+    line = `[!] No name was found for ${n} creators. Check their addresses.`;
+    if (both) line += ` ${both} of them ${both === 1 ? 'is an EVM address' : 'are EVM addresses'} where a typo can't be detected.`;
+  }
+  if (named) line += ` ${evmAddresses(named, 'named ')} also can't be checked for typos.`;
+  return line;
+}
+
 /* Advisory lines under the table. None of them blocks sending. */
 export function warnings(plan, creators) {
   const out = [];
@@ -33,15 +55,8 @@ export function warnings(plan, creators) {
   const unnamed = plan.recipients.filter(r => r.name === shortAddr(r.addr));
   // an all-lowercase or all-uppercase 0x carries no checksum, so a typo in it cannot be detected
   const unchecked = plan.recipients.filter(r => r.kind === 'evm' && byId.get(r.id) && byId.get(r.id).checksummed === false);
-  const both = unnamed.filter(r => unchecked.some(u => u.addr.toLowerCase() === r.addr.toLowerCase()));
-  const unnamedOnly = unnamed.filter(r => !both.includes(r));
-  const uncheckedOnly = unchecked.filter(r => !both.some(b => b.addr.toLowerCase() === r.addr.toLowerCase()));
-  if (both.length === 1) out.push(`[!] Check ${shortAddr(both[0].addr)}: no name, and no checksum to catch a typo.`);
-  else if (both.length > 1) out.push(`[!] ${both.length} creators have no name and no checksum. Check those addresses.`);
-  if (unnamedOnly.length === 1) out.push(`[!] Check ${shortAddr(unnamedOnly[0].addr)}: no name.`);
-  else if (unnamedOnly.length > 1) out.push(`[!] ${unnamedOnly.length} creators have no name. Check those addresses.`);
-  if (uncheckedOnly.length === 1) out.push(`[!] ${shortAddr(uncheckedOnly[0].addr)} has no checksum. A typo could go unnoticed.`);
-  else if (uncheckedOnly.length > 1) out.push(`[!] ${uncheckedOnly.length} 0x addresses have no checksum. A typo could go unnoticed.`);
+  const addrLine = addressWarning(unnamed, unchecked);
+  if (addrLine) out.push(addrLine);
   const least = plan.recipients.reduce((m, r) => (r.mutez < m ? r.mutez : m), plan.potMutez);
   if (least < 100_000n) out.push(`[!] Smallest share is ${formatMutez(least)} XTZ.`);
   const drifted = creators.filter(c => c._resolverDrift);
@@ -52,11 +67,11 @@ export function warnings(plan, creators) {
 /* Where tz recipients land on the Tezos X route. All-0x gardens need no extra line: Paying on
    already names the network. Test networks also say the tez does not go to the L1 payout network. */
 export function destinationNote(plan) {
-  if (!plan.recipients.some(r => r.kind !== 'evm')) return '';
-  const x = xName();
-  return tezosxNet().testnet
-    ? `tz addresses here are paid on ${x}, not ${payNet().label}.`
-    : `tz addresses here are paid on ${x}.`;
+  const nTz = plan.recipients.filter(r => r.kind !== 'evm').length;
+  if (!nTz) return '';
+  const who = nTz === 1 ? 'The Tezos creator will receive this XTZ in their account' : 'Tezos creators will receive this XTZ in their accounts';
+  const notL1 = tezosxNet().testnet ? `, not ${payNet().label}` : '';
+  return `${who} on ${xName()}${notL1}.`;
 }
 
 /* Fingerprint for an in-flight or finished 0x pre-check (SX-08): Tezos X network, EVM RPC, and

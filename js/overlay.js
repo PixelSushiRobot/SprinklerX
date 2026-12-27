@@ -3,7 +3,7 @@ import { avatarSVG } from './avatar.js';
 import { NETS, TZKT, payNet, getPayNetKey, setPayNetKey, tezosxNet, TEZOSX_KEY, TEZOSX_KEYS, setTezosxKey } from './config.js';
 import { creators, full, computeSplit, setLastHash, countWord } from './state.js';
 import { buildPlan, planKey, checkBalance, formatMutez } from './plan.js';
-import { routeFor, confirmRows, warnings as xWarnings, destinationNote, balanceView, shortNote, recipientCheckView, evmRecipientCheckTag, explainSendError, refusedBeforeSending, execute as executeX } from './tezosx.js';
+import { routeFor, confirmRows, warnings as xWarnings, addressWarning, destinationNote, balanceView, shortNote, recipientCheckView, evmRecipientCheckTag, explainSendError, refusedBeforeSending, execute as executeX } from './tezosx.js';
 import { checkEvmRecipients } from './evmcheck.js';
 import { getSession, onSession, adoptTezos } from './session.js';
 import { renderPicker, sessionLabel, addFailedText, isRainbow, rainbowTips } from './walletbar.js';
@@ -116,10 +116,14 @@ const xRcptTag = () => xState && evmRecipientCheckTag(xState.plan, TEZOSX_KEY, t
 function setXLines({ note = '' } = {}) {
   const n = $('xNote'); n.textContent = note; n.style.display = note ? '' : 'none';
 }
-/* the warnings box: the plan's own warnings plus, once the 0x pre-check is back, its advisory line */
+/* the warnings box under the table, one warning per line (css/style.css #confirmWarn) */
+function setWarnLines(lines) {
+  const ww = $('confirmWarn');
+  ww.textContent = lines.join('\n'); ww.style.display = lines.length ? '' : 'none';
+}
+/* the plan's own warnings plus, once the 0x pre-check is back, its advisory line */
 function setXWarn(rv) {
-  const lines = [...(xState.warn || []), rv && rv.warn].filter(Boolean), ww = $('confirmWarn');
-  ww.textContent = lines.join(' '); ww.style.display = lines.length ? '' : 'none';
+  setWarnLines([...(xState.warn || []), rv && rv.warn].filter(Boolean));
 }
 /* Ask the EVM node whether each 0x recipient can take its share (js/evmcheck.js). Runs once per
    plan, needs no wallet, and never throws: a failed lookup comes back as "unknown". */
@@ -429,15 +433,14 @@ function renderL1Plan() {
      especially in a big pasted list (a swapped address looks exactly like this)
    - a big list over a small pot can leave shares too small to be worth the fee */
 function confirmWarnings(pot, split) {
-  const el = $('confirmWarn'), bits = [];
-  const unnamed = creators.filter(c => c.addr && c.name === shortAddr(c.addr)).length;
-  if (unnamed) bits.push(`[!] ${unnamed} ${unnamed === 1 ? 'creator has' : 'creators have'} no name. Check ${unnamed === 1 ? 'that address' : 'those addresses'}.`);
+  const bits = [];
+  const addrLine = addressWarning(creators.filter(c => c.addr && c.name === shortAddr(c.addr)));
+  if (addrLine) bits.push(addrLine);
   const drifted = creators.filter(c => c._resolverDrift);
   if (drifted.length) bits.push(`[!] ${drifted.length} ${drifted.length === 1 ? 'name/campaign now points elsewhere' : 'names/campaigns now point elsewhere'} — the saved address is still what gets paid (see the table).`);
   const least = pot * Math.min(...split) / 100;
   if (pot > 0 && least < 0.1) bits.push(`[!] Smallest share is ${least.toFixed(2)} XTZ.`);
-  el.textContent = bits.join(' ');
-  el.style.display = bits.length ? '' : 'none';
+  setWarnLines(bits);
 }
 
 /* A garden the route refuses (a KT1 mixed with 0x, a TTCrowd campaign that would go through

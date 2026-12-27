@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPlan, checkBalance, feeReserveMutez, formatMutez } from '../js/plan.js';
-import { routeFor, confirmRows, warnings, destinationNote, balanceView, fundLink, shortNote, shortAddr } from '../js/tezosx.js';
+import { routeFor, confirmRows, warnings, addressWarning, destinationNote, balanceView, fundLink, shortNote, shortAddr } from '../js/tezosx.js';
+import { toChecksumAddress } from '../js/evm-address.js';
 import { NETS, tezosxNet, setTezosxKey, TEZOSX_DEFAULT_KEY } from '../js/config.js';
 
 const NET = { ...NETS.previewnet };
@@ -31,22 +32,53 @@ test('confirmRows carries plain data, never markup', () => {
 test('warnings: unnamed recipients, an unchecksummed 0x, tiny shares, and none when all is well', () => {
   const cs = garden(); cs[1].checksummed = false;
   const w = warnings(planOf(cs), cs);
-  assert.ok(w.some(x => /no name/.test(x)));
-  assert.ok(w.some(x => /checksum/.test(x)));
-  assert.equal(w.filter(x => /no name|checksum/.test(x)).length, 1);   // one address, one warning
+  assert.deepEqual(w, ["[!] Check 0xd8dA…6045: no name was found, and a typo can't be detected."]);
+  assert.deepEqual(warnings(planOf(), garden()), ['[!] Check 0xd8dA…6045: no name was found.']);
   assert.ok(warnings(planOf(garden(), [99, 1]), garden()).some(x => /Smallest share/.test(x)));
   const one = [garden()[0]];
   assert.deepEqual(warnings(planOf(one, [100]), one), []);
 });
 
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const tzAt = i => { const addr = 'tz1' + 'a'.repeat(31) + B58[i % 58] + B58[Math.floor(i / 58)]; return { id: addr, kind: 'tz', addr, name: shortAddr(addr), _loading: false, _err: null }; };
+const evmAt = (i, checksummed = false, name) => {
+  const addr = toChecksumAddress('0x' + (i + 1).toString(16).padStart(40, 'a'));
+  return { id: addr.toLowerCase(), kind: 'evm', addr, name: name || shortAddr(addr), checksummed, _loading: false, _err: null };
+};
+const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+const evenPlan = cs => planOf(cs, cs.map(() => 100 / cs.length), '100');
+const warnOf = cs => warnings(evenPlan(cs), cs);
+
+test('warnings: unnamed and unchecksummed creators share one line', () => {
+  assert.deepEqual(warnOf([...many(40, tzAt), ...many(40, i => evmAt(i))]),
+    ["[!] No name was found for 80 creators. Check their addresses. 40 of them are EVM addresses where a typo can't be detected."]);
+  assert.deepEqual(warnOf([tzAt(0), evmAt(0)]),
+    ["[!] No name was found for 2 creators. Check their addresses. 1 of them is an EVM address where a typo can't be detected."]);
+  assert.deepEqual(warnOf([tzAt(0), evmAt(0, true)]), ['[!] No name was found for 2 creators. Check their addresses.']);
+  assert.deepEqual(warnOf(many(3, i => evmAt(i))),
+    ["[!] No name was found for 3 creators, and typos in their EVM addresses can't be detected. Check each address."]);
+  assert.deepEqual(warnOf([tzAt(0), evmAt(0, false, 'bob.eth')]),
+    [`[!] Check ${shortAddr(tzAt(0).addr)}: no name was found. 1 named EVM address also can't be checked for typos.`]);
+  assert.deepEqual(warnOf([tzAt(0), tzAt(1), evmAt(0), evmAt(1, false, 'bob.eth'), evmAt(2, false, 'cy.eth')]),
+    ["[!] No name was found for 3 creators. Check their addresses. 1 of them is an EVM address where a typo can't be detected. 2 named EVM addresses also can't be checked for typos."]);
+  assert.deepEqual(warnOf([evmAt(0, false, 'bob.eth'), evmAt(1, false, 'cy.eth')]),
+    ["[!] 2 EVM addresses can't be checked for typos. Check them before sending."]);
+  assert.deepEqual(warnOf([evmAt(0, false, 'bob.eth')]), ["[!] 1 EVM address can't be checked for typos. Check it before sending."]);
+  assert.equal(addressWarning([tzAt(0), tzAt(1)]), '[!] No name was found for 2 creators. Check their addresses.');
+  assert.equal(addressWarning([]), '');
+});
+
 test('destinationNote names the Tezos X network for tz recipients, and is silent when every recipient is 0x', () => {
   const mixed = destinationNote(planOf());
-  assert.equal(mixed, 'tz addresses here are paid on Tezos X Mainnet.');
+  assert.equal(mixed, 'The Tezos creator will receive this XTZ in their account on Tezos X Mainnet.');
+  const two = evenPlan([tzAt(0), tzAt(1), evmAt(0)]);
+  assert.equal(destinationNote(two), 'Tezos creators will receive this XTZ in their accounts on Tezos X Mainnet.');
   const evmOnly = [{ id: 'b', kind: 'evm', addr: EVM, name: 'vitalik.eth', _loading: false, _err: null }];
   assert.equal(destinationNote(planOf(evmOnly, [100])), '');
   try {
     setTezosxKey('etherlink-shadownet');
-    assert.equal(destinationNote(planOf()), 'tz addresses here are paid on Tezos X Shadownet, not Tezos Mainnet.');
+    assert.equal(destinationNote(two), 'Tezos creators will receive this XTZ in their accounts on Tezos X Shadownet, not Tezos Mainnet.');
+    assert.equal(destinationNote(planOf()), 'The Tezos creator will receive this XTZ in their account on Tezos X Shadownet, not Tezos Mainnet.');
   } finally {
     setTezosxKey(TEZOSX_DEFAULT_KEY);
   }
