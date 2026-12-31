@@ -8,7 +8,13 @@ import { addrsEqual } from './pinned.js';
 import { etherlinkXtzAddress } from './route.js';
 
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-export const ipfsURL = u => !u ? null : (u.startsWith('ipfs://') ? 'https://ipfs.io/ipfs/' + u.slice(7) : u);
+// ipfs.io stopped serving hotlinked images in Sept 2026. Filebase's public gateway sends CORS headers,
+// which the garden card needs (js/garden.js).
+const IPFS_GATEWAY = 'https://ipfs.filebase.io/ipfs/';
+const OLD_IPFS_GATEWAY = 'https://ipfs.io/ipfs/';
+export const ipfsURL = u => !u ? null : (u.startsWith('ipfs://') ? IPFS_GATEWAY + u.slice(7) : u);
+// saved lists can still hold avatar URLs on the retired gateway
+export const currentAvatar = u => (typeof u === 'string' && u.startsWith(OLD_IPFS_GATEWAY)) ? IPFS_GATEWAY + u.slice(OLD_IPFS_GATEWAY.length) : u;
 // objkt avatar CDN: returns the wallet's custom avatar if set, else a generated default
 const objktAvatar = a => 'https://avatar.objkt.com/v1/' + a;
 async function fetchJSON(url, opts) { const r = await fetch(url, opts); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
@@ -57,6 +63,38 @@ export async function enrichCreator(c) {
   try { await enrichOne(c); } finally { enrichDone(); }
   renderSoon();
 }
+/* TzKT keeps listing .tez domains long after they expire; Tezos Domains stops resolving them at
+   `expiration`. A record with no expiration never expires. */
+const isExpired = d => !!d && !!d.expiration && Date.parse(d.expiration) <= Date.now();
+const TEZ_NAME = /^([a-z0-9][a-z0-9-]{0,62}\.)+tez$/i;
+async function domainRecord(name) {
+  const d = await fetchJSON(`${TZKT}/v1/domains?name=${encodeURIComponent(name.toLowerCase())}`);
+  return (Array.isArray(d) && d[0]) || null;
+}
+// TzKT returns the forward record as an object {address}; hack.tez subdomains
+// set no forward record, so fall back to the owner (who claimed the name)
+const domainAddress = rec => (rec && !isExpired(rec) && (((rec.address && rec.address.address)) || (rec.owner && rec.owner.address))) || null;
+
+/* Live domains that can describe a wallet: its primary (reverse) name first, whoever owns that
+   domain, then the domains the wallet owns. */
+const OWNED_LIMIT = 100;
+async function walletDomains(addr, withPrimary) {
+  const ownedURL = `${TZKT}/v1/domains?owner=${addr}&limit=${OWNED_LIMIT}`;
+  const owned = fetchJSON(ownedURL).then(list => {
+    if (!Array.isArray(list)) return [];
+    const live = list.filter(d => !isExpired(d));
+    if (list.length < OWNED_LIMIT || live.length === list.length) return live;
+    // expired domains filled the page and may hide live ones
+    return fetchJSON(`${ownedURL}&expiration.gt=${encodeURIComponent(new Date().toISOString())}`)
+      .then(more => Array.isArray(more) ? more.filter(d => !isExpired(d)) : live, () => live);
+  }).catch(() => []);
+  const primary = withPrimary
+    ? fetchJSON(`${TZKT}/v1/domains?address=${addr}&reverse=true`).then(list => Array.isArray(list) ? list.filter(d => d && d.reverse && !isExpired(d)) : []).catch(() => [])
+    : [];
+  const [first, rest] = await Promise.all([primary, owned]);
+  return [...first, ...rest];
+}
+
 async function liveResolverAddress(c) {
   if (c._slug) {
     try {
@@ -66,10 +104,11 @@ async function liveResolverAddress(c) {
     return null;
   }
   if (c._input && /\.tez$/i.test(c._input)) {
+    // an expired name points nowhere, so there is no drift to report; payment stays on the saved address
     try {
-      const d = await fetchJSON(`${TZKT}/v1/domains?name=${encodeURIComponent(c._input.toLowerCase())}`);
-      const rec = Array.isArray(d) ? d[0] : null;
-      return rec && (((rec.address && rec.address.address)) || (rec.owner && rec.owner.address)) || null;
+      const rec = await domainRecord(c._input);
+      if (isExpired(rec)) c._expiredName = rec.name || c._input.toLowerCase();
+      return domainAddress(rec);
     } catch (e) { return null; }
   }
   return null;
@@ -116,11 +155,7 @@ async function enrichOne(c) {
   }
   try {
     if (!c.addr && !c._pinnedAddr) {
-      const d = await fetchJSON(`${TZKT}/v1/domains?name=${encodeURIComponent(c._input.toLowerCase())}`);
-      const rec = Array.isArray(d) ? d[0] : null;
-      // TzKT returns the forward record as an object {address}; hack.tez subdomains
-      // set no forward record, so fall back to the owner (who claimed the name)
-      const addr = rec && (((rec.address && rec.address.address)) || (rec.owner && rec.owner.address));
+      const addr = domainAddress(await domainRecord(c._input));
       if (addr) c.addr = addr;
       else throw new Error('name not found');
     }
@@ -144,12 +179,13 @@ async function enrichOne(c) {
     const balTez = ((acc && acc.balance) || 0) / 1e6;
     c.received = clampN(Math.log10(balTez + 1) / 6 * 100, 3, 100);
     const prof = await resolveProfile(c.addr);
-    // fetch owned Tezos Domains once, only if we still need a name fallback or an
+    if (c._pinnedAddr) await dropStaleSaved(c);
+    // fetch Tezos Domains once, only if we still need a name fallback or an
     // avatar — hack.tez / .tez profile pictures live on owned (sub)domain records
     let doms = null;
     const needName = c._isAddr && !c._named && !prof.alias;
     const needPic = !c.avatar && !prof.logo;
-    if (needName || needPic) doms = await fetchJSON(`${TZKT}/v1/domains?owner=${c.addr}&limit=100`).catch(() => null);
+    if (needName || needPic) doms = await walletDomains(c.addr, needName);
 
     // adopt a clean username for both a typed address and a typed .tez — linking a
     // wallet to an objkt alias or teztree handle is the identity they chose to present,
@@ -174,6 +210,20 @@ async function enrichOne(c) {
   } catch (e) {
     c._loading = false; c._err = 'not found';
   }
+}
+
+/* Saved lists and drafts keep the label and avatar they were saved with. A label that is a .tez
+   name which has since expired is looked up again, and an avatar on the retired gateway moves. */
+async function dropStaleSaved(c) {
+  c.avatar = currentAvatar(c.avatar);
+  const label = String(c.name || '').toLowerCase();
+  if (c._slug || !TEZ_NAME.test(label)) return;
+  let expired = !!c._expiredName && c._expiredName.toLowerCase() === label;
+  if (!expired && label !== String(c._input || '').toLowerCase()) expired = isExpired(await domainRecord(label).catch(() => null));
+  if (!expired) return;
+  c.name = c.addr.slice(0, 6) + '…' + c.addr.slice(-4);
+  c._named = false;
+  c._isAddr = true;
 }
 
 /* best-effort objkt profile (mainnet catalog): clean alias + avatar in one hit —
@@ -207,7 +257,8 @@ function bestPicture(list, addr) {
 
 async function objktSearch(q) {
   const term = '%' + q.replace(/[%_\\]/g, '') + '%';
-  const body = { query: 'query($q:String!){holder(where:{alias:{_ilike:$q}},order_by:{alias:asc},limit:6){address alias logo}}', variables: { q: term } };
+  // banned holders are excluded in the query so they cannot fill the six slots; `_neq` alone would drop a null flag
+  const body = { query: 'query($q:String!){holder(where:{alias:{_ilike:$q},_or:[{flag:{_is_null:true}},{flag:{_neq:"banned"}}]},order_by:{alias:asc},limit:6){address alias logo}}', variables: { q: term } };
   const r = await fetch('https://data.objkt.com/v3/graphql', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json();
   return ((j && j.data && j.data.holder) || []).filter(h => h.address && h.alias).map(h => ({ address: h.address, name: h.alias, logo: h.logo, src: 'objkt' }));

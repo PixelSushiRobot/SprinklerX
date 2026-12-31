@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { buildPlan } from '../../js/plan.js';
 import { splitOperation } from '../../js/micheline.js';
 import { NETS } from '../../js/config.js';
+import { tzktDomains, objktHolders } from '../lookup-stubs.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');   // the repo root, wherever it was cloned
 const OPHASH = 'ooZbr31yfEfXrejpDUMbsy9qQGXqX82G7Hrhu2FQSGYx1x9Y7Yy';
 const STUB_PAYER = 'tz1hkhDoYWckAWhNyvjkvVojZ2w4fwvdeeyi';
@@ -94,6 +95,14 @@ let balance = '5000000', opStatus = 'applied';
 await page.route('**/chains/main/blocks/head/context/contracts/**/balance', r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(balance) }));
 for (const h of ['https://data.objkt.com/**', 'https://api.tzkt.io/**', 'https://api.previewnet.tezosx.tzkt.io/**', 'https://api.etherlink.tzkt.io/**', 'https://api.shadownet.etherlink.tzkt.io/**', 'https://api.shadownet.tzkt.io/**', 'https://shadownet.tzkt.io/**', 'https://etherlink.tzkt.io/**', 'https://crowd.thetezos.com/**', 'https://www.teztree.com/**', 'https://hacktez.com/**', 'https://avatar.objkt.com/**', 'https://api.web3.bio/**'])
   await page.route(h, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: r.request().url().includes('graphql') ? '{"data":{"holder":[]}}' : '[]' }));
+/* .tez domains and objkt holders for profile lookup. Empty unless a suite calls setLookup(). */
+let lookup = { domains: [], holders: [] };
+const setLookup = ({ domains = [], holders = [] } = {}) => { lookup = { domains, holders }; };
+const json = (r, body) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+await page.route('https://api.tzkt.io/v1/domains?**', r => json(r, tzktDomains(lookup.domains, r.request().url())));
+await page.route('https://data.objkt.com/**', r => json(r, objktHolders(lookup.holders, r.request().postData() || '{}')));
+const PIXEL = '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#888"/></svg>';
+await page.route('https://ipfs.filebase.io/**', r => r.fulfill({ status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: PIXEL }));
 /* LIFO: register after the generic TzKT catch-all so on-chain verification gets a real operation group */
 await page.route(`**/operations/${OPHASH}`, r => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(tzktOpMock(opStatus)) }));
 
@@ -148,4 +157,4 @@ for (const host of ['https://evm.previewnet.tezosx.nomadic-labs.com/**', 'https:
 const setEvm = ({ mode = 'ok', refusing = [] } = {}) => { evmMode = mode; evmRefusing = new Set(refusing.map(a => a.toLowerCase())); evmAsked = []; };
 const evmAskedList = () => [...evmAsked];
 const setOp = s => { opStatus = s; };
-export { page, server, browser, results, check, text, visible, fresh, paste, pickTezosX, GOOD, TZ, pageErrors, setBalance, setOp, setOpMock, setEvm, evmAskedList };
+export { page, server, browser, results, check, text, visible, fresh, paste, pickTezosX, GOOD, TZ, pageErrors, setBalance, setOp, setOpMock, setEvm, evmAskedList, setLookup };

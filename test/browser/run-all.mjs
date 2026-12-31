@@ -30,6 +30,7 @@ const SUITES = [
   ['ui-p.mjs', 'a send whose outcome is unknown pauses the dialog (SX-01)'],
   ['ui-q.mjs', 'campaign wallets: L1 by default, Etherlink 0x when the garden has a 0x'],
   ['ui-r.mjs', 'confirm-dialog warnings, one per line'],
+  ['ui-s.mjs', '.tez expiry, primary names, banned objkt, IPFS'],
 ];
 
 let failed = 0;

@@ -3,7 +3,7 @@ import { avatarSVG } from './avatar.js';
 import { creators, makeCreator, atCap, MAX, clearCreators, looksLikeEvm, evmRefusal, setMethod } from './state.js';
 import { recipientsFromOpHash, isShareOpHash } from './oplink.js';
 import { creatorFromPinned, addrsEqual } from './pinned.js';
-import { ipfsURL, searchSources, enrichCreator, ttcrowdSearch, ttcrowdBrowse, ttcrowdResolve, ttcrowdStewards, warmSearch } from './api.js';
+import { ipfsURL, currentAvatar, searchSources, enrichCreator, ttcrowdSearch, ttcrowdBrowse, ttcrowdResolve, ttcrowdStewards, warmSearch } from './api.js';
 import { parseEvmName, lookupEvmName } from './evmprofile.js';
 import { renderAll } from './grid.js';
 import { escapeHTML } from './escape.js';
@@ -64,7 +64,7 @@ function rowList(l) {
   const rs = l.recipients || [], n = rs.length;
   const count = n + (n === 1 ? ' recipient' : ' recipients');
   const meta = creators.length ? `replaces your current ${creators.length}` : 'saved ' + fmtDay(l.updated);
-  const stack = rs.slice(0, 3).map(r => `<img src="${safeImg(r.avatar, r.address || r.input)}" data-seed="${escapeHTML(r.address || r.input || '')}" alt="">`).join('');
+  const stack = rs.slice(0, 3).map(r => `<img src="${safeImg(currentAvatar(r.avatar), r.address || r.input)}" data-seed="${escapeHTML(r.address || r.input || '')}" alt="">`).join('');
   return `<div class="ritem" data-list="${escapeHTML(l.id)}"><span class="stack">${stack}</span><div class="info"><div class="rn">${escapeHTML(l.name)}</div><div class="rs">${escapeHTML(count + ' · ' + meta)}</div></div><button type="button" class="rdel" tabindex="-1" title="Delete list" aria-label="Delete ${escapeHTML(l.name)}">×</button></div>`;
 }
 function listsBlock(lists) { return lists.length ? '<div class="rgroup" data-group="lists"><span>your lists</span></div>' + lists.map(rowList).join('') : ''; }
